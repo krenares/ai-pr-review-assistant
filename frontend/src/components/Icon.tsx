@@ -1,0 +1,19 @@
+const paths = {
+  dashboard: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+  review: 'M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3 M14 3h7v7 M21 3l-10 10',
+  history: 'M3 11a9 9 0 1 1 2 7 M3 4v7h7 M12 7v5l3 2',
+  comparison: 'M5 20V10 M12 20V4 M19 20v-7 M2 20h20',
+  settings: 'M4 7h16 M4 17h16 M9 4v6 M16 14v6',
+  menu: 'M4 6h16 M4 12h16 M4 18h16',
+  chevron: 'M14 6l-6 6 6 6',
+  code: 'M8 7l-5 5 5 5 M16 7l5 5-5 5 M14 4l-4 16',
+} as const
+
+export type IconName = keyof typeof paths
+
+export default function Icon({ name }: { name: IconName }) {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={paths[name]} />
+  </svg>
+}

@@ -12,39 +12,16 @@
 body { margin: 0; min-width: 320px; }
 a { color: inherit; }
 a:focus-visible { outline: 3px solid #197767; outline-offset: 5px; }
-.app { min-height: 100vh; display: flex; flex-direction: column; }
-.container { width: min(1120px, calc(100% - 64px)); margin-inline: auto; }
-.site-header { border-bottom: 1px solid #dce4e1; }
-.header-content, .footer-content { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-.header-content { min-height: 88px; }
-.brand { font-weight: 750; letter-spacing: -0.5px; font-size: 18px; }
-.project-label { color: #536560; font-size: 13px; }
-main { flex: 1; }
-.intro { padding: 88px 0 76px; max-width: 920px; }
-.eyebrow { color: #216c5c; font-size: 12px; font-weight: 750; letter-spacing: 1.8px; text-transform: uppercase; margin: 0 0 22px; }
-h1 { font-size: clamp(36px, 4.6vw, 60px); line-height: 1.12; letter-spacing: -2px; margin: 0; font-weight: 700; }
-.intro-description { max-width: 660px; font-size: 18px; color: #536560; margin: 28px 0; }
-.overview-link { display: inline-flex; align-items: center; gap: 28px; background: #205b4e; color: #fff; padding: 12px 20px; border-radius: 5px; text-decoration: none; font-size: 14px; font-weight: 600; }
-.overview-link:hover { background: #174739; }
+button, input { font-family: inherit; }
+button:focus-visible { outline: 3px solid #197767; outline-offset: 4px; }
+.eyebrow { color: #216c5c; font-size: 11px; font-weight: 750; letter-spacing: 1.6px; text-transform: uppercase; margin: 0 0 18px; }
+.skip-link { position: fixed; z-index: 10; left: 16px; top: -100px; background: white; padding: 10px 16px; }
+.skip-link:focus { top: 12px; }
 .backend-status { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; margin: 0 0 24px; padding: 6px 12px; border: 1px solid currentColor; border-radius: 20px; font-size: 13px; font-weight: 600; }
 .backend-status-dot { width: 7px; height: 7px; flex-shrink: 0; border-radius: 50%; background: currentColor; }
 .backend-status--checking { color: #536560; }
 .backend-status--connected { color: #216c5c; }
 .backend-status--unavailable { color: #93412d; }
-.capabilities { border-top: 1px solid #dce4e1; padding-top: 32px; scroll-margin-top: 24px; }
-.section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; }
-.section-heading h2 { font-size: 23px; line-height: 1.3; letter-spacing: -0.6px; margin: 0; }
-.section-heading > p { font-size: 13px; color: #536560; margin: 0; white-space: nowrap; }
-.capability-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; padding: 34px 0 42px; }
-.capability-number { font-size: 13px; font-weight: 650; color: #216c5c; }
-.capability h3 { font-size: 17px; margin: 16px 0 10px; }
-.capability p { font-size: 15px; color: #536560; margin: 0; }
-.project-status { background: #eaf1ee; border-left: 3px solid #397b67; padding: 24px 28px; margin: 0 0 64px; }
-.project-status h2 { margin: 0 0 6px; font-size: 16px; }
-.project-status p { margin: 0; font-size: 14px; color: #455e54; }
-.site-footer { border-top: 1px solid #dce4e1; padding: 24px 0; color: #536560; font-size: 12px; }
-.skip-link { position: absolute; left: 16px; top: -100px; background: white; padding: 10px 16px; }
-.skip-link:focus { top: 12px; }
 
 .pr-explorer { border-top: 1px solid #dce4e1; padding: 32px 0 48px; }
 .pr-explorer h2 { font-size: 25px; margin: 0; letter-spacing: -0.6px; }
@@ -81,18 +58,4 @@ h1 { font-size: clamp(36px, 4.6vw, 60px); line-height: 1.12; letter-spacing: -2p
 @media (max-width: 700px) {
   .pr-input-row { flex-direction: column; }
   .pr-result { padding: 16px; }
-}
-
-@media (max-width: 700px) {
-  .container { width: calc(100% - 40px); }
-  .header-content { min-height: 80px; flex-wrap: wrap; gap: 4px; padding-block: 16px; }
-  .project-label { width: 100%; }
-  .intro { padding: 52px 0; }
-  h1 { letter-spacing: -1.2px; }
-  .intro-description { font-size: 17px; }
-  .section-heading { flex-direction: column; gap: 10px; }
-  .capability-grid { grid-template-columns: 1fr; gap: 28px; }
-  .capability h3 { margin-top: 8px; }
-  .project-status { padding: 20px; margin-bottom: 40px; }
-  .footer-content { flex-direction: column; align-items: flex-start; gap: 4px; }
 }
