@@ -1,4 +1,5 @@
 import BackendStatus from './components/BackendStatus'
+import PullRequestExplorer from './components/PullRequestExplorer'
 
 const capabilities = [
   {
@@ -60,11 +61,13 @@ export default function App() {
           </div>
         </section>
 
+        <PullRequestExplorer />
+
         <aside className="project-status" aria-labelledby="status-title">
           <h2 id="status-title">Building the foundation</h2>
           <p>
-            This is the initial frontend. Pull request analysis and AI recommendations
-            will be added in future project milestones.
+            Public pull request retrieval is available below the project overview.
+            Static analysis and AI recommendations will be added in future milestones.
           </p>
         </aside>
       </main>

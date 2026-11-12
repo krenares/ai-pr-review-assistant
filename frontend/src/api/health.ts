@@ -1,6 +1,4 @@
-const apiBaseUrl = (
-  import.meta.env.VITE_API_BASE_URL?.trim() || 'http://127.0.0.1:8000'
-).replace(/\/+$/, '')
+import { apiBaseUrl } from './config'
 
 export async function checkBackendHealth(signal: AbortSignal): Promise<boolean> {
   const response = await fetch(`${apiBaseUrl}/health`, {
