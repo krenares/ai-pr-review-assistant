@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+
+# Node.js and frontend build output
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.vite/
+.npm-cache/
+.tools/
+
+# Environment files (keep example templates trackable)
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Local credentials and private keys
+.secrets/
+.aws/
+.ssh/
+*.pem
+*.key
+credentials.json
+service-account*.json
+
+# Logs
+*.log
+
+# macOS
+.DS_Store
+._*
+.AppleDouble
+.LSOverride
