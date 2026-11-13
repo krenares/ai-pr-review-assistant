@@ -1,14 +1,19 @@
 from pathlib import Path
+from uuid import UUID
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
 
 from github_service import GitHubError, GitHubService, Settings
 from schemas import FetchPullRequestRequest, PullRequestResponse
-from openai_review_service import AnalysisError, AnalysisGuard, OpenAIReviewService, ReviewSettings
+from openai_review_service import AnalysisError, AnalysisGuard, OpenAIReviewService, ReviewSettings, prepare_input
 from review_schemas import AnalysisResponse
+from database import DatabaseError
+from persistence_schemas import ReviewPage, StoredReview
+from review_persistence_service import ReviewPersistenceService, get_review_store
 
 load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
 
@@ -41,8 +46,13 @@ async def fetch_pull_request(request: FetchPullRequestRequest) -> PullRequestRes
 
 
 @app.post("/api/reviews/analyze", response_model=AnalysisResponse)
-async def analyze_pull_request(request: FetchPullRequestRequest) -> AnalysisResponse:
+async def analyze_pull_request(
+    request: FetchPullRequestRequest,
+    response: Response,
+    store: ReviewPersistenceService = Depends(get_review_store),
+) -> AnalysisResponse:
     acquired = False
+    analysis_completed = False
     try:
         settings = ReviewSettings.from_environment()
         settings.require_enabled()
@@ -50,7 +60,21 @@ async def analyze_pull_request(request: FetchPullRequestRequest) -> AnalysisResp
         analysis_guard.acquire()
         acquired = True
         pr = await GitHubService(github_settings).fetch(request.url)
-        return await OpenAIReviewService(settings).analyze(pr)
+        prepare_input(pr, settings)
+        await run_in_threadpool(store.check_ready)
+        result = await OpenAIReviewService(settings).analyze(pr)
+        analysis_completed = True
+        review_id = await run_in_threadpool(store.save, request.url, pr, result)
+        response.headers["Location"] = f"/api/reviews/{review_id}"
+        return result
+    except DatabaseError:
+        message = (
+            "Analysis completed but could not be saved. No automatic retry was made; "
+            "repeating analysis may incur another API charge."
+            if analysis_completed else
+            "Review storage is unavailable. No OpenAI request was made."
+        )
+        raise HTTPException(503, message) from None
     except ValidationError:
         raise HTTPException(503, "Invalid backend analysis configuration.") from None
     except GitHubError as error:
@@ -63,3 +87,29 @@ async def analyze_pull_request(request: FetchPullRequestRequest) -> AnalysisResp
     finally:
         if acquired:
             analysis_guard.release()
+
+
+@app.get("/api/reviews", response_model=ReviewPage)
+def list_reviews(
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=100000),
+    store: ReviewPersistenceService = Depends(get_review_store),
+) -> ReviewPage:
+    try:
+        return store.list(limit=limit, offset=offset)
+    except DatabaseError:
+        raise HTTPException(503, "Review storage is unavailable.") from None
+
+
+@app.get("/api/reviews/{review_id}", response_model=StoredReview)
+def get_review(
+    review_id: UUID,
+    store: ReviewPersistenceService = Depends(get_review_store),
+) -> StoredReview:
+    try:
+        review = store.get(review_id)
+    except DatabaseError:
+        raise HTTPException(503, "Review storage is unavailable.") from None
+    if review is None:
+        raise HTTPException(404, "Review not found.")
+    return review

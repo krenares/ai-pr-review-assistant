@@ -16,7 +16,7 @@ A master's capstone project exploring how AI-assisted pull request reviews and s
 ## Project structure
 
 ```text
-backend/   FastAPI endpoints, typed schemas, GitHub service, and tests
+backend/   FastAPI endpoints, services, SQLAlchemy models, migrations, and tests
 frontend/  React + TypeScript dashboard with Vite and React Router
 docs/      Project requirements, design, and evaluation documentation
 ```
@@ -32,7 +32,7 @@ docs/      Project requirements, design, and evaluation documentation
 
 ## Current status
 
-The FastAPI backend provides health checks, public GitHub PR retrieval, and an opt-in `POST /api/reviews/analyze` endpoint using the OpenAI Responses API. OpenAI analysis is disabled by default. Mocked tests and explicitly approved, bounded live tests have passed, including a manual React review that detected an intentionally introduced defect in a synthetic public PR. New Review retains the working Pull Request Explorer and adds an explicit analysis action after retrieval. Dashboard, History, Comparison, and Settings remain available. Claude, Gemini, PostgreSQL, authentication, and static analysis are not integrated.
+The FastAPI backend provides health checks, public GitHub PR retrieval, and an opt-in `POST /api/reviews/analyze` endpoint using the OpenAI Responses API. OpenAI analysis is disabled by default. Mocked tests and explicitly approved, bounded live tests have passed, including a manual React review that detected an intentionally introduced defect in a synthetic public PR. New Review retains the working Pull Request Explorer and adds an explicit analysis action after retrieval. Completed analyses now save to the migrated PostgreSQL 18 database, with read-only history APIs available. The React History page remains an empty state until frontend history integration. Claude, Gemini, authentication, and static analysis are not integrated.
 
 ## Start the backend on macOS
 
@@ -69,7 +69,87 @@ Expected result: HTTP `200 OK` and the JSON body `{"status":"ok"}`. Interactive 
 
 Press `Control+C` in the server terminal to stop it. Run `deactivate` to leave the virtual environment.
 
-`requirements.txt` lists FastAPI, Uvicorn, HTTPX (GitHub requests), python-dotenv (backend configuration), and the official OpenAI Python SDK. Their required supporting packages are installed automatically. The `.venv/` directory is excluded from Git. No separate test framework is required; backend tests use Python's built-in `unittest`.
+`requirements.txt` lists FastAPI, Uvicorn, HTTPX (GitHub requests), python-dotenv (backend configuration), the official OpenAI Python SDK, SQLAlchemy 2.x, Alembic, and psycopg 3 with its binary distribution. Their required supporting packages are installed automatically. The `.venv/` directory is excluded from Git. No separate test framework is required; backend tests use Python's built-in `unittest`.
+
+## PostgreSQL persistence foundation
+
+Local development uses PostgreSQL 18 on `127.0.0.1:5433`, database `pr_review_assistant`, and application role `pr_review_app`. The separate PostgreSQL 14 server on port 5432 is outside this project's database setup. The application role owns its database but has no superuser, CREATEDB, or CREATEROLE privileges. Database/user provisioning is separate from Alembic; migrations create only application tables and migration metadata in the existing database.
+
+`DATABASE_URL` is already configured in the ignored `backend/.env`. For a new environment, securely supply a PostgreSQL connection URL for the dedicated role/database through backend environment configuration. Never put the real URL in commands, documentation, frontend settings, or Git. `backend/.env.example` contains only a blank `DATABASE_URL=` placeholder. Existing credentials must be preserved. No additional API credentials are needed for migrations.
+
+### Database files and design
+
+- `backend/database.py`: reads only `DATABASE_URL` from the local dotenv file when needed, preferring the process environment. It honors `PYTHON_DOTENV_DISABLED=1`. Engine creation is lazy, SQL logging is disabled, bound parameters are hidden, connections time out after five seconds, and statements time out after ten seconds. The pool is bounded to five connections. Database helpers and migration commands report sanitized failures rather than original provider errors.
+- `backend/models.py`: SQLAlchemy typed declarative models with UUID keys, named constraints, and timezone-aware timestamps. PostgreSQL sessions use UTC. No extension installation is required for UUID generation on PostgreSQL 18.
+- `backend/alembic.ini`, `backend/alembic/env.py`, and `backend/alembic/script.py.mako`: migration configuration without a stored connection URL. Online migrations validate both configuration and actual server identity (local PostgreSQL 18, database, role, and port 5433) before executing DDL. URL query overrides are rejected. Offline SQL generation requires no credentials or connection.
+- `backend/alembic/versions/0001_initial_schema_create_review_persistence_tables.py`: initial schema migration, generated against the empty database using a read-only transaction and reviewed before application.
+- `backend/tests/test_database.py`: offline tests for configuration safety, server identity checks, model constraints, zero-findings reviews, relationships, rollback, delete cascades, and offline migration SQL.
+
+`reviews` stores PR identity, provider/model, summary/status, optional token counts, coverage, partial-analysis flag, and creation time. Providers are constrained to `OpenAI`, `Claude`, or `Gemini`; these are schema values only, not new integrations. Status is `pending`, `completed`, or `failed`; completed reviews require a summary, while pending/failed reviews may have no summary. Unknown token counts are null rather than invented zeros.
+
+`findings` stores the file, severity/category, explanation, recommendation, and an optional positive line number. A review may have zero findings. `reviewed_files` stores one row per review/path and whether that file was analyzed; skipped files must include a reason. Both child tables reference `reviews` with `ON DELETE CASCADE`; ORM relationships also delete orphaned children. Indexes cover review creation time, repository/PR lookup, finding review/severity, and unique review/file lookup. Check constraints reject invalid enums, negative counts, and empty required content.
+
+The persistence field `recommendation` maps from the API's `recommended_fix`. The API's `diff_line` is an offset in a unified patch, not a source-file line number. The persistence service resolves added-line positions using diff hunk headers and stores the corresponding new-file `line_number`. Deleted lines, missing patches, and unreliable positions remain null because the current schema does not record old/new sides. The analysis response still returns its original diff position.
+
+`session_scope()` provides a fresh session and closes it on exit. Callers must explicitly commit; uncommitted work is rolled back when the session closes. `get_db_session()` is available for future FastAPI dependency injection but is not used by current endpoints. Startup does not create tables or require the database to be online. Keep SQLAlchemy/psycopg debug logging off, never log connection URLs or raw database exceptions, and report only `DatabaseError` messages at application boundaries.
+
+### Migration workflow
+
+From the backend virtual environment:
+
+```bash
+cd "/Users/krenki/Desktop/Capstone/backend"
+source .venv/bin/activate
+python -m alembic heads
+python -m alembic upgrade head --sql
+```
+
+The second command previews SQL without touching PostgreSQL. **Obtain explicit approval before applying the initial migration.** After approval, verify the expected local database is still the target and run:
+
+```bash
+python -m alembic upgrade head
+python -m alembic current
+python -m alembic check
+```
+
+The initial upgrade creates `reviews`, `findings`, `reviewed_files`, and Alembic's `alembic_version` table. It does not insert review records or alter unrelated databases. Stop if an unexpected table, migration revision, or schema conflict is present. Do not use `Base.metadata.create_all()` against the real database; schema changes belong in reviewed migrations. Do not run a downgrade against valuable data without separate approval because it deletes the application tables.
+
+After the initial schema is established, future model changes can be prepared with `python -m alembic revision --autogenerate -m "Describe schema change"`. Always inspect the generated operations, validate the target, and obtain approval before applying them. Autogeneration is a starting point, not a substitute for migration review.
+
+Run the full offline backend suite with dotenv loading disabled and live AI analysis off:
+
+```bash
+PYTHON_DOTENV_DISABLED=1 OPENAI_ANALYSIS_ENABLED=false python -B -m unittest discover -s tests -v
+```
+
+The database tests use in-memory SQLite and synthetic configuration, never the real PostgreSQL credentials. Existing GitHub/OpenAI tests use mocked upstream responses. Real PostgreSQL verification is separate and must follow migration approval: inspect the migrated constraints/indexes, exercise synthetic parent/child records and a zero-findings review inside a transaction, then roll it back so no sample reviews remain.
+
+Local Step 9.4 verification: migration `0001_initial_schema` was applied with explicit approval. The four expected tables, UUID primary keys, foreign keys, constraints, indexes, application-role ownership/access, and UTC sessions were verified. Alembic reported no schema drift. Synthetic insert/read, zero-findings, relationships, and database delete-cascade checks passed inside a rolled-back transaction; all three application tables remained empty afterward. The offline backend suite passed all 61 tests, including the existing 47 GitHub/OpenAI tests and 14 database tests. Connection-error handling is tested with mocked failures so credentials are never included in diagnostics.
+
+### Saving and retrieving reviews (Step 9.5)
+
+`POST /api/reviews/analyze` keeps its existing request, successful response body, and HTTP 200 status. After server-side GitHub retrieval and patch validation, a short database preflight verifies the target, migration revision, and required tables before any OpenAI request. No database connection remains checked out while waiting for OpenAI. A successful provider result is saved with all findings and known analyzed/skipped files in one transaction, then the existing JSON response is returned with a `Location: /api/reviews/<uuid>` header identifying the saved review. Zero-findings reviews are saved normally. There are no automatic provider or persistence retries.
+
+GitHub retrieval, invalid patches, disabled analysis, provider errors, and the existing concurrency guard/cooldown retain their behavior. A database preflight failure returns a sanitized HTTP 503 without calling OpenAI. If the database fails after the provider finishes, the write rolls back and the endpoint returns HTTP 503 explaining that analysis completed but could not be saved. Repeating that analysis could incur another charge; do not automatically retry it. Failed provider calls do not create completed or placeholder review records. Health checks and PR retrieval remain independent of database availability.
+
+- `backend/review_repository.py`: session-bound insert/flush and bounded, ordered read queries. It never commits. Detail reads eagerly load findings/files before the session closes.
+- `backend/review_persistence_service.py`: maps validated analysis results, owns commit boundaries, and returns detached Pydantic history responses. PostgreSQL operations run in FastAPI's thread pool rather than blocking the asynchronous analysis handler.
+- `backend/persistence_schemas.py`: typed list/detail responses, separate from the existing analysis contract.
+- `backend/tests/test_review_persistence.py`: offline transaction and endpoint tests. Existing OpenAI endpoint tests override storage to preserve their assertions without accessing a real database.
+
+Read saved reviews without triggering GitHub or AI requests:
+
+```bash
+curl -i 'http://127.0.0.1:8000/api/reviews?limit=20&offset=0'
+# Replace <uuid> with an id from the list or the analysis Location header:
+curl -i 'http://127.0.0.1:8000/api/reviews/<uuid>'
+```
+
+The list response contains `items`, `total`, `limit`, and `offset`, ordered by newest creation time and then UUID. Limits are 1–100 (default 20); offsets are 0–100000 (default 0). List items contain review metadata, summary, coverage counts, and available input/output token usage; detail responses add findings, reviewed files, and the developer-verification disclaimer. Invalid UUIDs/pagination return 422, missing reviews return 404, and unavailable storage returns a sanitized 503. These local development APIs have no authentication yet; continue binding the backend to loopback.
+
+Only completed review metadata and recommendations are stored, not raw patches, PR descriptions, or credentials. Missing provider token usage stays null. Unretrieved filenames cannot be invented, so incomplete coverage is preserved through `is_partial`. Skipped paths exceeding the existing 512-character storage limit are omitted rather than shortened; such a review is marked partial. Full original warnings and patch-position references remain in the immediate analysis response and are not reconstructed from history.
+
+No new dependencies or schema migrations were needed for Step 9.5, and React remains unchanged. All 79 backend tests passed with network access blocked, including the prior 61 tests. An additional real PostgreSQL 18 service check covered save/get/list, findings/files, zero-findings reviews, and rollback after a constraint failure. It used an outer transaction with session savepoints and rolled back afterward, leaving application table counts unchanged. No live AI requests were made.
 
 ## Start the frontend on macOS
 
@@ -269,7 +349,7 @@ Live verification for Step 6 retrieved `psf/requests#7636` without a token, retu
 | --- | --- | --- |
 | `/dashboard` | Dashboard | Welcome, real capability availability, backend status, and an action to start a new review |
 | `/reviews/new` | New Review | Existing public GitHub PR retrieval, metadata, file lists, diffs, and incomplete-data warnings |
-| `/reviews/history` | Review History | Empty state explaining that persistence is not implemented |
+| `/reviews/history` | Review History | Empty state; backend persistence is ready, frontend history integration is pending |
 | `/comparison` | AI Comparison | Planned OpenAI, Claude, and Gemini comparisons; no provider connections or result data |
 | `/settings` | Settings | Application information, backend status, and the configured API base URL |
 
@@ -277,7 +357,7 @@ Live verification for Step 6 retrieved `psf/requests#7636` without a token, retu
 
 The desktop sidebar can collapse to labeled icon links (accessible names remain available). Below 900px, a menu button reveals an in-flow navigation menu, which closes after a route change. Narrow screens stack dashboard cards and PR form controls vertically. No UI framework or icon package was added.
 
-The **Total Reviews**, **Findings Detected**, and **AI Models Available** cards intentionally show **Not available yet**. There are no mock counts, findings, completed reviews, or AI outputs. The New Review page reuses the existing `PullRequestExplorer` component without changing its request or rendering behavior. PR form/results are temporary page state and reset when leaving the route or refreshing; no history, database, or browser persistence is implemented.
+The **Total Reviews**, **Findings Detected**, and **AI Models Available** cards intentionally show **Not available yet**. There are no mock counts, findings, completed reviews, or AI outputs. The New Review page reuses the existing `PullRequestExplorer` component without changing its request or rendering behavior. PR form/results are temporary page state and reset when leaving the route or refreshing. Completed analyses are persisted server-side, but frontend history and saved-review navigation are not wired up yet; no browser persistence is implemented.
 
 Settings shows the API base address from the shared API configuration. Embedded URL credentials, query parameters, and fragments are excluded from its display. Backend tokens are never read by the frontend. Settings is informational; it does not modify accounts, authentication, or configuration.
 

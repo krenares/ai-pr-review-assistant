@@ -4,7 +4,7 @@ import asyncio
 import json
 import os
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import httpx
 import httpx2
@@ -236,10 +236,15 @@ class AnalyzeEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.env.start()
         self.guard = patch('main.analysis_guard', AnalysisGuard(cooldown_seconds=0))
         self.guard.start()
+        # Preserve these existing endpoint assertions without touching real storage.
+        self.store = Mock()
+        self.store.save.return_value = '00000000-0000-0000-0000-000000000001'
+        main.app.dependency_overrides[main.get_review_store] = lambda: self.store
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url='http://test')
 
     async def asyncTearDown(self):
         await self.client.aclose()
+        main.app.dependency_overrides.pop(main.get_review_store, None)
         self.guard.stop()
         self.env.stop()
 
