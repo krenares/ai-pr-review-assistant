@@ -32,7 +32,7 @@ docs/      Project requirements, design, and evaluation documentation
 
 ## Current status
 
-The FastAPI backend provides health checks, public GitHub PR retrieval, and an opt-in `POST /api/reviews/analyze` endpoint using the OpenAI Responses API. OpenAI analysis is disabled by default. Mocked tests and explicitly approved, bounded live tests have passed, including a manual React review that detected an intentionally introduced defect in a synthetic public PR. New Review retains the working Pull Request Explorer and adds an explicit analysis action after retrieval. Completed analyses now save to the migrated PostgreSQL 18 database, with read-only history APIs available. The React History page remains an empty state until frontend history integration. Claude, Gemini, authentication, and static analysis are not integrated.
+The FastAPI backend provides health checks, public GitHub PR retrieval, and an opt-in `POST /api/reviews/analyze` endpoint using the OpenAI Responses API. OpenAI analysis is disabled by default. Mocked tests and explicitly approved, bounded live tests have passed, including a manual React review that detected an intentionally introduced defect in a synthetic public PR. New Review retains the working Pull Request Explorer and adds an explicit analysis action after retrieval. Completed analyses save to the migrated PostgreSQL 18 database. React now provides paginated Review History and saved-review detail pages through read-only FastAPI APIs. Claude, Gemini, authentication, and static analysis are not integrated.
 
 ## Start the backend on macOS
 
@@ -343,13 +343,41 @@ Live verification for Step 6 retrieved `psf/requests#7636` without a token, retu
 - `frontend/src/api/pullRequests.ts`: matching TypeScript response types and Fetch API wrapper.
 - `frontend/src/components/PullRequestExplorer.tsx`: form, request state, PR metadata, warnings, and expandable diffs.
 
-## Dashboard navigation (Step 7)
+## Review History interface (Step 9.6)
+
+Start PostgreSQL 18 on port 5433, FastAPI, and Vite using the existing instructions. Restart FastAPI after this update so the additive finding-count response and CORS `Location` exposure are loaded. No database migration or new dependency installation is required.
+
+1. Open **Review History** at <http://127.0.0.1:5173/reviews/history>.
+2. Saved reviews show repository/PR, provider/model, summary, real finding count, status, and local timestamp with timezone. If PostgreSQL contains no reviews, the page shows **No saved reviews yet**; fetching a PR alone does not create history.
+3. Use **Previous** and **Next** to browse ten reviews per page. The browser URL keeps the backend offset (for example, `/reviews/history?offset=10`), so back/forward and refresh retain pagination. The existing API offset maximum of 100000 is respected.
+4. Select a repository/PR link to open `/reviews/history/<uuid>`. Expand findings for severity, category, source line when known, explanation, and recommended fix. The page also shows the saved summary, provider/model, file coverage/skip reasons, partial-analysis warning, and available input/output token usage. Unknown usage is **Not provided**, not zero.
+5. Bookmark, refresh, or directly open a saved-review URL. These pages use only `GET /api/reviews` and `GET /api/reviews/{id}`; they never trigger GitHub retrieval or an AI call. **Refresh** reloads saved data only. Missing reviews, unavailable storage, and failed/timed-out reads have explicit states and retry controls.
+
+After a separately approved manual analysis succeeds, **Open saved review** uses the backend's `Location` header. FastAPI exposes this header through CORS to the two existing local React origins. Only the expected internal UUID path is converted into a React link. If the header is missing or invalid, the UI links to History without claiming that analysis should be repeated. History browsing does not require live OpenAI analysis to be enabled.
+
+The list API now includes an additive `finding_count` on each item. Counts are aggregated for the requested page in one database query; the frontend does not fetch every review detail to calculate them. No database tables, migrations, or existing analysis JSON fields changed. Detail responses retain their existing contract; the UI uses `findings.length` there. Retrieved text is rendered as text, not HTML.
+
+History displays stored records only. Raw patches, full original warnings, PR titles/descriptions, and old-side diff locations are not stored in the current schema and cannot be reconstructed. Partial coverage is labeled. Existing metrics and other dashboard pages remain unchanged.
+
+From `frontend/`, with the project-local Node.js toolchain on `PATH`, verify:
+
+```bash
+npm test
+npm run build
+```
+
+The ten frontend API tests use synthetic fixtures and mocked Fetch responses, never production records or live AI calls. They cover pagination/empty results, direct detail GETs, zero findings, malformed responses, safe errors, and saved links. The tests use Node's built-in test runner, TypeScript stripping (Node 22.13+), and experimental VM modules; warning messages about those built-in APIs are expected. No testing library was installed. `npm run build` includes the TypeScript check.
+
+Step 9.6 verification: all 80 backend tests and ten frontend API tests passed, and the production build passed. Read-only local checks confirmed backend health, PostgreSQL history (zero saved reviews at verification time), CORS header exposure, and missing-review 404 behavior. Vite served history and direct detail paths successfully. Interactive browser rendering was not automated; manually check loading/error behavior, navigation, and narrow-screen layout before presentation. No AI requests or database writes were made during this step.
+
+## Dashboard navigation
 
 | Route | Page | Current functionality |
 | --- | --- | --- |
 | `/dashboard` | Dashboard | Welcome, real capability availability, backend status, and an action to start a new review |
 | `/reviews/new` | New Review | Existing public GitHub PR retrieval, metadata, file lists, diffs, and incomplete-data warnings |
-| `/reviews/history` | Review History | Empty state; backend persistence is ready, frontend history integration is pending |
+| `/reviews/history` | Review History | Paginated saved reviews with real finding counts and loading/empty/error states |
+| `/reviews/history/:reviewId` | Saved Review | Saved summary, findings, file coverage, and token usage; no new analysis |
 | `/comparison` | AI Comparison | Planned OpenAI, Claude, and Gemini comparisons; no provider connections or result data |
 | `/settings` | Settings | Application information, backend status, and the configured API base URL |
 
@@ -357,7 +385,7 @@ Live verification for Step 6 retrieved `psf/requests#7636` without a token, retu
 
 The desktop sidebar can collapse to labeled icon links (accessible names remain available). Below 900px, a menu button reveals an in-flow navigation menu, which closes after a route change. Narrow screens stack dashboard cards and PR form controls vertically. No UI framework or icon package was added.
 
-The **Total Reviews**, **Findings Detected**, and **AI Models Available** cards intentionally show **Not available yet**. There are no mock counts, findings, completed reviews, or AI outputs. The New Review page reuses the existing `PullRequestExplorer` component without changing its request or rendering behavior. PR form/results are temporary page state and reset when leaving the route or refreshing. Completed analyses are persisted server-side, but frontend history and saved-review navigation are not wired up yet; no browser persistence is implemented.
+The **Total Reviews**, **Findings Detected**, and **AI Models Available** dashboard cards intentionally show **Not available yet**. There are no mock counts, findings, completed reviews, or AI outputs. The New Review page reuses the existing `PullRequestExplorer` component. PR form/results are temporary page state and reset when leaving the route or refreshing. Completed analyses persist server-side and can be reopened through Review History; no browser persistence is implemented.
 
 Settings shows the API base address from the shared API configuration. Embedded URL credentials, query parameters, and fragments are excluded from its display. Backend tokens are never read by the frontend. Settings is informational; it does not modify accounts, authentication, or configuration.
 
@@ -374,17 +402,24 @@ frontend/src/
     DashboardPage.tsx
     NewReviewPage.tsx
     ReviewHistoryPage.tsx
+    ReviewDetailPage.tsx         Direct saved-review route
     ComparisonPage.tsx
     SettingsPage.tsx
   components/
     BackendStatus.tsx           Existing health connection indicator
     PullRequestExplorer.tsx     Existing PR Explorer, unchanged in Step 7
+    OpenAIAnalysis.tsx          Explicit analysis action and saved-review link
+    ReviewTimestamp.tsx         Local timestamp with timezone
     EmptyState.tsx
     Icon.tsx
   api/
     config.ts                   Shared base URL
     health.ts                   Existing health request
     pullRequests.ts             Existing GitHub PR request and response types
+    reviews.ts                  Manual analysis and Location header handling
+    reviewHistory.ts            Typed, validated read-only history requests
+  hooks/
+    useHistoryResource.ts       Loading/errors, refresh, and abort cleanup
   index.css                     Shared and PR styles
   dashboard.css                 Dashboard and responsive page styles
   vite-env.d.ts                 Frontend environment variable typing
@@ -434,7 +469,7 @@ After explicit approval, manually set `OPENAI_ANALYSIS_ENABLED=true` in the back
 3. After live use has been approved and enabled, select **Analyze with OpenAI**. This action may incur API charges and sends only selected public code diffs to OpenAI.
 4. Read the summary, findings, scope/skipped-file information, model identifier, and token usage when available. Expand a finding for its explanation and recommended fix.
 
-Analysis never runs on page load or automatically after fetching a PR. The backend re-fetches GitHub data server-side rather than trusting browser-supplied code, so the changes may differ from the earlier Explorer view if the PR has updated. A completed analysis disables the button for that result; refetching the PR resets the temporary analysis state. Results are not saved, and the dashboard does not invent review statistics or findings counts.
+Analysis never runs on page load or automatically after fetching a PR. The backend re-fetches GitHub data server-side rather than trusting browser-supplied code, so the changes may differ from the earlier Explorer view if the PR has updated. A completed analysis disables the button for that result; refetching the PR resets the temporary analysis state. Completed results are saved to PostgreSQL. Select **Open saved review** to revisit one without running analysis again. The dashboard does not invent review statistics or findings counts.
 
 All results are labeled **AI-generated recommendations requiring developer verification**. Empty findings mean no significant issues were identified within the selected diffs, not that the PR is defect-free. `diff_line` is a one-based position within the supplied unified patch, including hunk headers; it is not a source-file line number. The backend removes references that are not changed lines in a supplied patch and discards findings referring to files that were not sent. A valid reference is still not proof that the recommendation is correct.
 

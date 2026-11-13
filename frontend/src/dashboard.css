@@ -100,6 +100,35 @@
 .severity--medium { color: #785b11; background: #fffbea; }
 .severity--low { color: #216c5c; background: #edf6f0; }
 
+.history-toolbar, .history-card-heading, .history-actions, .history-pagination { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
+.history-toolbar { align-items: flex-start; margin-bottom: 24px; }
+.history-toolbar .page-introduction { flex: 1; min-width: 220px; margin-bottom: 0; }
+.history-toolbar h2 { margin: 8px 0 12px; font-size: 24px; letter-spacing: -0.6px; }
+.history-actions { justify-content: flex-start; gap: 10px; }
+.button-secondary { background: white; border: 1px solid #a9bcb4; color: #205b4e; padding: 10px 18px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.button-secondary:hover:enabled { background: #edf4f0; }
+.button-secondary:disabled { opacity: 0.5; cursor: not-allowed; }
+.history-list { display: grid; gap: 16px; list-style: none; padding: 0; margin: 16px 0 24px; }
+.history-card, .saved-review { overflow-wrap: anywhere; }
+.history-card-heading h3 { margin: 0; font-size: 17px; }
+.history-card-heading h3 a { color: #205b4e; text-underline-offset: 4px; }
+.history-card-heading h3 span { color: #536560; font-weight: 500; }
+.history-summary { white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: #496257; font-size: 14px; }
+.history-meta { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 0.6fr) minmax(0, 1.5fr); gap: 16px; margin: 20px 0 0; }
+.history-meta dt { font-size: 11px; color: #536560; }
+.history-meta dd { margin: 4px 0 0; font-size: 13px; }
+.review-status { text-transform: capitalize; }
+.history-pagination { margin: 24px 0; }
+.history-pagination .input-help { margin: 0; }
+.saved-review-section { margin-top: 20px; }
+.saved-review-section > h3 { margin-top: 0; }
+.saved-review-overview .pr-warning { margin-top: 24px; }
+@media (max-width: 650px) {
+  .history-meta { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .history-toolbar .page-introduction { min-width: 0; flex-basis: 100%; }
+  .history-pagination { gap: 10px; }
+}
+
 @media (min-width: 900px) {
   .sidebar-collapsed { grid-template-columns: 80px minmax(0, 1fr); }
   .sidebar-collapsed .sidebar { padding-inline: 10px; }

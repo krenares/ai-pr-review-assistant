@@ -55,8 +55,12 @@ class StoredReview(ReviewSummary):
     disclaimer: str = "AI-generated recommendations. Developer verification is required; this is not a complete security audit."
 
 
+class ReviewListItem(ReviewSummary):
+    finding_count: int
+
+
 class ReviewPage(BaseModel):
-    items: list[ReviewSummary]
+    items: list[ReviewListItem]
     total: int
     limit: int
     offset: int

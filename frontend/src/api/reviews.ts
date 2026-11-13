@@ -1,4 +1,5 @@
 import { apiBaseUrl } from './config'
+import { savedReviewPath } from './reviewHistory'
 
 export interface ReviewFinding {
   file_path: string
@@ -40,7 +41,7 @@ export class AnalysisRequestError extends Error {
   }
 }
 
-export async function analyzePullRequest(url: string, signal: AbortSignal): Promise<AnalysisResponse> {
+export async function analyzePullRequest(url: string, signal: AbortSignal): Promise<{ review: AnalysisResponse; savedPath: string | null }> {
   let response: Response
   try {
     response = await fetch(`${apiBaseUrl}/api/reviews/analyze`, {
@@ -65,7 +66,7 @@ export async function analyzePullRequest(url: string, signal: AbortSignal): Prom
     throw new AnalysisRequestError(response.status === 422 ? 'Enter a valid public GitHub PR URL.' : 'Analysis is unavailable. Please try later.')
   }
   try {
-    return await response.json() as AnalysisResponse
+    return { review: await response.json() as AnalysisResponse, savedPath: savedReviewPath(response.headers.get('Location')) }
   } catch {
     throw new AnalysisRequestError('The backend returned an invalid analysis response.')
   }

@@ -8,7 +8,8 @@ export default function DashboardLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
   const heading = useRef<HTMLHeadingElement>(null)
-  const pageTitle = navigation.find((item) => item.to === location.pathname.replace(/\/$/, ''))?.title ?? 'Page not found'
+  const pageTitle = location.pathname.startsWith('/reviews/history/') ? 'Saved Review'
+    : navigation.find((item) => item.to === location.pathname.replace(/\/$/, ''))?.title ?? 'Page not found'
 
   useEffect(() => {
     document.title = `${pageTitle} | PR / Quality Assistant`
@@ -30,7 +31,7 @@ export default function DashboardLayout() {
         <p className="nav-label sidebar-label">WORKSPACE</p>
         <nav id="app-navigation" aria-label="Main navigation">
           {navigation.map((item) => (
-            <NavLink to={item.to} end key={item.to} aria-label={item.title} title={collapsed ? item.title : undefined}
+            <NavLink to={item.to} end={item.to !== '/reviews/history'} key={item.to} aria-label={item.title} title={collapsed ? item.title : undefined}
               onClick={() => setMobileOpen(false)}
               className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}>
               <Icon name={item.icon} /><span className="sidebar-label">{item.title}</span>

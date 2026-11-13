@@ -107,6 +107,13 @@ class PersistenceTests(unittest.TestCase):
         self.assertEqual(self.count(Finding), 0)
         self.assertEqual(self.count(ReviewedFile), 2)
 
+    def test_history_reports_real_finding_counts(self):
+        with_findings = self.store.save(URL, pull_request(), result())
+        without_findings = self.store.save(URL, pull_request(), result(findings=False))
+        page = self.store.list()
+        self.assertEqual({item.id: item.finding_count for item in page.items},
+                         {with_findings: 1, without_findings: 0})
+
     def test_atomic_rollback_on_child_constraint_error(self):
         invalid = result()
         invalid.findings[0].explanation = ' '
@@ -210,9 +217,11 @@ class PersistenceEndpointTests(unittest.IsolatedAsyncioTestCase):
         await self.client.aclose()
 
     async def test_analysis_saves_and_history_returns_children(self):
-        response = await self.client.post('/api/reviews/analyze', json={'url': URL})
+        response = await self.client.post('/api/reviews/analyze', json={'url': URL},
+                                          headers={'Origin': 'http://127.0.0.1:5173'})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), result().model_dump())
+        self.assertIn('location', response.headers['Access-Control-Expose-Headers'].lower())
         detail = await self.client.get(response.headers['Location'])
         self.assertEqual(detail.status_code, 200)
         self.assertEqual(detail.json()['findings'][0]['line_number'], 11)
@@ -220,6 +229,7 @@ class PersistenceEndpointTests(unittest.IsolatedAsyncioTestCase):
         page = await self.client.get('/api/reviews?limit=1&offset=0')
         self.assertEqual(page.status_code, 200)
         self.assertEqual(page.json()['total'], 1)
+        self.assertEqual(page.json()['items'][0]['finding_count'], 1)
         self.assertEqual(page.json()['items'][0]['id'], detail.json()['id'])
         self.assertNotIn('findings', page.json()['items'][0])
         self.analyze_mock.assert_awaited_once()

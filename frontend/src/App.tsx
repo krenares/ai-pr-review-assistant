@@ -3,6 +3,7 @@ import DashboardLayout from './layouts/DashboardLayout'
 import DashboardPage from './pages/DashboardPage'
 import NewReviewPage from './pages/NewReviewPage'
 import ReviewHistoryPage from './pages/ReviewHistoryPage'
+import ReviewDetailPage from './pages/ReviewDetailPage'
 import ComparisonPage from './pages/ComparisonPage'
 import SettingsPage from './pages/SettingsPage'
 import EmptyState from './components/EmptyState'
@@ -15,6 +16,7 @@ export default function App() {
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="reviews/new" element={<NewReviewPage />} />
         <Route path="reviews/history" element={<ReviewHistoryPage />} />
+        <Route path="reviews/history/:reviewId" element={<ReviewDetailPage />} />
         <Route path="comparison" element={<ComparisonPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<EmptyState icon="dashboard" title="Page not found"

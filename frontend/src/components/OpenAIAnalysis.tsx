@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { AnalysisRequestError, analyzePullRequest } from '../api/reviews'
 import type { AnalysisResponse } from '../api/reviews'
 
 export default function OpenAIAnalysis({ url }: { url: string }) {
   const [review, setReview] = useState<AnalysisResponse | null>(null)
+  const [savedPath, setSavedPath] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<AnalysisRequestError | null>(null)
   const controller = useRef<AbortController | null>(null)
@@ -23,7 +25,7 @@ export default function OpenAIAnalysis({ url }: { url: string }) {
     setError(null)
     try {
       const result = await analyzePullRequest(url, request.signal)
-      if (mounted.current) setReview(result)
+      if (mounted.current) { setReview(result.review); setSavedPath(result.savedPath) }
     } catch (failure) {
       if (mounted.current) setError(failure instanceof AnalysisRequestError
         ? failure : new AnalysisRequestError('Analysis could not be completed.'))
@@ -71,7 +73,8 @@ export default function OpenAIAnalysis({ url }: { url: string }) {
             </details>
           </li>
         ))}</ul>
-        <p className="input-help">Analysis is not saved. Fetch the PR again only if you intend to run another potentially paid analysis.</p>
+        <p>{savedPath ? <Link className="text-link" to={savedPath}>Open saved review →</Link>
+          : <span className="input-help">A saved-review link was not provided. Check <Link to="/reviews/history">Review History</Link> before considering another analysis.</span>}</p>
       </div>}
     </section>
   )

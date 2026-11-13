@@ -1,11 +1,13 @@
 """SQL queries only; the caller owns the session and transaction."""
 
+from __future__ import annotations
+
 from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from models import Review
+from models import Finding, Review
 
 
 class ReviewRepository:
@@ -31,3 +33,12 @@ class ReviewRepository:
             .limit(limit).offset(offset)
         ))
         return reviews, total or 0
+
+    def finding_counts(self, review_ids: list[UUID]) -> dict[UUID, int]:
+        if not review_ids:
+            return {}
+        counts = dict(self.session.execute(
+            select(Finding.review_id, func.count()).where(Finding.review_id.in_(review_ids))
+            .group_by(Finding.review_id)
+        ).all())
+        return {review_id: counts.get(review_id, 0) for review_id in review_ids}

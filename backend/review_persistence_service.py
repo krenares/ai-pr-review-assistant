@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from database import DatabaseError, session_scope, verify_database_target
 from models import Finding, Review, ReviewedFile
-from persistence_schemas import ReviewPage, ReviewSummary, StoredReview
+from persistence_schemas import ReviewListItem, ReviewPage, ReviewSummary, StoredReview
 from review_repository import ReviewRepository
 from review_schemas import AnalysisResponse
 from schemas import PullRequestResponse, parse_pull_request_url
@@ -104,8 +104,12 @@ class ReviewPersistenceService:
         if not 1 <= limit <= 100 or not 0 <= offset <= 100000:
             raise ValueError("Use limit 1–100 and offset 0–100000.")
         with self.sessions() as session:
-            reviews, total = ReviewRepository(session).list(limit=limit, offset=offset)
-            return ReviewPage(items=[ReviewSummary.model_validate(item) for item in reviews],
+            repository = ReviewRepository(session)
+            reviews, total = repository.list(limit=limit, offset=offset)
+            counts = repository.finding_counts([item.id for item in reviews])
+            return ReviewPage(items=[ReviewListItem(
+                **ReviewSummary.model_validate(item).model_dump(), finding_count=counts[item.id],
+            ) for item in reviews],
                               total=total, limit=limit, offset=offset)
 
 
