@@ -32,7 +32,7 @@ docs/      Project requirements, design, and evaluation documentation
 
 ## Current status
 
-The FastAPI backend provides `GET /health` and `POST /api/pull-requests/fetch`. The React application has dashboard navigation, a New Review page containing the working Pull Request Explorer, and informational History, AI Comparison, and Settings pages. Backend connection checks remain available on Dashboard and Settings. AI providers, PostgreSQL, and static analysis are not integrated.
+The FastAPI backend provides health checks, public GitHub PR retrieval, and an opt-in `POST /api/reviews/analyze` endpoint using the OpenAI Responses API. OpenAI analysis is disabled by default. Mocked tests and explicitly approved, bounded live tests have passed, including a manual React review that detected an intentionally introduced defect in a synthetic public PR. New Review retains the working Pull Request Explorer and adds an explicit analysis action after retrieval. Dashboard, History, Comparison, and Settings remain available. Claude, Gemini, PostgreSQL, authentication, and static analysis are not integrated.
 
 ## Start the backend on macOS
 
@@ -69,7 +69,7 @@ Expected result: HTTP `200 OK` and the JSON body `{"status":"ok"}`. Interactive 
 
 Press `Control+C` in the server terminal to stop it. Run `deactivate` to leave the virtual environment.
 
-`requirements.txt` lists FastAPI (the web framework), Uvicorn (the application server), and HTTPX (the asynchronous GitHub HTTP client). Their required supporting packages are installed automatically. The `.venv/` directory is excluded from Git. No separate test framework is required; backend tests use Python's built-in `unittest`.
+`requirements.txt` lists FastAPI, Uvicorn, HTTPX (GitHub requests), python-dotenv (backend configuration), and the official OpenAI Python SDK. Their required supporting packages are installed automatically. The `.venv/` directory is excluded from Git. No separate test framework is required; backend tests use Python's built-in `unittest`.
 
 ## Start the frontend on macOS
 
@@ -212,7 +212,7 @@ Public repositories work without authentication. The backend reads these environ
 | `GITHUB_TOKEN` | Unset | Optional server-side token for authenticated public GitHub requests |
 | `GITHUB_REQUEST_TIMEOUT_SECONDS` | `10` | HTTPX timeout per GitHub request phase; greater than 0 and at most 30 seconds |
 
-From `backend/`, optionally copy `.env.example` to `.env.local` and edit the local file. The backend does **not** load dotenv files automatically. Export the settings in the backend terminal before starting Uvicorn:
+The backend uses `python-dotenv` to load `backend/.env` automatically at startup without overriding existing process environment variables. Enter local secrets only in this ignored file; keep `.env.example` blank. Restart the backend after editing `.env`. If you prefer `.env.local`, it must still be exported manually: from `backend/`, optionally copy `.env.example` to `.env.local`, edit it, and export its settings before starting Uvicorn:
 
 ```bash
 cp .env.example .env.local
@@ -323,3 +323,103 @@ npm run build
 ```
 
 No backend files, backend API contracts, or existing PR Explorer/API component files were changed for Step 7.
+
+## OpenAI pull request analysis
+
+Implementation and the approved live verification are complete. No paid calls were made during implementation or automated testing; live checks were performed separately with explicit approval and strict limits. Live analysis was disabled again afterward. Any further paid testing requires fresh approval. GitHub retrieval and the rest of the application continue working independently of OpenAI.
+
+### Configuration and activation
+
+The backend loads its ignored `.env` file at startup using python-dotenv without overriding existing process variables. Edit configuration manually in your local editor; never paste credentials into source files, frontend settings, command arguments, screenshots, or chat. The example file contains a blank key and nonsecret settings only. No edits to the real `backend/.env` were needed for this implementation.
+
+| Backend variable | Default | Allowed limits / purpose |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | Empty | Backend-only API credential; never exposed to React |
+| `OPENAI_ANALYSIS_ENABLED` | `false` | Explicit server opt-in; leave disabled until live use is approved |
+| `OPENAI_MODEL` | `gpt-6-luna` | Responses model supporting structured outputs |
+| `OPENAI_TIMEOUT_SECONDS` | `30` | Overall provider-call deadline, greater than 0 and at most 60 seconds |
+| `OPENAI_MAX_OUTPUT_TOKENS` | `3000` | 256–4000; includes reasoning/output tokens according to the provider |
+| `OPENAI_MAX_RETRIES` | `0` | 0–1 SDK retries; zero avoids automatic duplicate spending |
+| `OPENAI_MAX_FILES` | `10` | 1–10 analyzed files |
+| `OPENAI_MAX_DIFF_CHARACTERS` | `30000` | 100–30000 diff characters total |
+
+The default model was verified against [OpenAI's current GPT-6 Luna documentation](https://developers.openai.com/api/docs/models/gpt-6-luna), which lists Responses API and structured output support, and successfully responded in the approved live tests. It is a cost-efficient default for this bounded MVP, with low reasoning effort requested for this model. Other configured models must support the Responses API and structured outputs; their account access has not been verified. The service does not automatically substitute a different model or retry a malformed review. Model pricing and availability can change; see the official model page before approved live testing.
+
+After explicit approval, manually set `OPENAI_ANALYSIS_ENABLED=true` in the backend environment and restart FastAPI. Leave the credential itself only in backend secret configuration. Use **one Uvicorn worker** for this local MVP: the concurrency guard and 15-second cooldown are process-local, not a distributed quota or authentication mechanism. Leave `OPENAI_MAX_RETRIES=0` for the first approved test.
+
+### Using the feature
+
+1. Start the backend and frontend using the existing instructions.
+2. Open **New Review**, fetch a public GitHub PR, and inspect its changes.
+3. After live use has been approved and enabled, select **Analyze with OpenAI**. This action may incur API charges and sends only selected public code diffs to OpenAI.
+4. Read the summary, findings, scope/skipped-file information, model identifier, and token usage when available. Expand a finding for its explanation and recommended fix.
+
+Analysis never runs on page load or automatically after fetching a PR. The backend re-fetches GitHub data server-side rather than trusting browser-supplied code, so the changes may differ from the earlier Explorer view if the PR has updated. A completed analysis disables the button for that result; refetching the PR resets the temporary analysis state. Results are not saved, and the dashboard does not invent review statistics or findings counts.
+
+All results are labeled **AI-generated recommendations requiring developer verification**. Empty findings mean no significant issues were identified within the selected diffs, not that the PR is defect-free. `diff_line` is a one-based position within the supplied unified patch, including hunk headers; it is not a source-file line number. The backend removes references that are not changed lines in a supplied patch and discards findings referring to files that were not sent. A valid reference is still not proof that the recommendation is correct.
+
+### API contract
+
+`POST /api/reviews/analyze` accepts the same validated body as PR retrieval:
+
+```json
+{"url":"https://github.com/owner/repository/pull/123"}
+```
+
+No API calls should be made to this endpoint for a live test until approval has been given and the backend gate deliberately enabled. When disabled, the endpoint returns 503 before GitHub retrieval or OpenAI client creation.
+
+A successful response contains `repository`, `number`, `summary`, `findings`, `model`, nullable `usage`, `coverage`, and a developer-verification `disclaimer`. Each finding includes `file_path`, `severity` (Critical/High/Medium/Low), `category` (Bug/Security/Performance/Maintainability), `title`, `explanation`, `recommended_fix`, and nullable `diff_line`. Token usage includes input, output, and total tokens when supplied by the API.
+
+Coverage reports analyzed filenames, total PR file count, skipped filenames and reasons, files not retrieved, submitted diff characters, partial status, and warnings. Errors use a sanitized `detail` object with `message` and `skipped_files`; raw provider errors, credentials, and request bodies are not returned.
+
+| Status | Analysis error |
+| --- | --- |
+| 422 | Invalid PR URL or no suitable changed-code patches |
+| 429 | Local analysis already running, cooldown, or provider rate limit |
+| 503 | Analysis disabled, missing key, invalid configuration/credentials, or unavailable credits/quota |
+| 504 | Provider deadline exceeded |
+| 502 | Provider unavailable, unsupported/inaccessible model, refusal, incomplete/malformed output, or withheld credential-like output |
+
+Existing GitHub errors retain their retrieval status codes. A refused/incomplete response is not presented as an empty successful review. Provider failures do not disable PR exploration. A timeout or browser cancellation does not guarantee that a provider request was unbilled; do not immediately repeat requests without checking their outcome.
+
+### Input, output, and cost boundaries
+
+- At most 10 eligible files, 10,000 characters per file, and 30,000 diff characters total. Prefixes are cut on complete lines; truncation and skipped files are reported. Serialized model input is additionally capped at 100,000 characters.
+- Only supported source/configuration extensions with actual unified changed-code hunks are sent. Empty/binary/unavailable patches, unsupported/generated files, credential paths, and patches matching likely secret patterns are skipped. If none are suitable, no OpenAI request is made. Pattern matching is a conservative safeguard, not a guarantee of detecting every possible secret; inspect public PR content before sending it.
+- PR descriptions, titles, author details, unrelated source files, and backend environment values are excluded from model input. Repository identity and PR number accompany selected diffs.
+- All metadata and source code are treated as untrusted data in the system instructions. The model is told to ignore embedded instructions, focus on evidence-supported issues, and return an empty findings list when appropriate. No tools are enabled. Prompt injection and model mistakes cannot be completely eliminated; verify recommendations.
+- Responses use `responses.parse(..., text_format=ModelReview)` with Pydantic structured output validation, at most 20 findings, and bounded text fields. `store=False` disables storing the Response for later API retrieval; it does not promise zero provider retention or override provider/account data policies.
+- One in-flight local analysis and at least 15 seconds between starts; no automatic analysis loops. SDK retries default to zero and cannot exceed one. A hard overall provider deadline also bounds retries.
+- Only `https://api.openai.com/v1/responses` is used. Client creation overrides ambient base URLs, disables redirects and environment proxies, and suppresses SDK debug logging. Tokens stay in server-side authentication headers to their intended provider. Application code never logs credentials, source payloads, or raw provider failures.
+
+### Offline tests
+
+Run from `backend/` without loading the real `.env` or using actual credentials:
+
+```bash
+PYTHON_DOTENV_DISABLED=1 OPENAI_ANALYSIS_ENABLED=false OPENAI_API_KEY=mock-only-never-real \
+  .venv/bin/python -B -m unittest discover -s tests -v
+```
+
+New tests use the official SDK with mocked HTTP transport, plus endpoint mocks. They cover valid/empty findings, schema parsing, missing usage, unreliable line references, unknown filenames, input limits and skipped files, disabled/missing-key behavior, provider errors, insufficient quota, invalid credentials, timeouts, refusal/incomplete output, retries, local overlap/cooldown, and guard cleanup. The original 23 GitHub/health tests remain unchanged. During implementation the full suite was also run with network connections blocked as an additional protection against paid requests.
+
+Run `npm run build` from `frontend/` with the compatible Node toolchain for TypeScript and production-build verification. No frontend dependencies were added for this feature. All 47 backend tests, including the original 23, pass without paid calls.
+
+### Approved live verification
+
+Two separately authorized, bounded checks completed successfully using `gpt-6-luna`, at most 2 files, 5,000 diff characters, 1,500 output tokens, a 30-second timeout, and zero retries:
+
+- A single service-level review of `psf/requests#7636` returned HTTP 200, a structured summary, and an empty findings list. It analyzed 2 files and 1,461 diff characters and reported 1,090 input plus 91 output tokens.
+- A single user-triggered review through React analyzed [the synthetic evaluation PR](https://github.com/krenares/ai-pr-review-test-cases/pull/1). The user verified that the application detected the intentionally introduced division-by-zero defect.
+
+These checks demonstrate working integration and one defect-detection case, not general accuracy or a complete security audit. The backend was restarted with live analysis disabled after testing. No secret values or credential files are included in these records.
+
+### Analysis files
+
+- `backend/openai_review_service.py`: opt-in configuration, input selection, concurrency guard, SDK call, and sanitized provider-error handling.
+- `backend/review_schemas.py`: strict provider-output schema, typed findings, coverage, and token usage.
+- `backend/main.py`: thin server-side orchestration endpoint reusing the GitHub service.
+- `backend/tests/test_openai_reviews.py`: mocked provider and endpoint tests.
+- `frontend/src/api/reviews.ts`: typed analysis request/response and error handling.
+- `frontend/src/components/OpenAIAnalysis.tsx`: explicit action, loading/error states, summary, findings, coverage, and token display.
+- `frontend/src/components/PullRequestExplorer.tsx`: mounts the analysis action only after PR retrieval, preserving existing file/diff display.

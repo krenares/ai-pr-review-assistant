@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { fetchPullRequest } from '../api/pullRequests'
 import type { PullRequest } from '../api/pullRequests'
+import OpenAIAnalysis from './OpenAIAnalysis'
 
 export default function PullRequestExplorer() {
   const [url, setUrl] = useState('')
@@ -34,7 +35,7 @@ export default function PullRequestExplorer() {
   return (
     <section className="pr-explorer" aria-labelledby="explorer-title">
       <h2 id="explorer-title">Pull Request Explorer</h2>
-      <p className="explorer-description">Explore the changes in a public GitHub pull request. AI review will be added in a future milestone.</p>
+      <p className="explorer-description">Explore the changes in a public GitHub pull request, then optionally request an OpenAI code review.</p>
       <form onSubmit={handleSubmit}>
         <label htmlFor="pr-url">GitHub pull request URL</label>
         <div className="pr-input-row">
@@ -64,6 +65,8 @@ export default function PullRequestExplorer() {
           </dl>
           <h4>Description</h4>
           <p className="pr-description">{result.description || 'No description provided.'}</p>
+          <OpenAIAnalysis key={`${result.repository}#${result.number}`}
+            url={`https://github.com/${result.repository}/pull/${result.number}`} />
           {result.incomplete && (
             <aside className="pr-warning" aria-label="Incomplete results">
               <strong>Some results are incomplete</strong>
