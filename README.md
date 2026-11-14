@@ -2,6 +2,18 @@
 
 A master's capstone project exploring how AI-assisted pull request reviews and static analysis can help developers improve code quality. The planned assistant will retrieve pull request information from GitHub, analyze proposed code changes, and present actionable review feedback through a web interface.
 
+## Static-analysis persistence (Step 13.2)
+
+Dedicated static run, finding, and file-coverage storage is implemented separately from AI reviews. With additive migration `0003_static_analysis` applied, `POST /api/static-analyses` atomically saves completed-request results and returns `scan_id` plus a saved-detail `Location` header. Read-only `GET /api/static-analyses` and `GET /api/static-analyses/{scan_id}` provide paginated history and details without rescanning. Missing metadata stays null; head and baseline findings retain their original revision and severity.
+
+**Migration `0003_static_analysis` was applied with explicit approval to local PostgreSQL 18 on port 5433 after backup recovery verification.** Schema, application-role permissions, and preservation of the existing three AI reviews were verified. Synthetic persistence checks were rolled back, leaving no static test records. FastAPI was restarted and health and static-history checks returned HTTP 200; all live AI providers remain disabled. On a fresh setup, static POST returns a safe 503 before scanning until the approved migration is applied. See [schema, API contracts, migration safety and verification](docs/static-persistence.md). **206 backend tests pass**. No frontend changes or AI requests were made for Step 13.2.
+
+## Static-analysis backend foundation (Step 13.1)
+
+An independent, manually triggered `POST /api/static-analyses` endpoint retrieves bounded complete changed files at immutable GitHub revisions and scans them with **Semgrep Community Edition 1.185.0** using ten project-owned local rules. It returns typed findings and per-revision coverage without AI calls or persistence. Python, JavaScript, TypeScript, Java, and classic C# rules were verified against synthetic local fixtures; full language-version support is not claimed.
+
+See [static-analysis setup, API, limits, tested language coverage, and security notes](docs/static-analysis.md). The scanner is installed separately in ignored `backend/.tools/semgrep` using `backend/requirements-static.txt`, preserving the existing application dependency environment. Keep all AI providers disabled. No live GitHub scan was run during implementation; request approval before live verification. Frontend, database schemas, and saved reviews are unchanged.
+
 ## AI Model Comparison dashboard (Step 12.2)
 
 Open **AI Comparison** at `/comparison`. Enter a GitHub repository in `owner/repo` format and a positive PR number, then select **Compare saved reviews**. Nothing is fetched on page load or while editing the fields. This action makes only a GET request to the comparison endpoint and never starts an AI review.

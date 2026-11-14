@@ -20,6 +20,11 @@ from persistence_schemas import ReviewPage, StoredReview
 from review_persistence_service import ReviewPersistenceService, get_review_store
 from comparison_schemas import ComparisonQuery, ComparisonResponse
 from review_comparison_service import ComparisonNotFoundError, ReviewComparisonService, get_review_comparison_service
+from static_service import get_static_service
+from static_source import StaticError
+from static_schemas import StaticAnalysisResponse
+from static_persistence_schemas import SavedStaticAnalysisResponse, StaticRunPage, StoredStaticRun
+from static_persistence_service import StaticPersistenceService, get_static_store
 
 load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
 
@@ -50,6 +55,48 @@ async def fetch_pull_request(request: FetchPullRequestRequest) -> PullRequestRes
         return await GitHubService(settings).fetch(request.url)
     except GitHubError as error:
         raise HTTPException(error.status_code, error.message) from None
+
+
+@app.post('/api/static-analyses', response_model=SavedStaticAnalysisResponse)
+async def analyze_static(request: FetchPullRequestRequest, response: Response,
+    store: StaticPersistenceService = Depends(get_static_store)) -> StaticAnalysisResponse:
+    scanned = False
+    try:
+        await run_in_threadpool(store.check_ready)
+        result = await get_static_service().analyze(request.url)
+        scanned = True
+        scan_id = await run_in_threadpool(store.save, request.url, result)
+        response.headers['Location'] = f'/api/static-analyses/{scan_id}'
+        return result.model_copy(update={'scan_id': scan_id})
+    except DatabaseError:
+        message = ('Static analysis completed but could not be saved. No automatic retry was made.' if scanned else
+            'Static-analysis storage is unavailable or its migration is pending. No static scan was started.')
+        raise HTTPException(503, message) from None
+    except StaticError as error:
+        raise HTTPException(error.status_code, error.message) from None
+    except (ValidationError, OSError):
+        raise HTTPException(503, 'Static analyzer configuration is unavailable.') from None
+
+
+@app.get('/api/static-analyses', response_model=StaticRunPage)
+def list_static_analyses(limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=100000),
+    store: StaticPersistenceService = Depends(get_static_store)) -> StaticRunPage:
+    try:
+        return store.list(limit=limit, offset=offset)
+    except (DatabaseError, ValidationError):
+        raise HTTPException(503, 'Static-analysis storage is unavailable.') from None
+
+
+@app.get('/api/static-analyses/{scan_id}', response_model=StoredStaticRun)
+def get_static_analysis(scan_id: UUID, store: StaticPersistenceService = Depends(get_static_store)) -> StoredStaticRun:
+    try:
+        result = store.get(scan_id)
+    except (DatabaseError, ValidationError):
+        raise HTTPException(503, 'Static-analysis storage is unavailable.') from None
+    if result is None:
+        raise HTTPException(404, 'Static analysis not found.')
+    return result
 
 
 @app.post("/api/reviews/analyze", response_model=AnalysisResponse)

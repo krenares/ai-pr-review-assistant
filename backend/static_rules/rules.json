@@ -1,0 +1,14 @@
+{
+  "rules": [
+    {"id":"capstone.python.dynamic-eval","languages":["python"],"severity":"WARNING","message":"Review dynamic evaluation of code; untrusted input can execute unintended operations.","pattern":"eval($CODE)","metadata":{"normalized_severity":"High"}},
+    {"id":"capstone.javascript.dynamic-eval","languages":["javascript"],"paths":{"include":["**/*.js","**/*.jsx"]},"severity":"WARNING","message":"Review dynamic evaluation of code; untrusted input can execute unintended operations.","pattern":"eval($CODE)","metadata":{"normalized_severity":"High"}},
+    {"id":"capstone.typescript.dynamic-eval","languages":["typescript"],"severity":"WARNING","message":"Review dynamic evaluation of code; untrusted input can execute unintended operations.","pattern":"eval($CODE)","metadata":{"normalized_severity":"High"}},
+    {"id":"capstone.java.md5","languages":["java"],"severity":"WARNING","message":"MD5 is unsuitable for security-sensitive hashing; verify the use case and select an appropriate algorithm.","pattern":"java.security.MessageDigest.getInstance(\"MD5\")","metadata":{"normalized_severity":"Medium"}},
+    {"id":"capstone.csharp.md5","languages":["csharp"],"severity":"WARNING","message":"MD5 is unsuitable for security-sensitive hashing; verify the use case and select an appropriate algorithm.","pattern":"new System.Security.Cryptography.MD5CryptoServiceProvider()","metadata":{"normalized_severity":"Medium"}},
+    {"id":"capstone.python.literal-zero-division","languages":["python"],"severity":"ERROR","message":"Division by a literal zero cannot produce the intended ordinary numeric result.","pattern":"$VALUE / 0","metadata":{"normalized_severity":"High"}},
+    {"id":"capstone.javascript.literal-zero-division","languages":["javascript"],"paths":{"include":["**/*.js","**/*.jsx"]},"severity":"WARNING","message":"Division by literal zero produces a non-finite numeric result; verify the intended calculation.","pattern":"$VALUE / 0","metadata":{"normalized_severity":"Medium"}},
+    {"id":"capstone.typescript.literal-zero-division","languages":["typescript"],"severity":"WARNING","message":"Division by literal zero produces a non-finite numeric result; verify the intended calculation.","pattern":"$VALUE / 0","metadata":{"normalized_severity":"Medium"}},
+    {"id":"capstone.java.literal-zero-division","languages":["java"],"severity":"ERROR","message":"Division by literal zero can fail compilation, throw for integers, or produce non-finite floating-point results.","pattern":"$VALUE / 0","metadata":{"normalized_severity":"High"}},
+    {"id":"capstone.csharp.literal-zero-division","languages":["csharp"],"severity":"ERROR","message":"Division by literal zero can fail compilation, throw for integers, or produce non-finite floating-point results.","pattern":"$VALUE / 0","metadata":{"normalized_severity":"High"}}
+  ]
+}

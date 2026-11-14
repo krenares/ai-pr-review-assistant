@@ -98,7 +98,7 @@ class ConfigurationTests(unittest.TestCase):
         output = StringIO()
         config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"), output_buffer=output)
         with patch("database.get_engine", side_effect=AssertionError("No database connection permitted")):
-            command.upgrade(config, "head", sql=True)
+            command.upgrade(config, "0001_initial_schema", sql=True)
         sql = output.getvalue()
         for table in ("reviews", "findings", "reviewed_files", "alembic_version"):
             self.assertIn("CREATE TABLE " + table, sql)

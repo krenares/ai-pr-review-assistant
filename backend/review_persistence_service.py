@@ -50,7 +50,7 @@ class ReviewPersistenceService:
         with self.sessions() as session:
             verify_database_target(session.connection())
             revision = session.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
-            if revision not in {'0001_initial_schema', '0002_anthropic_provider'} or (provider == 'Anthropic' and revision != '0002_anthropic_provider'):
+            if revision not in {'0001_initial_schema', '0002_anthropic_provider', '0003_static_analysis'} or (provider == 'Anthropic' and revision not in {'0002_anthropic_provider', '0003_static_analysis'}):
                 raise DatabaseError("The review database requires the expected migration.")
             for model in (Review, Finding, ReviewedFile):
                 session.execute(select(model).limit(0))

@@ -41,6 +41,9 @@ service-account*.json
 # Logs
 *.log
 
+# Private PostgreSQL backups and disposable recovery verification files
+/backups/
+
 # macOS
 .DS_Store
 ._*
