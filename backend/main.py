@@ -9,8 +9,10 @@ from starlette.concurrency import run_in_threadpool
 
 from github_service import GitHubError, GitHubService, Settings
 from schemas import FetchPullRequestRequest, PullRequestResponse
-from openai_review_service import AnalysisError, AnalysisGuard, OpenAIReviewService, ReviewSettings, prepare_input
-from review_schemas import AnalysisResponse
+from openai_review_service import OpenAIReviewService, ReviewSettings
+from review_common import AnalysisError, AnalysisGuard, prepare_input
+from claude_review_service import ClaudeReviewService, ClaudeSettings
+from review_schemas import AnalysisResponse, AnalyzeReviewRequest
 from database import DatabaseError
 from persistence_schemas import ReviewPage, StoredReview
 from review_persistence_service import ReviewPersistenceService, get_review_store
@@ -48,24 +50,31 @@ async def fetch_pull_request(request: FetchPullRequestRequest) -> PullRequestRes
 
 @app.post("/api/reviews/analyze", response_model=AnalysisResponse)
 async def analyze_pull_request(
-    request: FetchPullRequestRequest,
+    request: AnalyzeReviewRequest,
     response: Response,
     store: ReviewPersistenceService = Depends(get_review_store),
 ) -> AnalysisResponse:
     acquired = False
     analysis_completed = False
     try:
-        settings = ReviewSettings.from_environment()
+        settings = ClaudeSettings.from_environment() if request.provider == 'claude' else ReviewSettings.from_environment()
         settings.require_enabled()
         github_settings = Settings.from_environment()
         analysis_guard.acquire()
         acquired = True
         pr = await GitHubService(github_settings).fetch(request.url)
         prepare_input(pr, settings)
-        await run_in_threadpool(store.check_ready)
-        result = await OpenAIReviewService(settings).analyze(pr)
+        if request.provider == 'claude':
+            await run_in_threadpool(store.check_ready, 'Anthropic')
+            result = await ClaudeReviewService(settings).analyze(pr)
+        else:
+            await run_in_threadpool(store.check_ready)
+            result = await OpenAIReviewService(settings).analyze(pr)
         analysis_completed = True
-        review_id = await run_in_threadpool(store.save, request.url, pr, result)
+        if request.provider == 'claude':
+            review_id = await run_in_threadpool(store.save, request.url, pr, result, provider='Anthropic')
+        else:
+            review_id = await run_in_threadpool(store.save, request.url, pr, result)
         response.headers["Location"] = f"/api/reviews/{review_id}"
         return result
     except DatabaseError:
@@ -73,7 +82,7 @@ async def analyze_pull_request(
             "Analysis completed but could not be saved. No automatic retry was made; "
             "repeating analysis may incur another API charge."
             if analysis_completed else
-            "Review storage is unavailable. No OpenAI request was made."
+            f"Review storage is unavailable. No {'Claude' if request.provider == 'claude' else 'OpenAI'} request was made."
         )
         raise HTTPException(503, message) from None
     except ValidationError:

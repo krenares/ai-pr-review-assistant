@@ -37,7 +37,7 @@ class ReviewSummary(BaseModel):
     repository_owner: str
     repository_name: str
     pr_number: int
-    provider: Literal["OpenAI", "Claude", "Gemini"]
+    provider: Literal["OpenAI", "Anthropic", "Claude", "Gemini"]
     model_identifier: str
     summary: str | None
     status: Literal["pending", "completed", "failed"]

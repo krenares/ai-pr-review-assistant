@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { AnalysisRequestError, analyzePullRequest } from '../api/reviews'
-import type { AnalysisResponse } from '../api/reviews'
+import type { AnalysisResponse, ReviewProvider } from '../api/reviews'
 
-export default function OpenAIAnalysis({ url }: { url: string }) {
+export default function ReviewAnalysis({ url }: { url: string }) {
+  const [provider, setProvider] = useState<ReviewProvider>('openai')
+  const providerName = provider === 'claude' ? 'Claude' : 'OpenAI'
   const [review, setReview] = useState<AnalysisResponse | null>(null)
   const [savedPath, setSavedPath] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -24,7 +26,7 @@ export default function OpenAIAnalysis({ url }: { url: string }) {
     setLoading(true)
     setError(null)
     try {
-      const result = await analyzePullRequest(url, request.signal)
+      const result = await analyzePullRequest(url, request.signal, provider)
       if (mounted.current) { setReview(result.review); setSavedPath(result.savedPath) }
     } catch (failure) {
       if (mounted.current) setError(failure instanceof AnalysisRequestError
@@ -37,11 +39,16 @@ export default function OpenAIAnalysis({ url }: { url: string }) {
 
   return (
     <section className="ai-analysis" aria-labelledby="ai-analysis-title">
-      <h4 id="ai-analysis-title">OpenAI code review</h4>
-      <p className="input-help">Analyze selected changed-code patches with OpenAI. The backend re-fetches the PR and sends up to 10 files of public diffs to the provider; changes may have updated since retrieval. API charges may apply. Requires server-side enabling; never runs automatically.</p>
+      <h4 id="ai-analysis-title">AI code review</h4>
+      <p className="input-help">Analyze selected public changed-code patches with one provider. The backend re-fetches the PR and applies server-side file and diff limits; changes may have updated since retrieval. API charges may apply. Requires approval and server-side enabling; never runs automatically.</p>
+      <label className="provider-label" htmlFor="review-provider">AI provider</label>
+      <select id="review-provider" className="provider-select" value={provider} disabled={loading || review !== null}
+        onChange={event => { setProvider(event.target.value as ReviewProvider); setError(null) }}>
+        <option value="openai">OpenAI</option><option value="claude">Claude (Anthropic)</option>
+      </select>
       <button className="button-primary analysis-button" type="button" onClick={() => void analyze()}
         disabled={loading || review !== null}>
-        {loading ? 'Analyzing with OpenAI…' : 'Analyze with OpenAI'}
+        {loading ? `Analyzing with ${providerName}…` : `Analyze with ${providerName}`}
       </button>
       {loading && <p role="status">Reviewing changed code. Please wait; repeated requests are limited.</p>}
       {error && <div className="pr-error" role="alert"><p>{error.message}</p>
@@ -51,7 +58,7 @@ export default function OpenAIAnalysis({ url }: { url: string }) {
         <p className="analysis-disclaimer" role="status">{review.disclaimer}</p>
         <h4>Review summary</h4>
         <p className="analysis-summary">{review.summary}</p>
-        <p className="input-help">Model: <code>{review.model}</code> · {review.coverage.analyzed_files.length} of {review.coverage.total_files} files analyzed · {review.coverage.diff_characters.toLocaleString()} diff characters</p>
+        <p className="input-help">Provider: {providerName} · Model: <code>{review.model}</code> · {review.coverage.analyzed_files.length} of {review.coverage.total_files} files analyzed · {review.coverage.diff_characters.toLocaleString()} diff characters</p>
         {review.usage && <p className="input-help">Tokens — input: {review.usage.input_tokens.toLocaleString()} · output: {review.usage.output_tokens.toLocaleString()} · total: {review.usage.total_tokens.toLocaleString()}</p>}
         <div className={review.coverage.partial ? 'pr-warning' : 'analysis-coverage'}>
           <strong>{review.coverage.partial ? 'Partial PR analysis' : 'Analysis scope'}</strong>

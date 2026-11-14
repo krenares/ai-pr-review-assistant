@@ -3,6 +3,11 @@
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+from schemas import FetchPullRequestRequest
+
+
+class AnalyzeReviewRequest(FetchPullRequestRequest):
+    provider: Literal['openai', 'claude'] = 'openai'
 
 
 class ReviewFinding(BaseModel):

@@ -41,12 +41,14 @@ export class AnalysisRequestError extends Error {
   }
 }
 
-export async function analyzePullRequest(url: string, signal: AbortSignal): Promise<{ review: AnalysisResponse; savedPath: string | null }> {
+export type ReviewProvider = 'openai' | 'claude'
+
+export async function analyzePullRequest(url: string, signal: AbortSignal, provider: ReviewProvider = 'openai'): Promise<{ review: AnalysisResponse; savedPath: string | null }> {
   let response: Response
   try {
     response = await fetch(`${apiBaseUrl}/api/reviews/analyze`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url }), signal,
+      body: JSON.stringify({ url, provider }), signal,
     })
   } catch {
     throw new AnalysisRequestError(signal.aborted

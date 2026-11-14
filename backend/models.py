@@ -25,7 +25,7 @@ def uuid_column():
 class Review(Base):
     __tablename__ = "reviews"
     __table_args__ = (
-        CheckConstraint("provider IN ('OpenAI', 'Claude', 'Gemini')", name="provider"),
+        CheckConstraint("provider IN ('OpenAI', 'Anthropic', 'Claude', 'Gemini')", name="provider"),
         CheckConstraint("status IN ('pending', 'completed', 'failed')", name="status"),
         CheckConstraint("pr_number > 0", name="pr_number"),
         CheckConstraint("input_tokens IS NULL OR input_tokens >= 0", name="input_tokens"),

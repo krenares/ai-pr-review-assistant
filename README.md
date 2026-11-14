@@ -2,6 +2,72 @@
 
 A master's capstone project exploring how AI-assisted pull request reviews and static analysis can help developers improve code quality. The planned assistant will retrieve pull request information from GitHub, analyze proposed code changes, and present actionable review feedback through a web interface.
 
+## Claude reviews (Step 10.4)
+
+Claude uses the official `anthropic==2.8.0` Python SDK and Messages API with `messages.parse(output_format=ModelReview)`. The SDK submits the structured JSON schema through `output_config.format` and validates the result locally. The default model is `claude-haiku-5-5`; structured output/model support was checked against [Anthropic's structured output documentation](https://platform.claude.com/docs/en/build-with-claude/structured-outputs), the [Haiku 5.5 migration guide](https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide), and the [official Python SDK example](https://github.com/anthropics/anthropic-sdk-python/blob/main/examples/structured_outputs.py). Live model/account access has not been tested. Thinking is disabled for this bounded review workflow, and no tools or sampling controls are supplied.
+
+### Configuration and usage
+
+The backend loads configuration through its existing dotenv loader without overriding process variables. Keep the actual `ANTHROPIC_API_KEY` only in the ignored backend environment file or secure server-side storage. The example key entry remains empty. No key goes into React or a `VITE_` variable. Existing OpenAI and database credentials are preserved.
+
+| Variable | Default | Boundary |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | Unset | Required server-side only for approved live use |
+| `ANTHROPIC_ANALYSIS_ENABLED` | `false` | Explicit approval is required before enabling |
+| `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Configurable model identifier, at most 100 characters |
+| `ANTHROPIC_MAX_FILES` | `2` | 1–10 files |
+| `ANTHROPIC_MAX_DIFF_CHARACTERS` | `5000` | 100–30000 total; existing 10000 per-file cap also applies |
+| `ANTHROPIC_MAX_OUTPUT_TOKENS` | `1500` | 256–4000 output tokens |
+| `ANTHROPIC_TIMEOUT_SECONDS` | `30` | Greater than 0, at most 60; overall deadline and HTTP timeout |
+| `ANTHROPIC_MAX_RETRIES` | `0` | Must be zero; automatic provider retries are disabled |
+
+The existing endpoint accepts an optional provider field:
+
+```json
+{"url":"https://github.com/owner/repository/pull/123","provider":"claude"}
+```
+
+Omitting `provider`, or setting it to `openai`, retains the OpenAI workflow and response contract. Other provider values return 422. There is no automatic fallback or request to a second provider. The two enabled flags are independent: enabling one does not enable the other. Disabled providers fail before GitHub retrieval, database preflight, or provider client creation.
+
+After migration approval and separate approval for a paid test, restart the backend with the selected provider enabled for that process only. Fetch a public PR on **New Review**, choose **OpenAI** or **Claude (Anthropic)**, and press the named analysis button. Choosing a provider does not submit a request. Provider selection is locked while loading and after success for that fetched result, preserving the existing protection against accidental repeats. Results reuse the same findings/coverage components and link to their persisted detail page. History displays the canonical `Anthropic` provider value and actual model returned by the API. Reading history never triggers a provider call.
+
+### Required constraint migration
+
+The initial PostgreSQL check constraint rejects `provider='Anthropic'`; storing the required canonical name is impossible under migration 0001. Migration `0002_anthropic_provider.py` therefore changes only `ck_reviews_provider` to allow `OpenAI`, `Anthropic`, legacy `Claude`, and `Gemini`. It adds no tables or columns and does not update/delete review records. It was applied with explicit approval to the verified local PostgreSQL 18 application database on port 5433. Existing record counts and content checksums were unchanged, and Alembic reported no schema drift. Other environments still require explicit approval and target verification before applying it.
+
+Preview without a connection or credentials:
+
+```bash
+cd "/Users/krenki/Desktop/Capstone/backend"
+source .venv/bin/activate
+python -m alembic upgrade 0001_initial_schema:0002_anthropic_provider --sql
+```
+
+Only after explicit migration approval and target verification, apply with `python -m alembic upgrade head`. The usual exact database/role/localhost/port checks still run. The downgrade restores the old constraint; if Anthropic records exist, PostgreSQL rejects the downgrade transactionally rather than deleting or relabeling them. Do not downgrade without separate approval.
+
+Claude database preflight requires revision 0002 and prevents a paid request while that migration is pending. OpenAI remains compatible with revisions 0001 and 0002. Automated persistence checks use synthetic data in an in-memory database with rollback. Real PostgreSQL Claude persistence also passed the separately approved single live test below; pre-existing rows retained their original content checksums.
+
+### Architecture, security, and verification
+
+- `backend/review_common.py`: shared untrusted-code prompt, bounded diff preparation, sensitive-file/content exclusions, analysis errors, and process-local lock/cooldown. Existing OpenAI imports remain compatible.
+- `backend/claude_review_service.py`: separate opt-in settings, fixed `https://api.anthropic.com/v1/messages` destination, structured parsing, timeout/retry controls, output filtering, and sanitized failures. HTTP proxy inheritance and redirects are disabled. SDK/HTTP debug logging is suppressed.
+- `backend/main.py` and `review_schemas.py`: validated provider dispatch using the existing endpoint and response shape. One common concurrency guard covers both providers, with a 15-second cooldown; use one Uvicorn worker. GitHub retrieval still rejects private repositories, and only bounded eligible public patches are submitted. Descriptions and unrelated files are excluded.
+- Existing repository/persistence service: one atomic transaction stores the summary, provider/model, usage, reliable source line references, findings, and analyzed/skipped file records. Zero findings are valid. Existing schema limitations for very long paths, unavailable diffs, and unretrieved filenames remain explicitly marked partial.
+- Token mapping sums uncached, cache-creation, and cache-read input tokens and preserves output tokens. The common response reports input/output/total; current persistence stores input/output, not a cache-price breakdown. Unknown usage remains null. No monetary cost is fabricated from token counts.
+- Provider failures, refusal/output limits, invalid schema, and credential-like output return safe errors and do not trigger another provider or an automatic retry. After-provider storage failures retain the existing charge warning. Developer verification is required for every finding.
+
+Verification passed: **103 backend tests** (including the existing 80) and **12 frontend API tests**, TypeScript checks, and production build. New tests use the actual Anthropic SDK parser with mocked HTTP transport for findings, empty/malformed/refused output, failures/timeouts, no retries, token/cache usage, limits, and sensitive-output filtering. Endpoint tests cover isolated provider dispatch, default OpenAI compatibility, a shared guard, and migration preflight. Synthetic persistence tests cover canonical provider/model mapping, files/skips, zero findings, and rollback. No real provider requests or existing database-record changes were made.
+
+Run backend tests offline from `backend/`:
+
+```bash
+PYTHON_DOTENV_DISABLED=1 OPENAI_ANALYSIS_ENABLED=false ANTHROPIC_ANALYSIS_ENABLED=false python -B -m unittest discover -s tests -v
+```
+
+From `frontend/`, using the existing local Node.js toolchain, run `npm test` and `npm run build`. No new frontend dependency is needed. Gemini and AI comparison remain unimplemented. Keep live Claude analysis disabled until explicit approval for a controlled paid test.
+
+One separately approved live Claude test completed against `krenares/ai-pr-review-test-cases#1`, with a hard one-request transport cap and no retries. Model `claude-haiku-5-5` analyzed one file and 231 diff characters, using 1426 input and 307 output tokens (1733 total). It reported one Medium/Bug finding for removal of the zero-count guard in `calculator.py`, recommending restoration of the `ValueError` validation before division. The result is marked partial and its diff-line reference is null, so the developer must verify the location and recommendation. The existing endpoint saved the completed review as `Anthropic`, with one finding and one reviewed-file record. History/detail APIs verified its model and usage; total saved reviews increased from one to two, and all pre-existing records were unchanged. Both live-analysis gates were disabled again afterward, backend health returned HTTP 200, and no further AI request was made.
+
 ## Planned technology stack
 
 | Component | Technology |
@@ -32,7 +98,7 @@ docs/      Project requirements, design, and evaluation documentation
 
 ## Current status
 
-The FastAPI backend provides health checks, public GitHub PR retrieval, and an opt-in `POST /api/reviews/analyze` endpoint using the OpenAI Responses API. OpenAI analysis is disabled by default. Mocked tests and explicitly approved, bounded live tests have passed, including a manual React review that detected an intentionally introduced defect in a synthetic public PR. New Review retains the working Pull Request Explorer and adds an explicit analysis action after retrieval. Completed analyses save to the migrated PostgreSQL 18 database. React now provides paginated Review History and saved-review detail pages through read-only FastAPI APIs. Claude, Gemini, authentication, and static analysis are not integrated.
+The FastAPI backend provides health checks, public GitHub PR retrieval, and an opt-in `POST /api/reviews/analyze` endpoint supporting OpenAI Responses and Anthropic Claude Messages. Both providers are disabled by default and require an explicit manual analysis action. OpenAI and Claude have passed approved bounded live tests. Completed analyses save to PostgreSQL, and React provides paginated Review History and saved-review detail pages. The Anthropic provider-constraint migration has been approved, applied, and verified locally. Gemini, AI comparison, authentication, and static analysis are not implemented.
 
 ## Start the backend on macOS
 
@@ -69,7 +135,7 @@ Expected result: HTTP `200 OK` and the JSON body `{"status":"ok"}`. Interactive 
 
 Press `Control+C` in the server terminal to stop it. Run `deactivate` to leave the virtual environment.
 
-`requirements.txt` lists FastAPI, Uvicorn, HTTPX (GitHub requests), python-dotenv (backend configuration), the official OpenAI Python SDK, SQLAlchemy 2.x, Alembic, and psycopg 3 with its binary distribution. Their required supporting packages are installed automatically. The `.venv/` directory is excluded from Git. No separate test framework is required; backend tests use Python's built-in `unittest`.
+`requirements.txt` lists FastAPI, Uvicorn, HTTPX (GitHub requests), python-dotenv (backend configuration), the official OpenAI and Anthropic Python SDKs, SQLAlchemy 2.x, Alembic, and psycopg 3 with its binary distribution. Their required supporting packages are installed automatically. The `.venv/` directory is excluded from Git. No separate test framework is required; backend tests use Python's built-in `unittest`.
 
 ## PostgreSQL persistence foundation
 
@@ -85,7 +151,7 @@ Local development uses PostgreSQL 18 on `127.0.0.1:5433`, database `pr_review_as
 - `backend/alembic/versions/0001_initial_schema_create_review_persistence_tables.py`: initial schema migration, generated against the empty database using a read-only transaction and reviewed before application.
 - `backend/tests/test_database.py`: offline tests for configuration safety, server identity checks, model constraints, zero-findings reviews, relationships, rollback, delete cascades, and offline migration SQL.
 
-`reviews` stores PR identity, provider/model, summary/status, optional token counts, coverage, partial-analysis flag, and creation time. Providers are constrained to `OpenAI`, `Claude`, or `Gemini`; these are schema values only, not new integrations. Status is `pending`, `completed`, or `failed`; completed reviews require a summary, while pending/failed reviews may have no summary. Unknown token counts are null rather than invented zeros.
+`reviews` stores PR identity, provider/model, summary/status, optional token counts, coverage, partial-analysis flag, and creation time. The initial migration permits `OpenAI`, `Claude`, or `Gemini`. Migration `0002_anthropic_provider` adds `Anthropic`, the canonical stored provider for new Claude reviews, while retaining all legacy values without rewriting records. Status is `pending`, `completed`, or `failed`; completed reviews require a summary, while pending/failed reviews may have no summary. Unknown token counts are null rather than invented zeros.
 
 `findings` stores the file, severity/category, explanation, recommendation, and an optional positive line number. A review may have zero findings. `reviewed_files` stores one row per review/path and whether that file was analyzed; skipped files must include a reason. Both child tables reference `reviews` with `ON DELETE CASCADE`; ORM relationships also delete orphaned children. Indexes cover review creation time, repository/PR lookup, finding review/severity, and unique review/file lookup. Check constraints reject invalid enums, negative counts, and empty required content.
 
@@ -408,7 +474,7 @@ frontend/src/
   components/
     BackendStatus.tsx           Existing health connection indicator
     PullRequestExplorer.tsx     Existing PR Explorer, unchanged in Step 7
-    OpenAIAnalysis.tsx          Explicit analysis action and saved-review link
+    ReviewAnalysis.tsx          Provider selection, explicit analysis action, and saved-review link
     ReviewTimestamp.tsx         Local timestamp with timezone
     EmptyState.tsx
     Icon.tsx
@@ -454,7 +520,7 @@ The backend loads its ignored `.env` file at startup using python-dotenv without
 | `OPENAI_MODEL` | `gpt-6-luna` | Responses model supporting structured outputs |
 | `OPENAI_TIMEOUT_SECONDS` | `30` | Overall provider-call deadline, greater than 0 and at most 60 seconds |
 | `OPENAI_MAX_OUTPUT_TOKENS` | `3000` | 256–4000; includes reasoning/output tokens according to the provider |
-| `OPENAI_MAX_RETRIES` | `0` | 0–1 SDK retries; zero avoids automatic duplicate spending |
+| `OPENAI_MAX_RETRIES` | `0` | Must be zero during development; nonzero configuration is rejected |
 | `OPENAI_MAX_FILES` | `10` | 1–10 analyzed files |
 | `OPENAI_MAX_DIFF_CHARACTERS` | `30000` | 100–30000 diff characters total |
 
@@ -504,7 +570,7 @@ Existing GitHub errors retain their retrieval status codes. A refused/incomplete
 - PR descriptions, titles, author details, unrelated source files, and backend environment values are excluded from model input. Repository identity and PR number accompany selected diffs.
 - All metadata and source code are treated as untrusted data in the system instructions. The model is told to ignore embedded instructions, focus on evidence-supported issues, and return an empty findings list when appropriate. No tools are enabled. Prompt injection and model mistakes cannot be completely eliminated; verify recommendations.
 - Responses use `responses.parse(..., text_format=ModelReview)` with Pydantic structured output validation, at most 20 findings, and bounded text fields. `store=False` disables storing the Response for later API retrieval; it does not promise zero provider retention or override provider/account data policies.
-- One in-flight local analysis and at least 15 seconds between starts; no automatic analysis loops. SDK retries default to zero and cannot exceed one. A hard overall provider deadline also bounds retries.
+- One in-flight local analysis across both providers and at least 15 seconds between starts; no automatic analysis loops. SDK retries must be zero during development. Each provider has a hard overall deadline as well as an HTTP timeout.
 - Only `https://api.openai.com/v1/responses` is used. Client creation overrides ambient base URLs, disables redirects and environment proxies, and suppresses SDK debug logging. Tokens stay in server-side authentication headers to their intended provider. Application code never logs credentials, source payloads, or raw provider failures.
 
 ### Offline tests
@@ -536,5 +602,5 @@ These checks demonstrate working integration and one defect-detection case, not 
 - `backend/main.py`: thin server-side orchestration endpoint reusing the GitHub service.
 - `backend/tests/test_openai_reviews.py`: mocked provider and endpoint tests.
 - `frontend/src/api/reviews.ts`: typed analysis request/response and error handling.
-- `frontend/src/components/OpenAIAnalysis.tsx`: explicit action, loading/error states, summary, findings, coverage, and token display.
+- `frontend/src/components/ReviewAnalysis.tsx`: provider selector, explicit action, loading/error states, summary, findings, coverage, and token display shared by both providers.
 - `frontend/src/components/PullRequestExplorer.tsx`: mounts the analysis action only after PR retrieval, preserving existing file/diff display.

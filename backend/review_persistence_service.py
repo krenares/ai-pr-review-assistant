@@ -4,6 +4,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 import re
 from uuid import UUID
+from typing import Literal
 
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
@@ -44,17 +45,19 @@ class ReviewPersistenceService:
     def __init__(self, sessions: Callable[[], AbstractContextManager[Session]] = session_scope):
         self.sessions = sessions
 
-    def check_ready(self) -> None:
+    def check_ready(self, provider: str = 'OpenAI') -> None:
         """Short preflight; no transaction or connection is held during AI calls."""
         with self.sessions() as session:
             verify_database_target(session.connection())
             revision = session.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
-            if revision != "0001_initial_schema":
+            if revision not in {'0001_initial_schema', '0002_anthropic_provider'} or (provider == 'Anthropic' and revision != '0002_anthropic_provider'):
                 raise DatabaseError("The review database requires the expected migration.")
             for model in (Review, Finding, ReviewedFile):
                 session.execute(select(model).limit(0))
 
-    def save(self, pr_url: str, pr: PullRequestResponse, result: AnalysisResponse) -> UUID:
+    def save(self, pr_url: str, pr: PullRequestResponse, result: AnalysisResponse, *, provider: Literal['OpenAI', 'Anthropic'] = 'OpenAI') -> UUID:
+        if provider not in {'OpenAI', 'Anthropic'}:
+            raise ValueError('Unsupported review provider.')
         owner, repository = pr.repository.split("/", 1)
         # Store the identity actually retrieved server-side (including redirects/casing).
         canonical_url = f"https://github.com/{owner}/{repository}/pull/{pr.number}"
@@ -74,7 +77,7 @@ class ReviewPersistenceService:
             ))
         review = Review(
             pr_url=canonical_url, repository_owner=owner, repository_name=repository,
-            pr_number=pr.number, provider="OpenAI", model_identifier=result.model,
+            pr_number=pr.number, provider=provider, model_identifier=result.model,
             summary=result.summary, status="completed",
             input_tokens=result.usage.input_tokens if result.usage else None,
             output_tokens=result.usage.output_tokens if result.usage else None,

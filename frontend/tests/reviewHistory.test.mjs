@@ -135,6 +135,7 @@ test('manual analysis retains the response and extracts its saved link', async (
   const client = await api('reviews.ts', async (url, options) => {
     assert.equal(url, 'http://127.0.0.1:8000/api/reviews/analyze')
     assert.equal(options.method, 'POST')
+    assert.equal(JSON.parse(options.body).provider, 'openai')
     return new Response(JSON.stringify({ summary: 'Mocked analysis only' }), {
       headers: { Location: `/api/reviews/${id}`, 'Content-Type': 'application/json' },
     })
@@ -142,4 +143,30 @@ test('manual analysis retains the response and extracts its saved link', async (
   const result = await client.analyzePullRequest(summary.pr_url, signal())
   assert.equal(result.review.summary, 'Mocked analysis only')
   assert.equal(result.savedPath, `/reviews/history/${id}`)
+})
+
+test('manual Claude selection sends one request to only the selected provider', async () => {
+  let requests = 0
+  const client = await api('reviews.ts', async (url, options) => {
+    requests += 1
+    assert.equal(url, 'http://127.0.0.1:8000/api/reviews/analyze')
+    assert.equal(options.method, 'POST')
+    assert.equal(JSON.parse(options.body).provider, 'claude')
+    return new Response(JSON.stringify({ summary: 'Synthetic Claude review' }), {
+      headers: { Location: `/api/reviews/${id}` },
+    })
+  })
+  assert.equal(requests, 0)
+  const result = await client.analyzePullRequest(summary.pr_url, signal(), 'claude')
+  assert.equal(requests, 1)
+  assert.equal(result.savedPath, `/reviews/history/${id}`)
+})
+
+test('saved Anthropic reviews are accepted by history and detail readers', async () => {
+  const saved = { ...detail, provider: 'Anthropic', model_identifier: 'claude-haiku-5-5' }
+  const client = await api('reviewHistory.ts', async url => response(url.includes('?')
+    ? { items: [{ ...saved, finding_count: 0 }], total: 1, limit: 10, offset: 0 }
+    : saved))
+  assert.equal((await client.fetchReviewHistory(0, signal())).items[0].provider, 'Anthropic')
+  assert.equal((await client.fetchSavedReview(id, signal())).model_identifier, 'claude-haiku-5-5')
 })

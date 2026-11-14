@@ -87,6 +87,9 @@
 .ai-analysis > h4 { margin-top: 0; }
 .analysis-button { border: 0; cursor: pointer; }
 .analysis-button:disabled { opacity: 0.6; cursor: not-allowed; }
+.provider-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.provider-select { max-width: 100%; padding: 10px 12px; margin: 0 12px 12px 0; border: 1px solid #a9bcb4; border-radius: 6px; color: #172c30; background: white; font: inherit; font-size: 14px; }
+.provider-select:focus-visible { outline: 3px solid #197767; outline-offset: 3px; }
 .analysis-disclaimer, .analysis-coverage { background: #edf4f0; padding: 16px; border-left: 3px solid #397b67; }
 .analysis-summary, .analysis-findings p { white-space: pre-wrap; }
 .analysis-findings { list-style: none; padding: 0; }
