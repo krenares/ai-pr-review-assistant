@@ -6,6 +6,9 @@ import ReviewHistoryPage from './pages/ReviewHistoryPage'
 import ReviewDetailPage from './pages/ReviewDetailPage'
 import ComparisonPage from './pages/ComparisonPage'
 import SettingsPage from './pages/SettingsPage'
+import StaticAnalysisPage from './pages/StaticAnalysisPage'
+import StaticHistoryPage from './pages/StaticHistoryPage'
+import StaticScanDetailPage from './pages/StaticScanDetailPage'
 import EmptyState from './components/EmptyState'
 
 export default function App() {
@@ -18,6 +21,9 @@ export default function App() {
         <Route path="reviews/history" element={<ReviewHistoryPage />} />
         <Route path="reviews/history/:reviewId" element={<ReviewDetailPage />} />
         <Route path="comparison" element={<ComparisonPage />} />
+        <Route path="static-analysis" element={<StaticAnalysisPage />} />
+        <Route path="static-analysis/history" element={<StaticHistoryPage />} />
+        <Route path="static-analysis/history/:scanId" element={<StaticScanDetailPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<EmptyState icon="dashboard" title="Page not found"
           description="This page does not exist. Return to the dashboard to continue."

@@ -1,6 +1,6 @@
 # Static-analysis foundation — Step 13.1
 
-This document describes the initial non-persisting Step 13.1 foundation. [Step 13.2 adds separate static PostgreSQL storage and history](static-persistence.md), with its migration applied locally after explicit approval, and supersedes the original POST storage behavior. Static analysis remains independent of AI reviews, has no frontend yet, and runs only on an explicit POST. **No live GitHub scan was performed during implementation. Obtain approval before a live verification scan.**
+This document describes the initial non-persisting Step 13.1 foundation. [Step 13.2 adds separate static PostgreSQL storage and history](static-persistence.md), with its migration applied locally after explicit approval, and supersedes the original POST storage behavior. Step 13.3 adds the explicit scan form and results display at `/static-analysis`. Static analysis remains independent of AI reviews and runs only on an explicit POST. **No live GitHub scan was performed during implementation. Obtain approval before a live verification scan.**
 
 ## Local installation
 

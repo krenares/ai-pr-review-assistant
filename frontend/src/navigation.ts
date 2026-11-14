@@ -5,6 +5,7 @@ export const navigation: { to: string; title: string; icon: IconName }[] = [
   { to: '/reviews/new', title: 'New Review', icon: 'review' },
   { to: '/reviews/history', title: 'Review History', icon: 'history' },
   { to: '/comparison', title: 'AI Comparison', icon: 'comparison' },
+  { to: '/static-analysis', title: 'Static Analysis', icon: 'code' },
   { to: '/settings', title: 'Settings', icon: 'settings' },
 ]
 

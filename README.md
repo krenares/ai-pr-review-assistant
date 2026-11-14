@@ -2,6 +2,24 @@
 
 A master's capstone project exploring how AI-assisted pull request reviews and static analysis can help developers improve code quality. The planned assistant will retrieve pull request information from GitHub, analyze proposed code changes, and present actionable review feedback through a web interface.
 
+## Static Analysis interface (Step 13.3)
+
+Open **Static Analysis** in the sidebar at `/static-analysis`. Enter a public repository as `owner/repo` and a positive PR number, then select **Run Static Analysis**. The page makes one explicit POST to `/api/static-analyses`; opening the page, typing, or navigating does not start a scan. No AI provider is called. Live GitHub verification still requires explicit approval during development.
+
+The results show the saved scan UUID, recorded start/completion timestamps, analyzer and rule-set versions/hash, head/target/baseline revisions, duration, status, warnings and file coverage. Findings are grouped by head and baseline; each shows its rule, source location and message. **Original scanner severity** (`INFO`, `WARNING`, `ERROR`) remains separate from **normalized severity** (`High`, `Medium`, `Low`). The combined finding-report count is not a count of unique defects. Unknown timing or baseline metadata is displayed as unavailable, and zero findings is not a safety guarantee.
+
+Forms and results reuse the existing dashboard styles, timestamp component and keyboard-accessible expandable findings. Loading messages do not invent progress percentages. Skipped files, expected absent files, parser errors and omitted files have distinct coverage labels. A failed or timed-out browser request may still complete on the server, so the UI never automatically retries or scans another revision/provider. The request timeout allows for the existing bounded backend workflow. Refreshing the scan-entry page returns to the idle form without rescanning; use the saved-result link to reopen a result.
+
+Implementation: `frontend/src/api/staticAnalysis.ts`, `frontend/src/pages/StaticAnalysisPage.tsx`, and `frontend/src/components/StaticAnalysisResults.tsx`; navigation/routing and scoped CSS extend the existing files. No dependency, backend API, database schema or saved record was changed. `npm test` passes **57 frontend tests** (29 earlier tests, 14 scan UI/API tests, and 14 history/detail regressions); TypeScript checks, the production build and all **206 backend tests** pass. Tests use mocked scan responses and local synthetic backend fixtures, with no live GitHub or AI requests.
+
+### Static Analysis History and saved details
+
+Select **Scan History** from `/static-analysis` to open `/static-analysis/history`. History uses `GET /api/static-analyses` with ten entries per page and the backend's `limit`/`offset` contract. It shows each saved scan's repository, PR number, status, creation timestamp, analyzer/rule versions and separate head/baseline finding counts. Empty, loading and unavailable-storage states never create sample records. Pagination is reflected in the URL and preserved by the detail-page back link.
+
+After a successful scan, **Open saved scan** links to `/static-analysis/history/{scan_id}`. This route uses only `GET /api/static-analyses/{scan_id}`, supports direct opening and refresh, and reuses the Static Analysis Results component. The client explicitly maps stored `id` and combined findings with `revision_side`/`normalized_severity` into the shared display; it does not assume the GET shape matches the POST result. Original and nullable normalized severities remain distinct, and the saved creation timestamp is not substituted for unknown execution timing. Invalid IDs, missing records, malformed responses and server failures have separate safe feedback. The Static Analysis sidebar item remains active on nested routes.
+
+History and detail refresh actions only read PostgreSQL-backed data: they never retrieve GitHub source, run Semgrep or call an AI provider. The GET client is in `frontend/src/api/staticHistory.ts`; pages are `StaticHistoryPage.tsx` and `StaticScanDetailPage.tsx`. Existing read-resource cancellation and stale-response handling are reused. History currently offers pagination and manual refresh, without filtering, deletion or editing.
+
 ## Static-analysis persistence (Step 13.2)
 
 Dedicated static run, finding, and file-coverage storage is implemented separately from AI reviews. With additive migration `0003_static_analysis` applied, `POST /api/static-analyses` atomically saves completed-request results and returns `scan_id` plus a saved-detail `Location` header. Read-only `GET /api/static-analyses` and `GET /api/static-analyses/{scan_id}` provide paginated history and details without rescanning. Missing metadata stays null; head and baseline findings retain their original revision and severity.

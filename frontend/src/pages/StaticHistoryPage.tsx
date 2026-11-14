@@ -1,0 +1,46 @@
+import { useCallback } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { fetchStaticHistory } from '../api/staticHistory'
+import EmptyState from '../components/EmptyState'
+import ReviewTimestamp from '../components/ReviewTimestamp'
+import useHistoryResource from '../hooks/useHistoryResource'
+
+export default function StaticHistoryPage() {
+  const [search, setSearch] = useSearchParams()
+  const rawOffset = search.get('offset') ?? '0'
+  const parsed = Number(rawOffset)
+  const offset = /^[0-9]+$/.test(rawOffset) && Number.isSafeInteger(parsed) ? parsed : -1
+  const load = useCallback((signal: AbortSignal) => fetchStaticHistory(offset, signal), [offset])
+  const { state, refresh } = useHistoryResource(`static-history:${offset}`, load)
+  return <section aria-labelledby="static-history-title">
+    <div className="history-toolbar"><div className="page-introduction"><h2 id="static-history-title">Static Analysis History</h2>
+      <p>Browse saved scan results. Reading or refreshing history never retrieves GitHub source or runs Semgrep.</p></div>
+      <div className="history-actions"><button className="button-secondary" onClick={refresh} disabled={state.status === 'loading'}>Refresh</button>
+        <Link className="button-primary" to="/static-analysis">New static scan</Link></div></div>
+    {state.status === 'loading' && <div className="panel" role="status">Loading saved static scans…</div>}
+    {state.status === 'error' && <div className="panel" role="alert"><h3>Could not load scan history</h3><p>{state.error.message}</p>
+      <button className="button-secondary" onClick={refresh}>Try again</button>{(offset < 0 || offset > 100000) && <p><Link to="/static-analysis/history">Return to the first page</Link></p>}</div>}
+    {state.status === 'ready' && <>
+      {state.data.items.length === 0 ? (offset === 0 ? <EmptyState icon="history" title="No saved static scans yet"
+        description="Saved scans will appear here after an explicitly requested static analysis completes. No scan starts from this page."
+        actionLabel="New static scan" actionTo="/static-analysis" />
+        : <div className="panel"><h3>No scans on this page</h3><p>The available history may have changed.</p><Link to="/static-analysis/history">Return to the first page</Link></div>)
+        : <><p className="input-help" role="status">Showing {offset + 1}–{offset + state.data.items.length} of {state.data.total} saved scans · newest first</p>
+          <ol className="history-list">{state.data.items.map(scan => <li className="panel history-card" key={scan.id}>
+            <div className="history-card-heading"><h3><Link to={`/static-analysis/history/${scan.id}?offset=${offset}`}>
+              {scan.repository_owner}/{scan.repository_name} <span>#{scan.pr_number}</span></Link></h3>
+              <span className={`status-tag${scan.status === 'completed' ? ' available' : ''}`}>{scan.status}</span></div>
+            <dl className="history-meta"><div><dt>Analyzer</dt><dd>{scan.engine} · {scan.engine_version}<br /><code>{scan.rules_version}</code></dd></div>
+              <div><dt>Finding reports</dt><dd>{scan.finding_count} head · {scan.baseline_status === 'available' ? `${scan.baseline_finding_count} baseline` : 'baseline unavailable'}</dd></div>
+              <div><dt>Saved</dt><dd><ReviewTimestamp value={scan.created_at} /></dd></div></dl>
+            {scan.status !== 'completed' && <p className="input-help">Incomplete coverage. Open the saved scan for warnings and skipped files.</p>}
+          </li>)}</ol></>}
+      {(state.data.total > 0 || offset > 0) && <nav className="history-pagination" aria-label="Static scan history pagination">
+        <button className="button-secondary" disabled={offset === 0} onClick={() => setSearch({ offset: String(Math.max(0, offset - state.data.limit)) })}>Previous</button>
+        <span className="input-help">{state.data.total.toLocaleString()} saved scans</span>
+        <button className="button-secondary" disabled={offset + state.data.limit >= state.data.total || offset + state.data.limit > 100000}
+          onClick={() => setSearch({ offset: String(offset + state.data.limit) })}>Next</button>
+      </nav>}
+    </>}
+  </section>
+}
