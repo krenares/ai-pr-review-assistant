@@ -35,7 +35,7 @@ export default function PullRequestExplorer() {
   return (
     <section className="pr-explorer" aria-labelledby="explorer-title">
       <h2 id="explorer-title">Pull Request Explorer</h2>
-      <p className="explorer-description">Explore the changes in a public GitHub pull request, then optionally request an OpenAI or Claude code review.</p>
+      <p className="explorer-description">Explore the changes in a public GitHub pull request, then optionally request an OpenAI, Claude, or Google Gemini code review.</p>
       <form onSubmit={handleSubmit}>
         <label htmlFor="pr-url">GitHub pull request URL</label>
         <div className="pr-input-row">

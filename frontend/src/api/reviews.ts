@@ -41,7 +41,7 @@ export class AnalysisRequestError extends Error {
   }
 }
 
-export type ReviewProvider = 'openai' | 'claude'
+export type ReviewProvider = 'openai' | 'claude' | 'gemini'
 
 export async function analyzePullRequest(url: string, signal: AbortSignal, provider: ReviewProvider = 'openai'): Promise<{ review: AnalysisResponse; savedPath: string | null }> {
   let response: Response

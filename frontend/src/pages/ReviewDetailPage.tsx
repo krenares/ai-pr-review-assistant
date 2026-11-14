@@ -24,7 +24,7 @@ export default function ReviewDetailPage() {
         <p className="analysis-disclaimer">{state.data.disclaimer}</p>
         <h3>Review summary</h3><p className="analysis-summary">{state.data.summary || 'No summary saved.'}</p>
         <dl className="settings-list">
-          <div><dt>Provider / model</dt><dd>{state.data.provider} · <code>{state.data.model_identifier}</code></dd></div>
+          <div><dt>Provider / model</dt><dd>{state.data.provider === 'Gemini' ? 'Google Gemini' : state.data.provider} · <code>{state.data.model_identifier}</code></dd></div>
           <div><dt>Saved</dt><dd><ReviewTimestamp value={state.data.created_at} /></dd></div>
           <div><dt>Analysis scope</dt><dd>{state.data.files_analyzed} files · {state.data.diff_characters_analyzed.toLocaleString()} diff characters</dd></div>
           <div><dt>Input tokens</dt><dd>{state.data.input_tokens?.toLocaleString() ?? 'Not provided'}</dd></div>

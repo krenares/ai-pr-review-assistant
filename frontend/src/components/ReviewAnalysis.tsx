@@ -5,7 +5,7 @@ import type { AnalysisResponse, ReviewProvider } from '../api/reviews'
 
 export default function ReviewAnalysis({ url }: { url: string }) {
   const [provider, setProvider] = useState<ReviewProvider>('openai')
-  const providerName = provider === 'claude' ? 'Claude' : 'OpenAI'
+  const providerName = provider === 'gemini' ? 'Google Gemini' : provider === 'claude' ? 'Claude' : 'OpenAI'
   const [review, setReview] = useState<AnalysisResponse | null>(null)
   const [savedPath, setSavedPath] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -44,7 +44,7 @@ export default function ReviewAnalysis({ url }: { url: string }) {
       <label className="provider-label" htmlFor="review-provider">AI provider</label>
       <select id="review-provider" className="provider-select" value={provider} disabled={loading || review !== null}
         onChange={event => { setProvider(event.target.value as ReviewProvider); setError(null) }}>
-        <option value="openai">OpenAI</option><option value="claude">Claude (Anthropic)</option>
+        <option value="openai">OpenAI</option><option value="claude">Claude (Anthropic)</option><option value="gemini">Google Gemini</option>
       </select>
       <button className="button-primary analysis-button" type="button" onClick={() => void analyze()}
         disabled={loading || review !== null}>

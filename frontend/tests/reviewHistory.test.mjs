@@ -170,3 +170,25 @@ test('saved Anthropic reviews are accepted by history and detail readers', async
   assert.equal((await client.fetchReviewHistory(0, signal())).items[0].provider, 'Anthropic')
   assert.equal((await client.fetchSavedReview(id, signal())).model_identifier, 'claude-haiku-5-5')
 })
+
+test('Gemini is explicitly selected and never calls another provider', async () => {
+  let calls = 0
+  const client = await api('reviews.ts', async (url, options) => {
+    calls += 1
+    assert.equal(url, 'http://127.0.0.1:8000/api/reviews/analyze')
+    assert.equal(options.method, 'POST')
+    assert.equal(JSON.parse(options.body).provider, 'gemini')
+    return new Response(JSON.stringify({ summary: 'Mocked Gemini review' }), { headers: { Location: `/api/reviews/${id}` } })
+  })
+  assert.equal(calls, 0)
+  assert.equal((await client.analyzePullRequest(summary.pr_url, signal(), 'gemini')).savedPath, `/reviews/history/${id}`)
+  assert.equal(calls, 1)
+})
+
+test('saved Gemini reviews are accepted without inventing history data', async () => {
+  const saved = { ...detail, provider: 'Gemini', model_identifier: 'gemini-3.6-flash-001' }
+  const client = await api('reviewHistory.ts', async url => response(url.includes('?')
+    ? { items: [{ ...saved, finding_count: 0 }], total: 1, limit: 10, offset: 0 } : saved))
+  assert.equal((await client.fetchReviewHistory(0, signal())).items[0].provider, 'Gemini')
+  assert.equal((await client.fetchSavedReview(id, signal())).model_identifier, 'gemini-3.6-flash-001')
+})

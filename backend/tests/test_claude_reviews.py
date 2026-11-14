@@ -265,7 +265,7 @@ class ClaudeEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.openai_mock.assert_not_awaited()
 
     async def test_unknown_provider_rejected(self):
-        response=await self.client.post('/api/reviews/analyze',json={'url':URL,'provider':'gemini'})
+        response=await self.client.post('/api/reviews/analyze',json={'url':URL,'provider':'unsupported'})
         self.assertEqual(response.status_code,422)
         self.fetch_mock.assert_not_awaited()
 

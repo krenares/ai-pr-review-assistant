@@ -55,8 +55,8 @@ class ReviewPersistenceService:
             for model in (Review, Finding, ReviewedFile):
                 session.execute(select(model).limit(0))
 
-    def save(self, pr_url: str, pr: PullRequestResponse, result: AnalysisResponse, *, provider: Literal['OpenAI', 'Anthropic'] = 'OpenAI') -> UUID:
-        if provider not in {'OpenAI', 'Anthropic'}:
+    def save(self, pr_url: str, pr: PullRequestResponse, result: AnalysisResponse, *, provider: Literal['OpenAI', 'Anthropic', 'Gemini'] = 'OpenAI') -> UUID:
+        if provider not in {'OpenAI', 'Anthropic', 'Gemini'}:
             raise ValueError('Unsupported review provider.')
         owner, repository = pr.repository.split("/", 1)
         # Store the identity actually retrieved server-side (including redirects/casing).

@@ -34,7 +34,7 @@ export default function ReviewHistoryPage() {
               {review.repository_owner}/{review.repository_name} <span>#{review.pr_number}</span></Link></h3>
               <span className={`status-tag review-status${review.status === 'completed' ? ' available' : ''}`}>{review.status}</span></div>
             <p className="history-summary">{review.summary || 'No summary saved.'}</p>
-            <dl className="history-meta"><div><dt>Provider / model</dt><dd>{review.provider} · <code>{review.model_identifier}</code></dd></div>
+            <dl className="history-meta"><div><dt>Provider / model</dt><dd>{review.provider === 'Gemini' ? 'Google Gemini' : review.provider} · <code>{review.model_identifier}</code></dd></div>
               <div><dt>Findings</dt><dd>{review.finding_count}</dd></div>
               <div><dt>Saved</dt><dd><ReviewTimestamp value={review.created_at} /></dd></div></dl>
             {review.is_partial && <p className="input-help">Partial PR analysis</p>}

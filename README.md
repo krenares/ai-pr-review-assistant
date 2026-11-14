@@ -2,6 +2,86 @@
 
 A master's capstone project exploring how AI-assisted pull request reviews and static analysis can help developers improve code quality. The planned assistant will retrieve pull request information from GitHub, analyze proposed code changes, and present actionable review feedback through a web interface.
 
+## Google Gemini reviews (Step 11.4)
+
+The official `google-genai==3.3.0` Python SDK is installed in the existing backend virtual environment. The default model is `gemini-3.6-flash`, verified in [Google's model documentation](https://ai.google.dev/gemini-api/docs/models/gemini-3.6-flash) as available with structured output support. It is a previous-generation model that remains available; the application does not silently substitute a newer model. [Google's SDK documentation](https://googleapis.github.io/python-genai/) documents Pydantic response schemas and async clients. The first separately approved live attempt returned HTTP 400. A second approved request using native JSON Schema reached HTTP 200 but stopped at MAX_TOKENS. A third, separately approved request with LOW thinking and a 3000-token cap completed successfully and saved a Gemini review. All live providers were disabled afterward.
+
+### Gemini configuration
+
+Keep the real `GEMINI_API_KEY` only in backend secret configuration. The existing `backend/.env` is unchanged, ignored, and untracked; `backend/.env.example` contains one empty key placeholder. OpenAI, Anthropic, and database credentials are preserved. No credential is sent to React or placed in a `VITE_` variable.
+
+| Variable | Default | Boundary |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | Unset | Backend only; needed for explicitly approved live use |
+| `GEMINI_ANALYSIS_ENABLED` | `false` | Separate live gate; explicit approval required |
+| `GEMINI_MODEL` | `gemini-3.6-flash` | Configurable model identifier, at most 100 characters |
+| `GEMINI_MAX_FILES` | `2` | 1–10 files |
+| `GEMINI_MAX_DIFF_CHARACTERS` | `5000` | 100–30000 total, with existing 10000 per-file limit |
+| `GEMINI_MAX_OUTPUT_TOKENS` | `3000` | Combined thinking + visible output; 256–4000 tokens |
+| `GEMINI_TIMEOUT_SECONDS` | `30` | Greater than 0, at most 60; overall deadline and HTTP timeout |
+| `GEMINI_MAX_RETRIES` | `0` | Must be zero; SDK attempts explicitly set to 1 |
+
+The backward-compatible `POST /api/reviews/analyze` request now accepts `provider: "gemini"` as well as `openai` and `claude`. Omitting the provider still selects OpenAI. The response keeps the existing provider-independent schema and saved-review `Location` header.
+
+```json
+{"url":"https://github.com/owner/repository/pull/123","provider":"gemini"}
+```
+
+Fetch a public PR on **New Review**, select **Google Gemini**, and explicitly press **Analyze with Google Gemini** only after approval and server-side enabling. Selection alone never starts a request. The result uses the existing summary, findings, token, skipped-file, and coverage components. **Open saved review** and History remain read-only and never run another analysis. Restart FastAPI after updating dependencies/code to load the new provider, keeping all live gates false until a test is separately approved.
+
+**Approved naming decision:** PostgreSQL already permits `Gemini` but rejects `Google`. To honor the no-schema-change restriction, new reviews store `provider="Gemini"` and the actual API-returned model version; History and saved details display **Google Gemini**. This was explicitly approved instead of introducing a migration. Models, existing migrations, and existing database rows are unchanged. The same atomic persistence transaction stores findings, summary, coverage counts, analyzed/skipped files, and usage. Zero findings are valid; partial coverage retains the existing warnings/limitations.
+
+### Gemini implementation and safeguards
+
+- `backend/gemini_review_service.py`: isolated settings and async `models.generate_content` workflow, sending `ModelReview.model_json_schema()` through `response_json_schema` and validating returned JSON with the unchanged Pydantic model locally. Only one completed candidate is accepted. Blocked, truncated, malformed, missing-model, or unexpected tool responses fail safely.
+- Shared preparation/prompt: eligible bounded public diffs only, with sensitive paths/content excluded. PR text is untrusted data. Descriptions, credentials, unrelated files, and private repositories are not submitted. Findings outside the analyzed files are discarded, and unreliable patch references are cleared; persistence retains the existing reliable new-file source-line conversion.
+- Fixed Developer API destination `https://generativelanguage.googleapis.com`, explicit API version, API-key authentication, and explicit `vertexai=False`/`enterprise=False`. HTTP proxy inheritance and redirects are disabled for both HTTP clients. SDK/HTTP debug logging is suppressed. No credentials or upstream diagnostic bodies are returned to the browser.
+- One HTTP attempt, one candidate, automatic function calling and automatic continuation disabled, and no tools, provider fallback, or multiple-model analysis. The existing single-worker concurrency guard and 15-second cooldown are shared by all three providers. Output tokens, submitted characters, files, and time are bounded. Thinking is explicitly LOW for the selected Gemini model.
+- HTTP 429 rate/quota exhaustion returns a sanitized 429; credential/configuration/access errors return 503, timeouts return 504, and other upstream or malformed-response failures return 502. Database preflight occurs before a provider call. Atomic storage failures return the existing safe error and repeat-charge warning. No automatic retry is made.
+- Usage preserves API prompt counts, adds reported reasoning tokens to candidate output tokens, and uses the API total when provided. Cached input is not double counted. Missing required usage is null instead of invented zeros; invalid counts are rejected. Persistence retains input/output totals under the existing schema. Token counts are not a monetary cost estimate.
+
+Initial implementation verification: **124 backend tests**, including the previous 103, and **14 frontend API tests** passed. TypeScript checks and production build passed. Google SDK tests use mocked HTTP transports for findings, zero findings, malformed/blocked output, quota/errors, timeouts, token metadata, and one-attempt behavior. API tests cover provider isolation and database failures. Synthetic persistence tests use an in-memory database and rolled-back transactions; no real PostgreSQL records were created or modified during implementation. No provider requests or secret reads were made during implementation. Later separately approved live verification is recorded below.
+
+Run backend tests with dotenv loading disabled and all live flags false:
+
+```bash
+cd "/Users/krenki/Desktop/Capstone/backend"
+source .venv/bin/activate
+PYTHON_DOTENV_DISABLED=1 OPENAI_ANALYSIS_ENABLED=false ANTHROPIC_ANALYSIS_ENABLED=false GEMINI_ANALYSIS_ENABLED=false python -B -m unittest discover -s tests -v
+```
+
+From `frontend/`, use the existing Node.js toolchain and run `npm test` and `npm run build`. No new frontend dependency or comparison dashboard was added. All provider calls in automated tests are mocked. Keep Gemini disabled until explicit approval for a controlled live test.
+
+Separately approved live-test result: exactly one Gemini HTTP request was attempted against the synthetic public PR `krenares/ai-pr-review-test-cases#1`, using `gemini-3.6-flash`, at most two files, 5000 diff characters, 1500 output tokens, a 30-second timeout, and zero retries. Google returned HTTP 400, and the application returned a sanitized HTTP 503 configuration/credentials/model-access error. The exact provider rejection reason was not retained; authentication success, token usage, and billing status could not be confirmed. There was no retry or fallback. No Gemini review was saved, and all existing review/finding/file records retained their original content checksums. All three live-analysis gates were disabled again, backend health passed, and History still contained the two previous reviews. Another provider request requires new explicit approval.
+
+### Offline investigation of the HTTP 400
+
+The original provider error body, including its structured status, reason, and message, was not retained; only HTTP 400 and the sanitized application error are available. No project diagnostic log containing that body was found. HTTP 503 was the application's mapping of Google HTTP 400; it does not establish that credentials or model permissions caused the failure. No further provider request or credential inspection was used for this investigation.
+
+Local capture of a mocked SDK 3.3.0 request identified a concrete compatibility risk: `response_schema=ModelReview` uses legacy `responseSchema` conversion and emits `additional_properties: false` at the root and finding objects. The installed SDK's legacy transformer treats additional properties as unsupported for the Developer API, but its truthiness check lets the `false` form pass through. An [issue in Google's SDK repository](https://github.com/googleapis/python-genai/issues/1815) reports the same serialized field producing HTTP 400. That issue concerns an older SDK; our local inspection confirms the field is still emitted by installed 3.3.0, not that the original server rejected it for this reason.
+
+The minimal Gemini-only correction is `response_json_schema=ModelReview.model_json_schema()`, the native JSON Schema option shown in the [official SDK documentation](https://googleapis.github.io/python-genai/). Mocked wire inspection confirms it preserves `$defs`/`$ref`, `anyOf` for a nullable diff line, enums, required fields, and `additionalProperties: false` without legacy `Schema` conversion. The shared model and all local length/item/line validation remain unchanged. Google's [structured output guide](https://ai.google.dev/gemini-api/docs/structured-output) supports these JSON Schema constructs; it says string `minLength`/`maxLength` are ignored during decoding, so those bounds must still be enforced locally. They are not established as the cause of the 400.
+
+The model ID, fixed Developer API destination/version, JSON MIME type, single candidate, output cap, and one-attempt retry setting match the documentation and installed SDK interface. No separate request-parameter defect was established. Schema transport is the strongest locally supported code-level suspect. However, Google's [error documentation](https://ai.google.dev/gemini-api/docs/api-errors) also describes HTTP 400 for malformed parameters and failed prerequisites such as disabled billing; authentication, account restrictions, model access, and billing were not verified. The actual production root cause therefore remains unconfirmed.
+
+Offline regression verification passed all **126 backend tests** with network connections blocked. New tests simulate the reported legacy-field rejection, confirm the native JSON Schema request, and ensure local Pydantic validation still rejects excessive lengths, extra fields, too many findings, and invalid line numbers while accepting null line references. This validates request construction and safeguards, not acceptance by the real Google API. All live gates remain disabled. Restart the backend to load the correction before any separately approved future test; no new live test is authorized by this diagnosis.
+
+### Thinking and generation-token adjustment
+
+The second approved request used 379 input tokens, 1344 thinking tokens, and 139 visible response tokens, then stopped with `MAX_TOKENS` under the 1500-token generation cap. FastAPI rejected the incomplete result with HTTP 502 and did not save a review. No retry occurred. These observations are consistent with [Google's Generate Content thinking guide](https://ai.google.dev/gemini-api/docs/generate-content/thinking): `max_output_tokens` includes thinking and visible output together, and cutting the cap does not independently lower the thinking allocation.
+
+The documented default thinking level for `gemini-3.6-flash` is medium. It supports minimal, low, medium, and high levels, but does not support a guaranteed full thinking-off mode. Minimal is described as near-off and may still think. The service therefore uses the supported `ThinkingConfig(thinking_level=ThinkingLevel.LOW)`, without setting a zero numeric thinking budget or assuming reasoning is disabled. LOW is a conservative reduced-reasoning setting for these small reviews; its actual token allocation and quality remain model-dependent.
+
+The smallest configuration adjustment raises the default combined generation cap to **3000**, retains the **4000** hard ceiling and explicit environment overrides, and sets LOW thinking. No new thinking environment variable or model switch is introduced. SDK automatic continuation is explicitly false in addition to zero retries and disabled automatic function calling, so a continuation response cannot silently trigger another paid request. MAX_TOKENS, continuation, missing fields, and truncated JSON remain errors, never empty successful reviews.
+
+Application input defaults remain two files and 5000 diff characters; the timeout remains 30 seconds, retries zero, and the shared lock/cooldown unchanged. For a next separately approved controlled test, retain the tighter **one file / 3000 diff characters**, with **LOW thinking / 3000 combined generation tokens / 30 seconds / zero retries / one request**. Existing explicit `GEMINI_MAX_OUTPUT_TOKENS=1500` settings are still honored; change the process configuration explicitly for an approved test. The ignored environment file was not read or edited for this adjustment. Restart FastAPI to load the new code before approved testing.
+
+All **131 backend tests** passed with network access blocked. New regression cases cover the serialized LOW setting and cap, successful complete JSON with reasoning usage, MAX_TOKENS with both complete-looking and partial JSON, malformed STOP responses, disabled automatic continuation, and no database save after truncation. No new live requests, credential reads, schema/record changes, commits, or pushes were made. All live providers remain disabled. The adjustment gives JSON more room and requests less reasoning, but successful completion, actual token savings, and review quality cannot be established through mocks alone.
+
+Subsequent separately approved live verification succeeded against `krenares/ai-pr-review-test-cases#1` with `gemini-3.6-flash`, LOW thinking, one file, at most 3000 diff characters, a 3000-token combined cap, a 30-second timeout, zero retries, and no continuation. The outgoing native JSON Schema, thinking setting, and limits were checked before sending. Exactly one provider request was made; Google and FastAPI returned HTTP 200 with finish reason STOP. The model analyzed one file and 231 diff characters without partial-coverage warnings and reported one Medium/Bug finding for the removed zero-count validation in `calculator.py`.
+
+Reported usage was 379 input, 509 thinking, and 182 visible response tokens: 691 output tokens including thinking and 1070 total. The existing workflow saved a completed `Gemini` review with the actual model identifier, one finding, and one reviewed-file record. All pre-existing record checksums remained unchanged; History contained three saved reviews after the insert. The saved detail API verified findings/coverage/usage. All live providers were disabled immediately afterward. This is one observed successful bounded test, not a guarantee for larger PRs or of finding correctness; developer verification remains required. No further provider request, commit, or push was made.
+
 ## Claude reviews (Step 10.4)
 
 Claude uses the official `anthropic==2.8.0` Python SDK and Messages API with `messages.parse(output_format=ModelReview)`. The SDK submits the structured JSON schema through `output_config.format` and validates the result locally. The default model is `claude-haiku-5-5`; structured output/model support was checked against [Anthropic's structured output documentation](https://platform.claude.com/docs/en/build-with-claude/structured-outputs), the [Haiku 5.5 migration guide](https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide), and the [official Python SDK example](https://github.com/anthropics/anthropic-sdk-python/blob/main/examples/structured_outputs.py). Live model/account access has not been tested. Thinking is disabled for this bounded review workflow, and no tools or sampling controls are supplied.
@@ -27,7 +107,7 @@ The existing endpoint accepts an optional provider field:
 {"url":"https://github.com/owner/repository/pull/123","provider":"claude"}
 ```
 
-Omitting `provider`, or setting it to `openai`, retains the OpenAI workflow and response contract. Other provider values return 422. There is no automatic fallback or request to a second provider. The two enabled flags are independent: enabling one does not enable the other. Disabled providers fail before GitHub retrieval, database preflight, or provider client creation.
+Omitting `provider`, or setting it to `openai`, retains the OpenAI workflow and response contract. Step 11 also supports `gemini`; unsupported values return 422. There is no automatic fallback or request to a second provider. Each provider's enabled flag is independent. Disabled providers fail before GitHub retrieval, database preflight, or provider client creation.
 
 After migration approval and separate approval for a paid test, restart the backend with the selected provider enabled for that process only. Fetch a public PR on **New Review**, choose **OpenAI** or **Claude (Anthropic)**, and press the named analysis button. Choosing a provider does not submit a request. Provider selection is locked while loading and after success for that fetched result, preserving the existing protection against accidental repeats. Results reuse the same findings/coverage components and link to their persisted detail page. History displays the canonical `Anthropic` provider value and actual model returned by the API. Reading history never triggers a provider call.
 
@@ -64,7 +144,7 @@ Run backend tests offline from `backend/`:
 PYTHON_DOTENV_DISABLED=1 OPENAI_ANALYSIS_ENABLED=false ANTHROPIC_ANALYSIS_ENABLED=false python -B -m unittest discover -s tests -v
 ```
 
-From `frontend/`, using the existing local Node.js toolchain, run `npm test` and `npm run build`. No new frontend dependency is needed. Gemini and AI comparison remain unimplemented. Keep live Claude analysis disabled until explicit approval for a controlled paid test.
+From `frontend/`, using the existing local Node.js toolchain, run `npm test` and `npm run build`. No new frontend dependency is needed. Gemini is described above; AI comparison remains unimplemented. Keep live Claude analysis disabled until explicit approval for a controlled paid test.
 
 One separately approved live Claude test completed against `krenares/ai-pr-review-test-cases#1`, with a hard one-request transport cap and no retries. Model `claude-haiku-5-5` analyzed one file and 231 diff characters, using 1426 input and 307 output tokens (1733 total). It reported one Medium/Bug finding for removal of the zero-count guard in `calculator.py`, recommending restoration of the `ValueError` validation before division. The result is marked partial and its diff-line reference is null, so the developer must verify the location and recommendation. The existing endpoint saved the completed review as `Anthropic`, with one finding and one reviewed-file record. History/detail APIs verified its model and usage; total saved reviews increased from one to two, and all pre-existing records were unchanged. Both live-analysis gates were disabled again afterward, backend health returned HTTP 200, and no further AI request was made.
 
@@ -98,7 +178,7 @@ docs/      Project requirements, design, and evaluation documentation
 
 ## Current status
 
-The FastAPI backend provides health checks, public GitHub PR retrieval, and an opt-in `POST /api/reviews/analyze` endpoint supporting OpenAI Responses and Anthropic Claude Messages. Both providers are disabled by default and require an explicit manual analysis action. OpenAI and Claude have passed approved bounded live tests. Completed analyses save to PostgreSQL, and React provides paginated Review History and saved-review detail pages. The Anthropic provider-constraint migration has been approved, applied, and verified locally. Gemini, AI comparison, authentication, and static analysis are not implemented.
+The FastAPI backend provides health checks, public GitHub PR retrieval, and an opt-in `POST /api/reviews/analyze` endpoint supporting OpenAI, Anthropic Claude, and Google Gemini. All providers are disabled by default and require an explicit manual analysis action. OpenAI and Claude have passed approved bounded live tests; Gemini is verified with mocks only. Completed analyses save to PostgreSQL, and React provides paginated Review History and saved-review detail pages. The Anthropic provider-constraint migration is applied locally; Gemini needs no schema changes under the approved naming decision above. AI comparison, authentication, and static analysis are not implemented.
 
 ## Start the backend on macOS
 
@@ -570,7 +650,7 @@ Existing GitHub errors retain their retrieval status codes. A refused/incomplete
 - PR descriptions, titles, author details, unrelated source files, and backend environment values are excluded from model input. Repository identity and PR number accompany selected diffs.
 - All metadata and source code are treated as untrusted data in the system instructions. The model is told to ignore embedded instructions, focus on evidence-supported issues, and return an empty findings list when appropriate. No tools are enabled. Prompt injection and model mistakes cannot be completely eliminated; verify recommendations.
 - Responses use `responses.parse(..., text_format=ModelReview)` with Pydantic structured output validation, at most 20 findings, and bounded text fields. `store=False` disables storing the Response for later API retrieval; it does not promise zero provider retention or override provider/account data policies.
-- One in-flight local analysis across both providers and at least 15 seconds between starts; no automatic analysis loops. SDK retries must be zero during development. Each provider has a hard overall deadline as well as an HTTP timeout.
+- One in-flight local analysis across all three providers and at least 15 seconds between starts; no automatic analysis loops. SDK retries must be zero during development. Each provider has a hard overall deadline as well as an HTTP timeout.
 - Only `https://api.openai.com/v1/responses` is used. Client creation overrides ambient base URLs, disables redirects and environment proxies, and suppresses SDK debug logging. Tokens stay in server-side authentication headers to their intended provider. Application code never logs credentials, source payloads, or raw provider failures.
 
 ### Offline tests
@@ -602,5 +682,5 @@ These checks demonstrate working integration and one defect-detection case, not 
 - `backend/main.py`: thin server-side orchestration endpoint reusing the GitHub service.
 - `backend/tests/test_openai_reviews.py`: mocked provider and endpoint tests.
 - `frontend/src/api/reviews.ts`: typed analysis request/response and error handling.
-- `frontend/src/components/ReviewAnalysis.tsx`: provider selector, explicit action, loading/error states, summary, findings, coverage, and token display shared by both providers.
+- `frontend/src/components/ReviewAnalysis.tsx`: provider selector, explicit action, loading/error states, summary, findings, coverage, and token display shared by all three providers.
 - `frontend/src/components/PullRequestExplorer.tsx`: mounts the analysis action only after PR retrieval, preserving existing file/diff display.

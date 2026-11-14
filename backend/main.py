@@ -12,6 +12,7 @@ from schemas import FetchPullRequestRequest, PullRequestResponse
 from openai_review_service import OpenAIReviewService, ReviewSettings
 from review_common import AnalysisError, AnalysisGuard, prepare_input
 from claude_review_service import ClaudeReviewService, ClaudeSettings
+from gemini_review_service import GeminiReviewService, GeminiSettings
 from review_schemas import AnalysisResponse, AnalyzeReviewRequest
 from database import DatabaseError
 from persistence_schemas import ReviewPage, StoredReview
@@ -56,22 +57,29 @@ async def analyze_pull_request(
 ) -> AnalysisResponse:
     acquired = False
     analysis_completed = False
+    provider_name = {'openai': 'OpenAI', 'claude': 'Claude', 'gemini': 'Gemini'}[request.provider]
     try:
-        settings = ClaudeSettings.from_environment() if request.provider == 'claude' else ReviewSettings.from_environment()
+        settings = (GeminiSettings.from_environment() if request.provider == 'gemini' else
+                    ClaudeSettings.from_environment() if request.provider == 'claude' else ReviewSettings.from_environment())
         settings.require_enabled()
         github_settings = Settings.from_environment()
         analysis_guard.acquire()
         acquired = True
         pr = await GitHubService(github_settings).fetch(request.url)
         prepare_input(pr, settings)
-        if request.provider == 'claude':
+        if request.provider == 'gemini':
+            await run_in_threadpool(store.check_ready, 'Gemini')
+            result = await GeminiReviewService(settings).analyze(pr)
+        elif request.provider == 'claude':
             await run_in_threadpool(store.check_ready, 'Anthropic')
             result = await ClaudeReviewService(settings).analyze(pr)
         else:
             await run_in_threadpool(store.check_ready)
             result = await OpenAIReviewService(settings).analyze(pr)
         analysis_completed = True
-        if request.provider == 'claude':
+        if request.provider == 'gemini':
+            review_id = await run_in_threadpool(store.save, request.url, pr, result, provider='Gemini')
+        elif request.provider == 'claude':
             review_id = await run_in_threadpool(store.save, request.url, pr, result, provider='Anthropic')
         else:
             review_id = await run_in_threadpool(store.save, request.url, pr, result)
@@ -82,7 +90,7 @@ async def analyze_pull_request(
             "Analysis completed but could not be saved. No automatic retry was made; "
             "repeating analysis may incur another API charge."
             if analysis_completed else
-            f"Review storage is unavailable. No {'Claude' if request.provider == 'claude' else 'OpenAI'} request was made."
+            f"Review storage is unavailable. No {provider_name} request was made."
         )
         raise HTTPException(503, message) from None
     except ValidationError:

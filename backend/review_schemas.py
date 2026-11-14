@@ -7,7 +7,7 @@ from schemas import FetchPullRequestRequest
 
 
 class AnalyzeReviewRequest(FetchPullRequestRequest):
-    provider: Literal['openai', 'claude'] = 'openai'
+    provider: Literal['openai', 'claude', 'gemini'] = 'openai'
 
 
 class ReviewFinding(BaseModel):
