@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Annotated
 from uuid import UUID
 
 from dotenv import load_dotenv
@@ -17,6 +18,8 @@ from review_schemas import AnalysisResponse, AnalyzeReviewRequest
 from database import DatabaseError
 from persistence_schemas import ReviewPage, StoredReview
 from review_persistence_service import ReviewPersistenceService, get_review_store
+from comparison_schemas import ComparisonQuery, ComparisonResponse
+from review_comparison_service import ComparisonNotFoundError, ReviewComparisonService, get_review_comparison_service
 
 load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
 
@@ -117,6 +120,19 @@ def list_reviews(
         return store.list(limit=limit, offset=offset)
     except DatabaseError:
         raise HTTPException(503, "Review storage is unavailable.") from None
+
+
+@app.get('/api/reviews/comparison', response_model=ComparisonResponse)
+def compare_reviews(
+    query: Annotated[ComparisonQuery, Query()],
+    service: ReviewComparisonService = Depends(get_review_comparison_service),
+) -> ComparisonResponse:
+    try:
+        return service.compare(query)
+    except ComparisonNotFoundError:
+        raise HTTPException(404, 'No completed saved reviews were found for this pull request.') from None
+    except DatabaseError:
+        raise HTTPException(503, 'Review storage is unavailable.') from None
 
 
 @app.get("/api/reviews/{review_id}", response_model=StoredReview)

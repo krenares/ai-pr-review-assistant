@@ -56,7 +56,7 @@ function isSummary(value: unknown): value is ReviewSummary {
     && typeof value.created_at === 'string' && Number.isFinite(Date.parse(value.created_at))
 }
 
-function isFinding(value: unknown): value is StoredFinding {
+export function isFinding(value: unknown): value is StoredFinding {
   return record(value) && typeof value.id === 'string' && uuid.test(value.id)
     && ['file_path', 'title', 'explanation', 'recommendation'].every(key => typeof value[key] === 'string')
     && ['Critical', 'High', 'Medium', 'Low'].includes(value.severity as string)
@@ -64,7 +64,7 @@ function isFinding(value: unknown): value is StoredFinding {
     && (value.line_number === null || (count(value.line_number) && value.line_number > 0))
 }
 
-function isFile(value: unknown): value is StoredFile {
+export function isFile(value: unknown): value is StoredFile {
   return record(value) && typeof value.id === 'string' && uuid.test(value.id)
     && typeof value.file_path === 'string' && typeof value.analyzed === 'boolean' && nullableText(value.skip_reason)
 }

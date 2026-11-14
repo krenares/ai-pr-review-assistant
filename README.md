@@ -2,6 +2,58 @@
 
 A master's capstone project exploring how AI-assisted pull request reviews and static analysis can help developers improve code quality. The planned assistant will retrieve pull request information from GitHub, analyze proposed code changes, and present actionable review feedback through a web interface.
 
+## AI Model Comparison dashboard (Step 12.2)
+
+Open **AI Comparison** at `/comparison`. Enter a GitHub repository in `owner/repo` format and a positive PR number, then select **Compare saved reviews**. Nothing is fetched on page load or while editing the fields. This action makes only a GET request to the comparison endpoint and never starts an AI review.
+
+The dashboard shows OpenAI, Claude (Anthropic), and Google Gemini in that order. Each saved review includes its model, timestamp, summary, severity counts, expandable findings and fixes, token usage, file coverage, skipped-file reasons, and a link to its existing saved-review detail page. Missing providers and saved reviews with zero findings have different messages. Cards appear side by side on wide screens and stack on narrower screens; forms, links, and native expandable sections support keyboard navigation.
+
+Loading, input validation, no completed reviews, and server/network failures have distinct states. Provider findings require developer verification; similar findings or severities do not establish agreement or accuracy. The current API does not store thinking-token breakdowns, costs, original PR file totals, coverage percentages, or commit revisions. Those metrics remain unavailable; displayed total tokens are explicitly the sum of stored input and output tokens. Reviews may cover different revisions or scopes.
+
+Frontend files: `src/api/comparison.ts` contains the typed GET client, parameter validation, and response checks; `src/pages/ComparisonPage.tsx` handles the explicit form action and states; `src/components/ComparisonResults.tsx` renders provider cards using the existing timestamp component and review detail routes. Styles are scoped in `src/dashboard.css`. Existing finding/file validators are reused from `src/api/reviewHistory.ts`. No dependency was added.
+
+Run `npm test` and `npm run build` from `frontend/` using the local Node.js toolchain documented below. Comparison tests use mocked fetch and actual rendered components, plus form-handler state tests, without reading environment files or calling providers. Keep all live-analysis gates disabled when inspecting saved comparisons.
+
+## Saved-review comparison backend (Step 12.1)
+
+The comparison API reads completed PostgreSQL reviews only. It never fetches GitHub, calls an AI provider, or creates/updates review records. All three live-analysis gates can remain disabled. Restart FastAPI to load the new route, preserving the disabled flags:
+
+```bash
+cd "/Users/krenki/Desktop/Capstone/backend"
+source .venv/bin/activate
+OPENAI_ANALYSIS_ENABLED=false ANTHROPIC_ANALYSIS_ENABLED=false GEMINI_ANALYSIS_ENABLED=false python -m uvicorn main:app --host 127.0.0.1 --port 8000
+```
+
+Request a comparison using an `owner/repository` identity and positive PR number:
+
+```bash
+curl --get 'http://127.0.0.1:8000/api/reviews/comparison' \
+  --data-urlencode 'repository=krenares/ai-pr-review-test-cases' \
+  --data-urlencode 'pr_number=1'
+```
+
+The route is registered before `/api/reviews/{review_id}` so `comparison` is not interpreted as a UUID. Existing history and analysis contracts remain unchanged. The comparison frontend is not implemented in this step.
+
+Repository owner and name are stored separately with the casing returned by GitHub. Comparison matches each component case-insensitively and requires the exact PR number; the response repository is normalized to lowercase. It does not strip suffixes, guess repository aliases, or merge distinct owners/repositories. Query input must be an ASCII `owner/repository` identity (each part at most 100 characters); full URLs, extra path segments, whitespace, queries/fragments, and `.`/`..` repository names are rejected. PR numbers are positive integers bounded by the existing PostgreSQL integer column. Invalid/missing/unknown query parameters return 422. No completed matching reviews returns 404; storage failures return sanitized 503.
+
+For each canonical provider, the query selects the latest **completed** review ordered by `created_at DESC, id DESC`. Ranking occurs after repository/PR/status filtering, so a newer review of another PR cannot replace the requested one. Legacy stored `Claude` rows share the `Anthropic` partition without modifying those records. Model identifiers remain separate and are never used to infer the provider. The fixed provider order is **OpenAI, Anthropic, Gemini**; every response has all three slots. Missing providers have `status: "missing"` and `review: null`, with explicit `available_providers` and `missing_providers` lists. One or two missing providers is a successful comparison when at least one completed review exists.
+
+Available slots include review UUID/timestamp, stored provider name, actual model identifier, summary, severity counts, findings/recommendations/source lines, stored usage, and file coverage. Findings are ordered by severity, path, source line, and UUID; files are ordered by path and UUID. Parent selection is bounded to three reviews, with eagerly loaded child records in two additional SELECTs. There are no writes, migrations, or new dependencies.
+
+### Honest unavailable values and comparison limits
+
+- Input/output token counts are returned exactly as stored. `total_tokens` is their sum only when both are known, labeled `derived_from_stored_input_output`; otherwise it is null. This is not a recovered copy of the original provider total. Thinking counts were not stored separately and remain null with `thinking_tokens_status: "not_stored"`. Output totals may include reasoning, depending on the original provider.
+- No trustworthy cost estimate or currency was persisted. `estimated_cost_usd` is always null with `cost_status: "not_stored"`; the API does not look up current prices or scrape estimates from documentation.
+- Stored analyzed-file/diff-character counts and partial flags are preserved. Existing file rows provide known analyzed/skipped paths and reasons. If no file rows exist, detail status is `not_recorded` and analyzed/skipped lists are null. A stored false partial flag does not prove complete coverage when details are absent.
+- The original total PR file count, omitted-file count, coverage percentage, and full warnings are unavailable; the corresponding metrics remain null. Counts are not invented from the number of stored file rows.
+- Commit SHAs, diff snapshots, and numeric GitHub repository IDs were not saved. Matching repository/PR identity does not guarantee the same revision or analysis scope, and repository renames/transfers cannot be inferred. Finding counts alone do not measure review quality; developer verification is required.
+
+A complete [synthetic response example](docs/comparison-response.example.json) was generated against an isolated in-memory database using the actual comparison service. It contains one synthetic OpenAI review with zero findings, unknown thinking/cost/PR totals, and explicit missing Anthropic/Gemini slots. It is documentation only and was never inserted into PostgreSQL.
+
+Implementation files: `backend/comparison_schemas.py` defines the query/response contracts, `backend/review_comparison_service.py` assembles read-only results, `backend/review_repository.py` performs filtered window-function selection and eager reads, and `backend/main.py` exposes the route. The service reuses existing session/error handling and stored finding/file schemas. No provider SDK is used by the comparison service.
+
+Verification: **150 backend tests passed**, including all previous 131. `backend/tests/test_review_comparison.py` covers three/partial provider availability, repository/PR isolation and casing, canonical versus legacy provider identity, latest completed review and UUID tie-breaking, zero/mixed-severity findings, partial/unknown coverage, known/missing usage and costs, validation, not-found/storage failures, unchanged history endpoints, SELECT-only execution, and forbidden upstream calls. The full suite was run with network connections blocked and dotenv loading disabled. The real PostgreSQL records, migrations, React code, and live-analysis settings were untouched.
+
 ## Google Gemini reviews (Step 11.4)
 
 The official `google-genai==3.3.0` Python SDK is installed in the existing backend virtual environment. The default model is `gemini-3.6-flash`, verified in [Google's model documentation](https://ai.google.dev/gemini-api/docs/models/gemini-3.6-flash) as available with structured output support. It is a previous-generation model that remains available; the application does not silently substitute a newer model. [Google's SDK documentation](https://googleapis.github.io/python-genai/) documents Pydantic response schemas and async clients. The first separately approved live attempt returned HTTP 400. A second approved request using native JSON Schema reached HTTP 200 but stopped at MAX_TOKENS. A third, separately approved request with LOW thinking and a 3000-token cap completed successfully and saved a Gemini review. All live providers were disabled afterward.

@@ -103,6 +103,25 @@
 .severity--medium { color: #785b11; background: #fffbea; }
 .severity--low { color: #216c5c; background: #edf6f0; }
 
+.comparison-page { min-width: 0; }
+.comparison-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 16px; align-items: end; margin-bottom: 24px; }
+.comparison-form label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+.comparison-form input { box-sizing: border-box; width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid #a9bcb4; border-radius: 6px; font: inherit; background: white; color: #172c30; }
+.comparison-form input:focus-visible { outline: 3px solid #197767; outline-offset: 3px; }
+.comparison-form > p, .comparison-form > #comparison-validation { grid-column: 1 / -1; margin: 0; }
+.comparison-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 24px; align-items: start; }
+.comparison-card { min-width: 0; overflow-wrap: anywhere; }
+.comparison-card > h3 { margin-top: 0; }
+.comparison-model { margin-bottom: 0; }
+.comparison-severities { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.comparison-severities dd { margin: 6px 0 0; }
+.comparison-metrics > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; padding-block: 6px; border-bottom: 1px solid #dce4e1; }
+.comparison-metrics dd { margin: 0; }
+.comparison-card .analysis-findings > li { padding: 12px; }
+.comparison-card .pr-warning, .comparison-card .analysis-coverage { padding: 12px; }
+@media (max-width: 1100px) { .comparison-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 650px) { .comparison-form { grid-template-columns: minmax(0, 1fr); align-items: stretch; } }
+
 .history-toolbar, .history-card-heading, .history-actions, .history-pagination { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
 .history-toolbar { align-items: flex-start; margin-bottom: 24px; }
 .history-toolbar .page-introduction { flex: 1; min-width: 220px; margin-bottom: 0; }
