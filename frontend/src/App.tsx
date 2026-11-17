@@ -9,6 +9,7 @@ import SettingsPage from './pages/SettingsPage'
 import StaticAnalysisPage from './pages/StaticAnalysisPage'
 import StaticHistoryPage from './pages/StaticHistoryPage'
 import StaticScanDetailPage from './pages/StaticScanDetailPage'
+import QualityAssessmentPage from './pages/QualityAssessmentPage'
 import EmptyState from './components/EmptyState'
 
 export default function App() {
@@ -21,6 +22,7 @@ export default function App() {
         <Route path="reviews/history" element={<ReviewHistoryPage />} />
         <Route path="reviews/history/:reviewId" element={<ReviewDetailPage />} />
         <Route path="comparison" element={<ComparisonPage />} />
+        <Route path="quality-assessment" element={<QualityAssessmentPage />} />
         <Route path="static-analysis" element={<StaticAnalysisPage />} />
         <Route path="static-analysis/history" element={<StaticHistoryPage />} />
         <Route path="static-analysis/history/:scanId" element={<StaticScanDetailPage />} />

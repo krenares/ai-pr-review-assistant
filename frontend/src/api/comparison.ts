@@ -79,7 +79,7 @@ function isReview(v: unknown): v is ComparisonReview {
     && (c.skipped_files === null || Array.isArray(c.skipped_files) && c.skipped_files.every(isFile))
     && c.total_pr_files === null && c.files_not_retrieved === null && c.coverage_percentage === null
 }
-function validResponse(v: unknown): v is ComparisonResponse {
+export function isComparisonResponse(v: unknown): v is ComparisonResponse {
   if (!record(v) || !Array.isArray(v.providers) || v.providers.length !== 3) return false
   return v.selection === 'latest_completed_per_provider' && typeof v.repository === 'string' && count(v.pr_number)
     && v.providers.every((slot, i) => record(slot) && slot.provider === providers[i]
@@ -101,7 +101,7 @@ export async function fetchComparison(repository: string, number: string, signal
       ? 'No completed saved reviews were found for this pull request.'
       : 'Comparison is unavailable. Check that FastAPI and PostgreSQL are running, then try again.', response.status)
     const value: unknown = await response.json()
-    if (!validResponse(value) || value.repository !== query.repository || value.pr_number !== query.pr_number) {
+    if (!isComparisonResponse(value) || value.repository !== query.repository || value.pr_number !== query.pr_number) {
       throw new ComparisonError('The backend returned an unexpected comparison response.')
     }
     return value

@@ -90,13 +90,17 @@ export async function fetchStaticHistory(offset: number, signal: AbortSignal, li
   return value as unknown as StaticRunPage
 }
 
+export function isStoredStaticRun(value: unknown): value is StoredStaticRun {
+  return summary(value) && record(value)
+    && Array.isArray(value.findings) && value.findings.every(v => finding(v, value as unknown as StaticRunSummary))
+    && Array.isArray(value.files) && value.files.every(v => file(v, value as unknown as StaticRunSummary))
+    && Array.isArray(value.warnings) && value.warnings.every(text) && text(value.disclaimer)
+}
+
 export async function fetchSavedStaticScan(id: string, signal: AbortSignal): Promise<StoredStaticRun> {
   if (!isStaticScanId(id)) throw new HistoryRequestError('This saved scan address is invalid.', 404)
   const value = await read(`/api/static-analyses/${id}`, signal)
-  if (!summary(value) || !record(value) || value.id.toLowerCase() !== id.toLowerCase()
-    || !Array.isArray(value.findings) || !value.findings.every(v => finding(v, value as unknown as StaticRunSummary))
-    || !Array.isArray(value.files) || !value.files.every(v => file(v, value as unknown as StaticRunSummary))
-    || !Array.isArray(value.warnings) || !value.warnings.every(text) || !text(value.disclaimer)) {
+  if (!isStoredStaticRun(value) || value.id.toLowerCase() !== id.toLowerCase()) {
     throw new HistoryRequestError('The backend returned an unexpected saved static scan response.')
   }
   return value as unknown as StoredStaticRun

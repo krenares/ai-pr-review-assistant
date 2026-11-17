@@ -28,6 +28,14 @@ class StaticAnalysisRepository:
             .order_by(StaticAnalysisRun.created_at.desc(), StaticAnalysisRun.id.desc()).limit(limit).offset(offset)))
         return records, count
 
+    def latest_completed_for_pr(self, owner: str, repository: str, pr_number: int) -> StaticAnalysisRun | None:
+        return self.session.scalar(select(StaticAnalysisRun).where(
+            func.lower(StaticAnalysisRun.repository_owner) == owner.lower(),
+            func.lower(StaticAnalysisRun.repository_name) == repository.lower(),
+            StaticAnalysisRun.pr_number == pr_number, StaticAnalysisRun.status == 'completed',
+        ).order_by(StaticAnalysisRun.created_at.desc(), StaticAnalysisRun.id.desc()).limit(1)
+            .options(selectinload(StaticAnalysisRun.findings), selectinload(StaticAnalysisRun.files)))
+
     def finding_counts(self, ids: list[UUID]) -> dict[tuple[UUID, str], int]:
         if not ids: return {}
         return {(run_id, side): count for run_id, side, count in self.session.execute(

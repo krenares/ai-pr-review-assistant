@@ -9,6 +9,7 @@ export default function DashboardLayout() {
   const location = useLocation()
   const heading = useRef<HTMLHeadingElement>(null)
   const pageTitle = location.pathname.startsWith('/reviews/history/') ? 'Saved Review'
+    : location.pathname.replace(/\/$/, '') === '/quality-assessment' ? 'Combined Quality Assessment'
     : location.pathname.replace(/\/$/, '') === '/static-analysis/history' ? 'Static Analysis History'
     : location.pathname.startsWith('/static-analysis/history/') ? 'Saved Static Scan'
     : navigation.find((item) => item.to === location.pathname.replace(/\/$/, ''))?.title ?? 'Page not found'

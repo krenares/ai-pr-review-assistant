@@ -42,12 +42,12 @@ function SavedComparison({ review }: { review: ComparisonReview }) {
   </>
 }
 
-export default function ComparisonResults({ data }: { data: ComparisonResponse }) {
+export default function ComparisonResults({ data, compact = false }: { data: ComparisonResponse; compact?: boolean }) {
   return <section aria-labelledby="comparison-result-title">
-    <h3 id="comparison-result-title">{data.repository} #{data.pr_number}</h3>
-    <p className="analysis-disclaimer">{data.disclaimer} Similar findings or severity labels do not establish agreement or accuracy.</p>
-    <aside className="pr-warning" aria-label="Comparison limitations"><strong>Compare scope before conclusions</strong>
-      <ul>{data.limitations.map((text, i) => <li key={i}>{text}</li>)}</ul></aside>
+    <h3 id="comparison-result-title">{compact ? 'Saved AI reviews' : `${data.repository} #${data.pr_number}`}</h3>
+    {!compact && <><p className="analysis-disclaimer">{data.disclaimer} Similar findings or severity labels do not establish agreement or accuracy.</p>
+      <aside className="pr-warning" aria-label="Comparison limitations"><strong>Compare scope before conclusions</strong>
+        <ul>{data.limitations.map((text, i) => <li key={i}>{text}</li>)}</ul></aside></>}
     <div className="comparison-grid">{providers.map(provider => {
       const slot = data.providers.find(item => item.provider === provider)!
       return <article className="panel comparison-card" key={provider} aria-labelledby={`provider-${provider}`}>

@@ -25,6 +25,8 @@ from static_source import StaticError
 from static_schemas import StaticAnalysisResponse
 from static_persistence_schemas import SavedStaticAnalysisResponse, StaticRunPage, StoredStaticRun
 from static_persistence_service import StaticPersistenceService, get_static_store
+from quality_schemas import QualityAssessmentResponse
+from quality_service import QualityAssessmentService, get_quality_service
 
 load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
 
@@ -180,6 +182,15 @@ def compare_reviews(
         raise HTTPException(404, 'No completed saved reviews were found for this pull request.') from None
     except DatabaseError:
         raise HTTPException(503, 'Review storage is unavailable.') from None
+
+
+@app.get('/api/quality-assessment', response_model=QualityAssessmentResponse)
+def quality_assessment(query: Annotated[ComparisonQuery, Query()],
+    service: QualityAssessmentService = Depends(get_quality_service)) -> QualityAssessmentResponse:
+    try:
+        return service.assess(query)
+    except (DatabaseError, ValidationError):
+        raise HTTPException(503, 'Saved quality assessment is unavailable. Check local database availability.') from None
 
 
 @app.get("/api/reviews/{review_id}", response_model=StoredReview)

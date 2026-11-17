@@ -57,6 +57,20 @@ def comparison_review(review: Review) -> ComparisonReview:
     )
 
 
+def comparison_response(repository: str, pr_number: int, reviews: list[Review]) -> ComparisonResponse:
+    """Shared presentation mapping, including explicit slots when all providers are missing."""
+    selected = {'Anthropic' if review.provider == 'Claude' else review.provider: review for review in reviews}
+    return ComparisonResponse(
+        repository=repository, pr_number=pr_number,
+        available_providers=[provider for provider in PROVIDERS if provider in selected],
+        missing_providers=[provider for provider in PROVIDERS if provider not in selected],
+        providers=[ProviderComparison(
+            provider=provider, status='available' if provider in selected else 'missing',
+            review=comparison_review(selected[provider]) if provider in selected else None,
+        ) for provider in PROVIDERS],
+    )
+
+
 class ReviewComparisonService:
     def __init__(self, sessions: Callable[[], AbstractContextManager[Session]] = session_scope):
         self.sessions = sessions
@@ -67,16 +81,7 @@ class ReviewComparisonService:
             reviews = ReviewRepository(session).latest_completed_for_pr(owner, repository, query.pr_number)
             if not reviews:
                 raise ComparisonNotFoundError()
-            selected = {'Anthropic' if review.provider == 'Claude' else review.provider: review for review in reviews}
-            return ComparisonResponse(
-                repository=query.repository, pr_number=query.pr_number,
-                available_providers=[provider for provider in PROVIDERS if provider in selected],
-                missing_providers=[provider for provider in PROVIDERS if provider not in selected],
-                providers=[ProviderComparison(
-                    provider=provider, status='available' if provider in selected else 'missing',
-                    review=comparison_review(selected[provider]) if provider in selected else None,
-                ) for provider in PROVIDERS],
-            )
+            return comparison_response(query.repository, query.pr_number, reviews)
 
 
 def get_review_comparison_service() -> ReviewComparisonService:

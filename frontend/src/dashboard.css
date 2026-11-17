@@ -107,6 +107,7 @@
 .static-analysis-page, .static-results { min-width: 0; overflow-wrap: anywhere; }
 .static-results h4 { margin-top: 24px; }
 .static-analysis-page #static-validation { grid-column: 1 / -1; }
+.comparison-form > #quality-validation { grid-column: 1 / -1; }
 .comparison-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 16px; align-items: end; margin-bottom: 24px; }
 .comparison-form label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
 .comparison-form input { box-sizing: border-box; width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid #a9bcb4; border-radius: 6px; font: inherit; background: white; color: #172c30; }

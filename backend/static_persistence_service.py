@@ -18,6 +18,14 @@ from static_schemas import StaticAnalysisResponse
 STATIC_REVISION = '0003_static_analysis'
 
 
+def stored_static_run(record: StaticAnalysisRun) -> StoredStaticRun:
+    """Pure mapping shared by saved details and read-only assessment."""
+    result = StoredStaticRun.model_validate(record)
+    result.findings.sort(key=lambda item: (item.revision_side != 'head', item.file_path, item.start_line, item.start_column, item.rule_id, str(item.id)))
+    result.files.sort(key=lambda item: (item.revision_side != 'head', item.file_path, str(item.id)))
+    return result
+
+
 class StaticPersistenceService:
     def __init__(self, sessions: Callable[[], AbstractContextManager[Session]] = session_scope):
         self.sessions = sessions
@@ -74,10 +82,7 @@ class StaticPersistenceService:
         with self.sessions() as session:
             record = StaticAnalysisRepository(session).get(run_id)
             if record is None: return None
-            result = StoredStaticRun.model_validate(record)
-            result.findings.sort(key=lambda item: (item.revision_side != 'head', item.file_path, item.start_line, item.start_column, item.rule_id, str(item.id)))
-            result.files.sort(key=lambda item: (item.revision_side != 'head', item.file_path, str(item.id)))
-            return result
+            return stored_static_run(record)
 
     def list(self, *, limit: int = 20, offset: int = 0) -> StaticRunPage:
         if not 1 <= limit <= 100 or not 0 <= offset <= 100000:

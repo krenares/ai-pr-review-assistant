@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router'
 import { ComparisonError, comparisonQuery, fetchComparison } from '../api/comparison'
 import type { ComparisonResponse } from '../api/comparison'
 import ComparisonResults from '../components/ComparisonResults'
@@ -44,7 +45,10 @@ export default function ComparisonPage() {
   const loading = state.status === 'loading'
   return <section aria-labelledby="comparison-title" className="comparison-page">
     <div className="page-introduction"><h2 id="comparison-title">AI Model Comparison</h2>
-      <p>Compare the latest completed, saved review from each provider for the same GitHub pull request.</p></div>
+      <p>Compare the latest completed, saved review from each provider for the same GitHub pull request.</p>
+      <Link className="text-link" to={state.status === 'ready'
+        ? `/quality-assessment?repository=${encodeURIComponent(state.data.repository)}&pr_number=${state.data.pr_number}`
+        : '/quality-assessment'}>Combined Quality Assessment</Link></div>
     <form className="panel comparison-form" onSubmit={submit} noValidate aria-label="Select pull request">
       <div><label htmlFor="comparison-repository">Repository (owner/repo)</label>
         <input id="comparison-repository" value={repository} onChange={e => setRepository(e.target.value)}
