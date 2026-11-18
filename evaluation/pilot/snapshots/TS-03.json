@@ -1,0 +1,38 @@
+{
+  "case_id": "TS-03",
+  "repository": "krenares/ai-pr-review-test-cases",
+  "pr_number": 4,
+  "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/4",
+  "verified_at_utc": "2026-11-18T05:18:42.830700+00:00",
+  "head_sha": "459223e497b8dda767acaa0d1d3067dcf85647a7",
+  "base_sha": "1553b505a4d0aee3bc249dea92dfb36fae22c36e",
+  "merge_base_sha": "1553b505a4d0aee3bc249dea92dfb36fae22c36e",
+  "github_patch_sha256": "8af5686d244588cd5ab919c7861484d9a9d70137db2378ae7bd2bc8e79ba781b",
+  "normalized_pr": {
+    "repository": "krenares/ai-pr-review-test-cases",
+    "number": 4,
+    "title": "Refactor ordering helper",
+    "description": "Updates the implementation in `order.ts`. This synthetic evaluation pull request is intentionally kept unmerged.",
+    "author": "krenares",
+    "state": "open",
+    "source_branch": "benchmark/change/ts-03",
+    "target_branch": "benchmark/base/ts-03",
+    "changed_files": 1,
+    "additions": 2,
+    "deletions": 1,
+    "files": [
+      {
+        "filename": "order.ts",
+        "status": "modified",
+        "additions": 2,
+        "deletions": 1,
+        "patch": "@@ -1,4 +1,5 @@\n // Return ascending finite numbers in a new array without changing the caller's input.\n export function ordered(values: number[]): number[] {\n-  return [...values].sort((a, b) => a - b);\n+  const ascending = (a: number, b: number): number => a - b;\n+  return [...values].sort(ascending);\n }",
+        "patch_status": "available"
+      }
+    ],
+    "files_omitted": 0,
+    "incomplete": false,
+    "warnings": []
+  },
+  "scope": "Verified public PR retrieval snapshot; no analysis executed."
+}

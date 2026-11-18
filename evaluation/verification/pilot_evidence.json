@@ -1,0 +1,33 @@
+{
+  "case_id": "PY-01",
+  "inspected_at_utc": "2026-11-17T06:39:51.604384+00:00",
+  "access": "Read-only unauthenticated GitHub REST API; no scans or provider requests.",
+  "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/1",
+  "pr_state": "open",
+  "pr_title": "Simplify average calculation",
+  "pr_description": "Streamlines the implementation of `calculate_average` in `calculator.py`.",
+  "base_repository": "krenares/ai-pr-review-test-cases",
+  "head_repository": "krenares/ai-pr-review-test-cases",
+  "public_repository": true,
+  "changed_files": 1,
+  "base_commit_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+  "head_commit_sha": "e465822732f1c1c66c75f72333a099a8e6f5a5ed",
+  "merge_base_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+  "revision_status": "Observed during preflight; recheck before the final evaluation freeze.",
+  "sources": {
+    "baseline": {
+      "path": "calculator.py",
+      "commit_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+      "git_blob_sha": "701dc3d877e415102abd4d630ab434e58e3b9192",
+      "source_sha256": "dc3925f0966ead00d7ae3a8ae9cd7780f96cddf8357ba501181413f159dacae2",
+      "source": "def calculate_average(total: float, count: int) -> float:\n    \"\"\"Return the average from a total and item count.\"\"\"\n    if count == 0:\n        raise ValueError(\"count must not be zero\")\n    return total / count\n"
+    },
+    "head": {
+      "path": "calculator.py",
+      "commit_sha": "e465822732f1c1c66c75f72333a099a8e6f5a5ed",
+      "git_blob_sha": "4948c02b53a209ab52a4ce285637b0c202e6823d",
+      "source_sha256": "c477eb92500308908b3a64d97bc36f85e0962dd19cbd3ba017cfff77cd95a432",
+      "source": "def calculate_average(total: float, count: int) -> float:\n    \"\"\"Return the average from a total and item count.\"\"\"\n    return total / count\n"
+    }
+  }
+}

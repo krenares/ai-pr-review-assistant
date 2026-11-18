@@ -1,0 +1,152 @@
+{
+  "batch": "Step 14.5 batch 1",
+  "authorized_case_ids": [
+    "PY-02",
+    "CS-02",
+    "TS-03"
+  ],
+  "maximum_new_prs": 3,
+  "repository": "krenares/ai-pr-review-test-cases",
+  "started_at_utc": "2026-11-18T04:59:31.864089+00:00",
+  "status": "verified_complete",
+  "case_records": {
+    "PY-02": {
+      "case_id": "PY-02",
+      "base_ref": "benchmark/base/py-02",
+      "head_ref": "benchmark/change/py-02",
+      "anchor_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+      "published_file_path": "expression.py",
+      "status": "verified_open_draft",
+      "base_commit_sha": "8cb6a3b175b3b5ab4dae0f7c60fe701f856eefba",
+      "head_commit_sha": "db59d782318a1f720f09a279baf4c68e28c5022e",
+      "baseline_blob_sha": "a6b19e85a1aed2c4d244633f5ae92d822d48dd2a",
+      "head_blob_sha": "a8f38eb2df0ab754349e275f2b5c243f73c4abd8",
+      "baseline_source_sha256": "84204c6c139eaf8fcdd4941736ea9877011c7537ad224e320100a5a97263e8ea",
+      "head_source_sha256": "bd9b3cb5309f4f059a51ac109c6b541519837d08d636493f87a2894bc5d58084",
+      "canonical_diff_sha256": "96f8b2238371f3847fb2ae1705ce050adb4bafc34e741a226abaca4e7fe365e1",
+      "raw_git_diff_sha256": "7cb9e8fc78ee391200a21fa0f83c2ddf3bc262cf1f1866270802db3b89070b50",
+      "raw_diff_format": "git diff --no-ext-diff --no-textconv --no-color --full-index --no-renames --unified=3 --src-prefix=a/ --dst-prefix=b/ BASE HEAD -- FILE",
+      "pr_number": 2,
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/2",
+      "pr_created_at": "2026-11-18T04:59:37Z",
+      "merge_base_sha": "8cb6a3b175b3b5ab4dae0f7c60fe701f856eefba",
+      "github_patch_sha256": "cc5d1fd49d119422cb6422bfbfb8bb976e670525d1aca5303205cb9e529bc3db",
+      "github_patch_format": "Exact UTF-8 encoding of the decoded GitHub REST pull-files response patch string; no JSON envelope or normalization.",
+      "github_patch_complete": true,
+      "changed_files": 1,
+      "draft_state": true,
+      "pr_state": "open",
+      "publication_verified_at": "2026-11-18T04:59:41.579685+00:00"
+    },
+    "CS-02": {
+      "case_id": "CS-02",
+      "base_ref": "benchmark/base/cs-02",
+      "head_ref": "benchmark/change/cs-02",
+      "anchor_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+      "published_file_path": "Average.cs",
+      "status": "verified_open_draft",
+      "base_commit_sha": "fd3021bf4cba83485155261985a17b1d70902c58",
+      "head_commit_sha": "ee6caa165ab60cf728a3c5d37c716abeeca20477",
+      "baseline_blob_sha": "801001a6478a26200f4597fba26be3a724ae265e",
+      "head_blob_sha": "779db7e35b7c14c70de747695de4cc23a8459cd0",
+      "baseline_source_sha256": "79906a99b0a3c7cf5a7f0982533ee4c6a026059a07a6169e8d73b97488e0acce",
+      "head_source_sha256": "955950d32a6b0964c61a5afd5b37c8093e6806f90f863e5aeec926f89063b503",
+      "canonical_diff_sha256": "f9339e14350c72348d55377b70dea21bfd737e3363caff57371c09d2152148c1",
+      "raw_git_diff_sha256": "f3fdc5c757abdc556876b308dfaf20f31b72b5eafae3304ee924387f54e93bd5",
+      "raw_diff_format": "git diff --no-ext-diff --no-textconv --no-color --full-index --no-renames --unified=3 --src-prefix=a/ --dst-prefix=b/ BASE HEAD -- FILE",
+      "pr_number": 3,
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/3",
+      "pr_created_at": "2026-11-18T04:59:43Z",
+      "merge_base_sha": "fd3021bf4cba83485155261985a17b1d70902c58",
+      "github_patch_sha256": "5057912cf10161f9f9ec387a0523c4c4f0c9b63ba6156ad3d4f9c56dd001ea5e",
+      "github_patch_format": "Exact UTF-8 encoding of the decoded GitHub REST pull-files response patch string; no JSON envelope or normalization.",
+      "github_patch_complete": true,
+      "changed_files": 1,
+      "draft_state": true,
+      "pr_state": "open",
+      "publication_verified_at": "2026-11-18T04:59:47.308026+00:00"
+    },
+    "TS-03": {
+      "case_id": "TS-03",
+      "base_ref": "benchmark/base/ts-03",
+      "head_ref": "benchmark/change/ts-03",
+      "anchor_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+      "published_file_path": "order.ts",
+      "status": "verified_open_draft",
+      "base_commit_sha": "1553b505a4d0aee3bc249dea92dfb36fae22c36e",
+      "head_commit_sha": "459223e497b8dda767acaa0d1d3067dcf85647a7",
+      "baseline_blob_sha": "cf9c954313bd5006eaafb0bc4703fbd40e7af287",
+      "head_blob_sha": "6f948557b039f6f96044d15a134808651d29146c",
+      "baseline_source_sha256": "0556a0adc4229765c8a8d7336028c244ed483d9d89966437dd9b68322ab2f85f",
+      "head_source_sha256": "749cf470bd5d64ee613a3eee08dc5910f72f20adee2942d296f886cd935ad544",
+      "canonical_diff_sha256": "1146fae554acabe9f1b7b91057ec6f7576c1ef21017019bc3bb416c4d8eba083",
+      "raw_git_diff_sha256": "25627d7cf354f2b362762d198723874e52335939e8d5bd55b7ca1d64cc4ad6fc",
+      "raw_diff_format": "git diff --no-ext-diff --no-textconv --no-color --full-index --no-renames --unified=3 --src-prefix=a/ --dst-prefix=b/ BASE HEAD -- FILE",
+      "pr_number": 4,
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/4",
+      "pr_created_at": "2026-11-18T04:59:49Z",
+      "merge_base_sha": "1553b505a4d0aee3bc249dea92dfb36fae22c36e",
+      "github_patch_sha256": "8af5686d244588cd5ab919c7861484d9a9d70137db2378ae7bd2bc8e79ba781b",
+      "github_patch_format": "Exact UTF-8 encoding of the decoded GitHub REST pull-files response patch string; no JSON envelope or normalization.",
+      "github_patch_complete": true,
+      "changed_files": 1,
+      "draft_state": true,
+      "pr_state": "open",
+      "publication_verified_at": "2026-11-18T04:59:53.402660+00:00"
+    }
+  },
+  "ai_requests": 0,
+  "semgrep_scans": 0,
+  "preflight": {
+    "existing_refs": {
+      "main": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+      "test/zero-division-regression": "e465822732f1c1c66c75f72333a099a8e6f5a5ed"
+    },
+    "open_pr_numbers": [
+      1
+    ],
+    "workflows": 0,
+    "active_hooks": 0,
+    "rulesets": 0,
+    "protected_branches": [],
+    "allow_auto_merge": false,
+    "pilot_verified_unchanged": true,
+    "anchor_tree": {
+      ".gitignore": [
+        "100644",
+        "f0cde8b7ed4bfc57faa11a882a4b7b9e0a0f8983"
+      ],
+      "README.md": [
+        "100644",
+        "d687e097a036d30570e25cb4c136ea1401f546ce"
+      ],
+      "calculator.py": [
+        "100644",
+        "701dc3d877e415102abd4d630ab434e58e3b9192"
+      ]
+    }
+  },
+  "completed_at_utc": "2026-11-18T04:59:55.031318+00:00",
+  "postflight": {
+    "all_refs": {
+      "benchmark/base/cs-02": "fd3021bf4cba83485155261985a17b1d70902c58",
+      "benchmark/base/py-02": "8cb6a3b175b3b5ab4dae0f7c60fe701f856eefba",
+      "benchmark/base/ts-03": "1553b505a4d0aee3bc249dea92dfb36fae22c36e",
+      "benchmark/change/cs-02": "ee6caa165ab60cf728a3c5d37c716abeeca20477",
+      "benchmark/change/py-02": "db59d782318a1f720f09a279baf4c68e28c5022e",
+      "benchmark/change/ts-03": "459223e497b8dda767acaa0d1d3067dcf85647a7",
+      "main": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+      "test/zero-division-regression": "e465822732f1c1c66c75f72333a099a8e6f5a5ed"
+    },
+    "open_pr_numbers": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "main_unchanged": true,
+    "pilot_unchanged": true,
+    "synthetic_worktree_clean": true,
+    "new_draft_pr_count": 3
+  }
+}

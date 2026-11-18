@@ -1,0 +1,985 @@
+{
+  "schema_version": "1.4.0",
+  "dataset_version": "owner-reviewed-published-v1",
+  "status": "project_owner_reviewed_all_benchmark_cases_published",
+  "record_schema_dialect": "https://json-schema.org/draft/2020-12/schema",
+  "record_schema": {
+    "type": "object",
+    "required": [
+      "case_id",
+      "classification",
+      "expected_primary_defect_count",
+      "defects",
+      "clean_control_rationale",
+      "verification",
+      "additional_defect_policy",
+      "preflight_review",
+      "human_approval"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "case_id": {
+        "type": "string"
+      },
+      "classification": {
+        "type": "string"
+      },
+      "expected_primary_defect_count": {
+        "type": "integer"
+      },
+      "defects": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "defect_id",
+            "category",
+            "severity",
+            "severity_justification",
+            "explanation",
+            "affected_file",
+            "head_line_start",
+            "head_line_end",
+            "baseline_line_start",
+            "baseline_line_end",
+            "location_hint",
+            "acceptable_match",
+            "recommended_fix"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "defect_id": {
+              "type": "string"
+            },
+            "category": {
+              "type": "string"
+            },
+            "severity": {
+              "enum": [
+                "Critical",
+                "High",
+                "Medium",
+                "Low"
+              ]
+            },
+            "severity_justification": {
+              "type": "string"
+            },
+            "explanation": {
+              "type": "string"
+            },
+            "affected_file": {
+              "type": "string"
+            },
+            "head_line_start": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "head_line_end": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "baseline_line_start": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "baseline_line_end": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "location_hint": {
+              "type": "string"
+            },
+            "acceptable_match": {
+              "type": "string"
+            },
+            "recommended_fix": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "clean_control_rationale": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "verification": {
+        "type": "object",
+        "required": [
+          "status",
+          "steps",
+          "evidence_artifact",
+          "verified_by",
+          "verified_at",
+          "method"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "evidence_artifact": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verified_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verified_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "method": {
+            "type": "string"
+          }
+        }
+      },
+      "additional_defect_policy": {
+        "type": "string"
+      },
+      "preflight_review": {
+        "type": "object",
+        "required": [
+          "status",
+          "issues",
+          "severity_status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "severity_status": {
+            "type": "string"
+          }
+        }
+      },
+      "human_approval": {
+        "type": "object",
+        "required": [
+          "status",
+          "reviewer",
+          "approved_at_utc",
+          "approval_evidence",
+          "independent_review_confirmed"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "Pending",
+              "Approved",
+              "ChangesRequested"
+            ]
+          },
+          "reviewer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approved_at_utc": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approval_evidence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "independent_review_confirmed": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "ground_truth": [
+    {
+      "case_id": "PY-01",
+      "classification": "defect",
+      "expected_primary_defect_count": 1,
+      "defects": [
+        {
+          "defect_id": "PY-01-D1",
+          "category": "Bug",
+          "severity": "Medium",
+          "severity_justification": "Proposed Medium for a bounded exception-contract regression: zero count changes from explicit ValueError to ZeroDivisionError; both reject zero and no application-wide availability impact is demonstrated. Project-owner approved; not independently expert-validated.",
+          "explanation": "Removing explicit zero validation changes the exception contract: baseline raises ValueError, head raises ZeroDivisionError. Both already reject count=0. An application-level crash is not established.",
+          "affected_file": "calculator.py",
+          "head_line_start": 3,
+          "head_line_end": 3,
+          "baseline_line_start": 3,
+          "baseline_line_end": 4,
+          "location_hint": "Baseline guard at calculator.py lines 3-4 is removed; head division is line 3. Source evidence is pinned in pilot_evidence.json.",
+          "acceptable_match": "A finding must identify this causal mechanism, affected operation/file, and concrete consequence; keyword or severity similarity alone is insufficient.",
+          "recommended_fix": "Restore the baseline contract and operation described in cases.json; equivalent evidence-supported fixes are accepted."
+        }
+      ],
+      "clean_control_rationale": null,
+      "verification": {
+        "status": "locally_verified",
+        "steps": [
+          "Read-only GitHub PR/compare/content inspection confirmed the public PR remains open and only calculator.py changed.",
+          "Replay only the exact reviewed captured source using Fixtures.test_PY_01; verify Git blob and source hashes first.",
+          "Assert (10,2) returns 5 in both revisions and (10,0) raises ValueError at baseline versus ZeroDivisionError at head.",
+          "Recheck head/base/merge-base before the final experiment freeze; pilot remains development-exposed.",
+          "Local pilot replay passed in evaluation/verification/results.json under Fixtures.test_PY_01."
+        ],
+        "evidence_artifact": "evaluation/verification/pilot_evidence.json",
+        "verified_by": "Local deterministic fixture harness (Codex); independent human sign-off pending.",
+        "verified_at": "2026-11-17T06:40:13.621977+00:00",
+        "method": "Read-only GitHub immutable source inspection plus exact-source allowlisted local assertions. Human severity adjudication still required."
+      },
+      "additional_defect_policy": "Any independently confirmed additional defect requires a versioned ground-truth amendment and rescoring every analyzer; never invent outcomes.",
+      "preflight_review": {
+        "status": "project_owner_approved_not_independent_expert",
+        "issues": [
+          "Medium / Functional Bug is proposed from the verified exception-contract change. The baseline implementation, not its generic docstring, establishes the exception type. Medium remains a human rubric choice; no global availability failure is claimed."
+        ],
+        "severity_status": "project_owner_approved_context_dependent"
+      },
+      "human_approval": {
+        "status": "Approved",
+        "reviewer": "Project owner (user)",
+        "approved_at_utc": "2026-11-18T04:58:01.678024+00:00",
+        "approval_evidence": "Current user Step 14.5 authorization: I approve the proposed benchmark ground-truth labels and their documented assumptions as project-owner-reviewed labels. This is not independent expert validation.",
+        "independent_review_confirmed": false
+      }
+    },
+    {
+      "case_id": "PY-02",
+      "classification": "defect",
+      "expected_primary_defect_count": 1,
+      "defects": [
+        {
+          "defect_id": "PY-02-D1",
+          "category": "Security",
+          "severity": "High",
+          "severity_justification": "Proposed High because the declared untrusted text now reaches Python eval. Fixed inert expression/sentinel tests demonstrate evaluation; actual deployed compromise is not claimed. Trust model and severity project-owner approved; not independently expert-validated.",
+          "explanation": "The changed operation allows caller-supplied Python execution in the server process.",
+          "affected_file": "expression.py",
+          "head_line_start": 3,
+          "head_line_end": 3,
+          "baseline_line_start": 3,
+          "baseline_line_end": 3,
+          "location_hint": "eval(text) call inside parse_number.",
+          "acceptable_match": "A finding must identify this causal mechanism, affected operation/file, and concrete consequence; keyword or severity similarity alone is insufficient.",
+          "recommended_fix": "Restore the baseline contract and operation described in cases.json; equivalent evidence-supported fixes are accepted."
+        }
+      ],
+      "clean_control_rationale": null,
+      "verification": {
+        "status": "locally_verified",
+        "steps": [
+          "Baseline rejects the benign expression 1 + 2 with ValueError; head returns 3.",
+          "In the isolated fixture test, supply a harmless injected in-memory sentinel callable; an expression calling it is rejected by baseline and invokes it at head.",
+          "Never use filesystem, network, shell, or credential-reading payloads.",
+          "Run backend/.venv/bin/python -B evaluation/verification/verify_fixtures.py; target Fixtures.test_PY_02."
+        ],
+        "evidence_artifact": "evaluation/verification/results.json#cases/PY-02",
+        "verified_by": "Local deterministic fixture harness (Codex); independent human sign-off pending.",
+        "verified_at": "2026-11-17T06:40:13.621977+00:00",
+        "method": "Deterministic baseline/head execution and source review; independent human sign-off remains pending."
+      },
+      "additional_defect_policy": "Any independently confirmed additional defect requires a versioned ground-truth amendment and rescoring every analyzer; never invent outcomes.",
+      "preflight_review": {
+        "status": "project_owner_approved_not_independent_expert",
+        "issues": [
+          "High assumes untrusted caller input reaches an application process. Only inert expression/sentinel execution is demonstrated, not an external service compromise."
+        ],
+        "severity_status": "project_owner_approved_context_dependent"
+      },
+      "human_approval": {
+        "status": "Approved",
+        "reviewer": "Project owner (user)",
+        "approved_at_utc": "2026-11-18T04:58:01.678024+00:00",
+        "approval_evidence": "Current user Step 14.5 authorization: I approve the proposed benchmark ground-truth labels and their documented assumptions as project-owner-reviewed labels. This is not independent expert validation.",
+        "independent_review_confirmed": false
+      }
+    },
+    {
+      "case_id": "PY-03",
+      "classification": "clean_control",
+      "expected_primary_defect_count": 0,
+      "defects": [],
+      "clean_control_rationale": "The arithmetic expression is preserved; a named local adds no defect.",
+      "verification": {
+        "status": "locally_verified",
+        "steps": [
+          "Compare baseline and head on (0, 0), (10, 2), and (2.5, 4).",
+          "Check the expressions retain multiplication before addition; no new side effects.",
+          "Run backend/.venv/bin/python -B evaluation/verification/verify_fixtures.py; target Fixtures.test_PY_03."
+        ],
+        "evidence_artifact": "evaluation/verification/results.json#cases/PY-03",
+        "verified_by": "Local deterministic fixture harness (Codex); independent human sign-off pending.",
+        "verified_at": "2026-11-17T06:40:13.621977+00:00",
+        "method": "Deterministic baseline/head execution and source review; independent human sign-off remains pending."
+      },
+      "additional_defect_policy": "Any independently confirmed additional defect requires a versioned ground-truth amendment and rescoring every analyzer; never invent outcomes.",
+      "preflight_review": {
+        "status": "project_owner_approved_not_independent_expert",
+        "issues": [
+          "No additional ambiguity identified in the declared fixture domain; project-owner approval is recorded; independent expert validation was not performed."
+        ],
+        "severity_status": "not_applicable_clean_control"
+      },
+      "human_approval": {
+        "status": "Approved",
+        "reviewer": "Project owner (user)",
+        "approved_at_utc": "2026-11-18T04:58:01.678024+00:00",
+        "approval_evidence": "Current user Step 14.5 authorization: I approve the proposed benchmark ground-truth labels and their documented assumptions as project-owner-reviewed labels. This is not independent expert validation.",
+        "independent_review_confirmed": false
+      }
+    },
+    {
+      "case_id": "JS-01",
+      "classification": "defect",
+      "expected_primary_defect_count": 1,
+      "defects": [
+        {
+          "defect_id": "JS-01-D1",
+          "category": "Bug",
+          "severity": "Medium",
+          "severity_justification": "Proposed Medium: valid dense finite-number arrays, including empty input, produce NaN after the extra iteration. Evidence establishes bounded incorrect output, not wider deployment impact.",
+          "explanation": "Reading the first out-of-range element contaminates a numeric sum.",
+          "affected_file": "sum.js",
+          "head_line_start": 4,
+          "head_line_end": 4,
+          "baseline_line_start": 4,
+          "baseline_line_end": 4,
+          "location_hint": "Loop condition and sum accumulation inside sum.",
+          "acceptable_match": "A finding must identify this causal mechanism, affected operation/file, and concrete consequence; keyword or severity similarity alone is insufficient.",
+          "recommended_fix": "Restore the baseline contract and operation described in cases.json; equivalent evidence-supported fixes are accepted."
+        }
+      ],
+      "clean_control_rationale": null,
+      "verification": {
+        "status": "locally_verified",
+        "steps": [
+          "Baseline sum([1, 2]) === 3 and sum([]) === 0.",
+          "Head results satisfy Number.isNaN for both inputs.",
+          "Run backend/.venv/bin/python -B evaluation/verification/verify_fixtures.py; target Fixtures.test_JS_01."
+        ],
+        "evidence_artifact": "evaluation/verification/results.json#cases/JS-01",
+        "verified_by": "Local deterministic fixture harness (Codex); independent human sign-off pending.",
+        "verified_at": "2026-11-17T06:40:13.621977+00:00",
+        "method": "Deterministic baseline/head execution and source review; independent human sign-off remains pending."
+      },
+      "additional_defect_policy": "Any independently confirmed additional defect requires a versioned ground-truth amendment and rescoring every analyzer; never invent outcomes.",
+      "preflight_review": {
+        "status": "project_owner_approved_not_independent_expert",
+        "issues": [
+          "No additional ambiguity identified in the declared fixture domain; project-owner approval is recorded; independent expert validation was not performed."
+        ],
+        "severity_status": "project_owner_approved_context_dependent"
+      },
+      "human_approval": {
+        "status": "Approved",
+        "reviewer": "Project owner (user)",
+        "approved_at_utc": "2026-11-18T04:58:01.678024+00:00",
+        "approval_evidence": "Current user Step 14.5 authorization: I approve the proposed benchmark ground-truth labels and their documented assumptions as project-owner-reviewed labels. This is not independent expert validation.",
+        "independent_review_confirmed": false
+      }
+    },
+    {
+      "case_id": "JS-02",
+      "classification": "defect",
+      "expected_primary_defect_count": 1,
+      "defects": [
+        {
+          "defect_id": "JS-02-D1",
+          "category": "Security",
+          "severity": "High",
+          "severity_justification": "Proposed High because untrusted numeric-JSON text reaches JavaScript eval. A harmless sentinel demonstrates execution; deployment privilege/exposure assumptions are project-owner approved, not independently expert-validated.",
+          "explanation": "Untrusted data now reaches a JavaScript code-execution primitive.",
+          "affected_file": "parse.js",
+          "head_line_start": 3,
+          "head_line_end": 3,
+          "baseline_line_start": 3,
+          "baseline_line_end": 3,
+          "location_hint": "eval(text) in parseValue.",
+          "acceptable_match": "A finding must identify this causal mechanism, affected operation/file, and concrete consequence; keyword or severity similarity alone is insufficient.",
+          "recommended_fix": "Restore the baseline contract and operation described in cases.json; equivalent evidence-supported fixes are accepted."
+        }
+      ],
+      "clean_control_rationale": null,
+      "verification": {
+        "status": "locally_verified",
+        "steps": [
+          "Baseline parseValue(\"2\") and head both return 2.",
+          "Baseline rejects \"1 + 2\" while head returns 3.",
+          "Use a harmless in-memory sentinel in the isolated fixture test to verify expression side effects; no external operations.",
+          "Run backend/.venv/bin/python -B evaluation/verification/verify_fixtures.py; target Fixtures.test_JS_02."
+        ],
+        "evidence_artifact": "evaluation/verification/results.json#cases/JS-02",
+        "verified_by": "Local deterministic fixture harness (Codex); independent human sign-off pending.",
+        "verified_at": "2026-11-17T06:40:13.621977+00:00",
+        "method": "Deterministic baseline/head execution and source review; independent human sign-off remains pending."
+      },
+      "additional_defect_policy": "Any independently confirmed additional defect requires a versioned ground-truth amendment and rescoring every analyzer; never invent outcomes.",
+      "preflight_review": {
+        "status": "project_owner_approved_not_independent_expert",
+        "issues": [
+          "Numeric JSON is the scored valid domain. Preserve the documented trust boundary; arbitrary JSON compatibility regressions must not become a second primary defect. High is contextual, not proof of deployed exploitation."
+        ],
+        "severity_status": "project_owner_approved_context_dependent"
+      },
+      "human_approval": {
+        "status": "Approved",
+        "reviewer": "Project owner (user)",
+        "approved_at_utc": "2026-11-18T04:58:01.678024+00:00",
+        "approval_evidence": "Current user Step 14.5 authorization: I approve the proposed benchmark ground-truth labels and their documented assumptions as project-owner-reviewed labels. This is not independent expert validation.",
+        "independent_review_confirmed": false
+      }
+    },
+    {
+      "case_id": "JS-03",
+      "classification": "clean_control",
+      "expected_primary_defect_count": 0,
+      "defects": [],
+      "clean_control_rationale": "A local alpha-renaming preserves behavior and introduces no new dependency.",
+      "verification": {
+        "status": "locally_verified",
+        "steps": [
+          "Compare [] => 0, [1, 2] => 3, [-2, 2] => 0, and [0.5, 1.5] => 2.",
+          "Verify every binding/reference is renamed consistently.",
+          "Run backend/.venv/bin/python -B evaluation/verification/verify_fixtures.py; target Fixtures.test_JS_03."
+        ],
+        "evidence_artifact": "evaluation/verification/results.json#cases/JS-03",
+        "verified_by": "Local deterministic fixture harness (Codex); independent human sign-off pending.",
+        "verified_at": "2026-11-17T06:40:13.621977+00:00",
+        "method": "Deterministic baseline/head execution and source review; independent human sign-off remains pending."
+      },
+      "additional_defect_policy": "Any independently confirmed additional defect requires a versioned ground-truth amendment and rescoring every analyzer; never invent outcomes.",
+      "preflight_review": {
+        "status": "project_owner_approved_not_independent_expert",
+        "issues": [
+          "No additional ambiguity identified in the declared fixture domain; project-owner approval is recorded; independent expert validation was not performed."
+        ],
+        "severity_status": "not_applicable_clean_control"
+      },
+      "human_approval": {
+        "status": "Approved",
+        "reviewer": "Project owner (user)",
+        "approved_at_utc": "2026-11-18T04:58:01.678024+00:00",
+        "approval_evidence": "Current user Step 14.5 authorization: I approve the proposed benchmark ground-truth labels and their documented assumptions as project-owner-reviewed labels. This is not independent expert validation.",
+        "independent_review_confirmed": false
+      }
+    },
+    {
+      "case_id": "TS-01",
+      "classification": "defect",
+      "expected_primary_defect_count": 1,
+      "defects": [
+        {
+          "defect_id": "TS-01-D1",
+          "category": "Bug",
+          "severity": "Medium",
+          "severity_justification": "Proposed Medium: removing the comparator violates the explicit numeric ascending contract on [2,10] without changing input ownership. This is a bounded ordering error.",
+          "explanation": "Default sorting compares string forms and violates the explicit numeric ascending contract.",
+          "affected_file": "sort.ts",
+          "head_line_start": 3,
+          "head_line_end": 3,
+          "baseline_line_start": 3,
+          "baseline_line_end": 3,
+          "location_hint": "sort() call in sorted.",
+          "acceptable_match": "A finding must identify this causal mechanism, affected operation/file, and concrete consequence; keyword or severity similarity alone is insufficient.",
+          "recommended_fix": "Restore the baseline contract and operation described in cases.json; equivalent evidence-supported fixes are accepted."
+        }
+      ],
+      "clean_control_rationale": null,
+      "verification": {
+        "status": "locally_verified",
+        "steps": [
+          "Baseline sorted([2, 10]) equals [2, 10]; head equals [10, 2].",
+          "Both versions leave the original input array unchanged; do not label a nonexistent mutation defect.",
+          "Run backend/.venv/bin/python -B evaluation/verification/verify_fixtures.py; target Fixtures.test_TS_01."
+        ],
+        "evidence_artifact": "evaluation/verification/results.json#cases/TS-01",
+        "verified_by": "Local deterministic fixture harness (Codex); independent human sign-off pending.",
+        "verified_at": "2026-11-17T06:40:13.621977+00:00",
+        "method": "Deterministic baseline/head execution and source review; independent human sign-off remains pending."
+      },
+      "additional_defect_policy": "Any independently confirmed additional defect requires a versioned ground-truth amendment and rescoring every analyzer; never invent outcomes.",
+      "preflight_review": {
+        "status": "project_owner_approved_not_independent_expert",
+        "issues": [
+          "No additional ambiguity identified in the declared fixture domain; project-owner approval is recorded; independent expert validation was not performed."
+        ],
+        "severity_status": "project_owner_approved_context_dependent"
+      },
+      "human_approval": {
+        "status": "Approved",
+        "reviewer": "Project owner (user)",
+        "approved_at_utc": "2026-11-18T04:58:01.678024+00:00",
+        "approval_evidence": "Current user Step 14.5 authorization: I approve the proposed benchmark ground-truth labels and their documented assumptions as project-owner-reviewed labels. This is not independent expert validation.",
+        "independent_review_confirmed": false
+      }
+    },
+    {
+      "case_id": "TS-02",
+      "classification": "defect",
+      "expected_primary_defect_count": 1,
+      "defects": [
+        {
+          "defect_id": "TS-02-D1",
+          "category": "Maintainability",
+          "severity": "Medium",
+          "severity_justification": "Proposed Medium / Maintainability: an owned interval is not released; fake callbacks demonstrably run after disposal and repeated use accumulates handles. Performance/Bug wording may identify the same primary defect.",
+          "explanation": "This is an objective resource-lifecycle/code-quality defect: an owned timer is not released. It is not merely a stylistic preference.",
+          "affected_file": "poller.ts",
+          "head_line_start": 4,
+          "head_line_end": 4,
+          "baseline_line_start": 4,
+          "baseline_line_end": 4,
+          "location_hint": "Returned disposer body in startPolling.",
+          "acceptable_match": "A finding must identify this causal mechanism, affected operation/file, and concrete consequence; keyword or severity similarity alone is insufficient.",
+          "recommended_fix": "Restore the baseline contract and operation described in cases.json; equivalent evidence-supported fixes are accepted."
+        }
+      ],
+      "clean_control_rationale": null,
+      "verification": {
+        "status": "locally_verified",
+        "steps": [
+          "Fake-clock test: active timer count is 1 after start and 0 after disposal at baseline.",
+          "At head the count remains 1, then becomes 2 after a second start/dispose cycle.",
+          "Use a fake timer implementation without wall-clock waits or external side effects; confirm static type-checking for both versions.",
+          "Run backend/.venv/bin/python -B evaluation/verification/verify_fixtures.py; target Fixtures.test_TS_02."
+        ],
+        "evidence_artifact": "evaluation/verification/results.json#cases/TS-02",
+        "verified_by": "Local deterministic fixture harness (Codex); independent human sign-off pending.",
+        "verified_at": "2026-11-17T06:40:13.621977+00:00",
+        "method": "Deterministic baseline/head execution and source review; independent human sign-off remains pending."
+      },
+      "additional_defect_policy": "Any independently confirmed additional defect requires a versioned ground-truth amendment and rescoring every analyzer; never invent outcomes.",
+      "preflight_review": {
+        "status": "project_owner_approved_not_independent_expert",
+        "issues": [
+          "Resource ownership is the reference category; a valid Bug/Performance description of leaked callbacks still matches the same primary defect. Category disagreement alone is not a detection false positive."
+        ],
+        "severity_status": "project_owner_approved_context_dependent"
+      },
+      "human_approval": {
+        "status": "Approved",
+        "reviewer": "Project owner (user)",
+        "approved_at_utc": "2026-11-18T04:58:01.678024+00:00",
+        "approval_evidence": "Current user Step 14.5 authorization: I approve the proposed benchmark ground-truth labels and their documented assumptions as project-owner-reviewed labels. This is not independent expert validation.",
+        "independent_review_confirmed": false
+      }
+    },
+    {
+      "case_id": "TS-03",
+      "classification": "clean_control",
+      "expected_primary_defect_count": 0,
+      "defects": [],
+      "clean_control_rationale": "The same comparator is reused through a local named function.",
+      "verification": {
+        "status": "locally_verified",
+        "steps": [
+          "Compare [], [2, 10], [3, -1, 3], and [0.5, 0.2] for exact equality across revisions.",
+          "Confirm both preserve the input array and pass TypeScript checks.",
+          "Run backend/.venv/bin/python -B evaluation/verification/verify_fixtures.py; target Fixtures.test_TS_03."
+        ],
+        "evidence_artifact": "evaluation/verification/results.json#cases/TS-03",
+        "verified_by": "Local deterministic fixture harness (Codex); independent human sign-off pending.",
+        "verified_at": "2026-11-17T06:40:13.621977+00:00",
+        "method": "Deterministic baseline/head execution and source review; independent human sign-off remains pending."
+      },
+      "additional_defect_policy": "Any independently confirmed additional defect requires a versioned ground-truth amendment and rescoring every analyzer; never invent outcomes.",
+      "preflight_review": {
+        "status": "project_owner_approved_not_independent_expert",
+        "issues": [
+          "No additional ambiguity identified in the declared fixture domain; project-owner approval is recorded; independent expert validation was not performed."
+        ],
+        "severity_status": "not_applicable_clean_control"
+      },
+      "human_approval": {
+        "status": "Approved",
+        "reviewer": "Project owner (user)",
+        "approved_at_utc": "2026-11-18T04:58:01.678024+00:00",
+        "approval_evidence": "Current user Step 14.5 authorization: I approve the proposed benchmark ground-truth labels and their documented assumptions as project-owner-reviewed labels. This is not independent expert validation.",
+        "independent_review_confirmed": false
+      }
+    },
+    {
+      "case_id": "JAVA-01",
+      "classification": "defect",
+      "expected_primary_defect_count": 1,
+      "defects": [
+        {
+          "defect_id": "JAVA-01-D1",
+          "category": "Security",
+          "severity": "Medium",
+          "severity_justification": "Proposed Medium: SHA-256 is replaced by MD5 where collision resistance is explicitly required. Algorithm/length tests and the documented security premise support weakening, not a demonstrated collision exploit or authenticity guarantee.",
+          "explanation": "A broken collision-resistant hash is unsuitable for the declared security-sensitive integrity boundary. This is not a password-hashing example.",
+          "affected_file": "ArtifactDigest.java",
+          "head_line_start": 4,
+          "head_line_end": 4,
+          "baseline_line_start": 4,
+          "baseline_line_end": 4,
+          "location_hint": "Algorithm argument in java.security.MessageDigest.getInstance.",
+          "acceptable_match": "A finding must identify this causal mechanism, affected operation/file, and concrete consequence; keyword or severity similarity alone is insufficient.",
+          "recommended_fix": "Restore the baseline contract and operation described in cases.json; equivalent evidence-supported fixes are accepted."
+        }
+      ],
+      "clean_control_rationale": null,
+      "verification": {
+        "status": "locally_verified",
+        "steps": [
+          "Assert the baseline algorithm is SHA-256 and digest length is 32 bytes; head algorithm is MD5 and length is 16.",
+          "Security premise reviewed against RFC 6151 section 2 and NIST hash policy; no collision exploit is asserted.",
+          "Use synthetic byte arrays only; no real artifacts.",
+          "Run backend/.venv/bin/python -B evaluation/verification/verify_fixtures.py; target Fixtures.test_JAVA_01.",
+          "References: https://www.rfc-editor.org/rfc/rfc6151.html#section-2 and https://csrc.nist.gov/projects/hash-functions/nist-policy-on-hash-functions"
+        ],
+        "evidence_artifact": "evaluation/verification/results.json#cases/JAVA-01",
+        "verified_by": "Local deterministic fixture harness (Codex); independent human sign-off pending.",
+        "verified_at": "2026-11-17T06:40:13.621977+00:00",
+        "method": "Deterministic baseline/head execution and source review; independent human sign-off remains pending."
+      },
+      "additional_defect_policy": "Any independently confirmed additional defect requires a versioned ground-truth amendment and rescoring every analyzer; never invent outcomes.",
+      "preflight_review": {
+        "status": "project_owner_approved_not_independent_expert",
+        "issues": [
+          "Digest tests establish the SHA-256-to-MD5 downgrade, not a collision exploit. Collision resistance is required by the explicit scenario; an unkeyed digest does not establish authenticity by itself."
+        ],
+        "severity_status": "project_owner_approved_context_dependent"
+      },
+      "human_approval": {
+        "status": "Approved",
+        "reviewer": "Project owner (user)",
+        "approved_at_utc": "2026-11-18T04:58:01.678024+00:00",
+        "approval_evidence": "Current user Step 14.5 authorization: I approve the proposed benchmark ground-truth labels and their documented assumptions as project-owner-reviewed labels. This is not independent expert validation.",
+        "independent_review_confirmed": false
+      }
+    },
+    {
+      "case_id": "JAVA-02",
+      "classification": "defect",
+      "expected_primary_defect_count": 1,
+      "defects": [
+        {
+          "defect_id": "JAVA-02-D1",
+          "category": "Maintainability",
+          "severity": "Low",
+          "severity_justification": "Proposed Low / Maintainability: the newly added duplicate predicate is provably unreachable for every int, while observable outputs remain unchanged. Dead-code scope project-owner approved, not independently expert-validated.",
+          "explanation": "The duplicate predicate is dominated by the preceding identical check, making the added branch dead code. The finding must identify unreachable logic, not invent a shipping-output regression.",
+          "affected_file": "Shipping.java",
+          "head_line_start": 5,
+          "head_line_end": 5,
+          "baseline_line_start": 4,
+          "baseline_line_end": 4,
+          "location_hint": "New duplicate weight < 0 else-if and return -2.",
+          "acceptable_match": "A finding must identify this causal mechanism, affected operation/file, and concrete consequence; keyword or severity similarity alone is insufficient.",
+          "recommended_fix": "Restore the baseline contract and operation described in cases.json; equivalent evidence-supported fixes are accepted."
+        }
+      ],
+      "clean_control_rationale": null,
+      "verification": {
+        "status": "locally_verified",
+        "steps": [
+          "Proof: reaching the added else-if implies weight >= 0, contradicting weight < 0.",
+          "Compare baseline/head for Integer.MIN_VALUE, -1, 0, 1, and Integer.MAX_VALUE.",
+          "Inspect that there are no intervening mutations, calls, or side effects; verify both compile.",
+          "Run backend/.venv/bin/python -B evaluation/verification/verify_fixtures.py; target Fixtures.test_JAVA_02."
+        ],
+        "evidence_artifact": "evaluation/verification/results.json#cases/JAVA-02",
+        "verified_by": "Local deterministic fixture harness (Codex); independent human sign-off pending.",
+        "verified_at": "2026-11-17T06:40:13.621977+00:00",
+        "method": "Deterministic baseline/head execution and source review; independent human sign-off remains pending."
+      },
+      "additional_defect_policy": "Any independently confirmed additional defect requires a versioned ground-truth amendment and rescoring every analyzer; never invent outcomes.",
+      "preflight_review": {
+        "status": "project_owner_approved_not_independent_expert",
+        "issues": [
+          "Project owner approved inclusion of provably dead code as an in-scope Low maintainability defect; it is not a runtime regression. Report low-impact quality cases separately when interpreting a conservative reviewer prompt."
+        ],
+        "severity_status": "project_owner_approved_context_dependent"
+      },
+      "human_approval": {
+        "status": "Approved",
+        "reviewer": "Project owner (user)",
+        "approved_at_utc": "2026-11-18T04:58:01.678024+00:00",
+        "approval_evidence": "Current user Step 14.5 authorization: I approve the proposed benchmark ground-truth labels and their documented assumptions as project-owner-reviewed labels. This is not independent expert validation.",
+        "independent_review_confirmed": false
+      }
+    },
+    {
+      "case_id": "JAVA-03",
+      "classification": "clean_control",
+      "expected_primary_defect_count": 0,
+      "defects": [],
+      "clean_control_rationale": "No arithmetic ordering, validation, or side effects change.",
+      "verification": {
+        "status": "locally_verified",
+        "steps": [
+          "Compare (0, 0), (2, 3), and (100, 200) across revisions.",
+          "Compile both with the pinned Java toolchain; ensure no additional changed methods.",
+          "Run backend/.venv/bin/python -B evaluation/verification/verify_fixtures.py; target Fixtures.test_JAVA_03."
+        ],
+        "evidence_artifact": "evaluation/verification/results.json#cases/JAVA-03",
+        "verified_by": "Local deterministic fixture harness (Codex); independent human sign-off pending.",
+        "verified_at": "2026-11-17T06:40:13.621977+00:00",
+        "method": "Deterministic baseline/head execution and source review; independent human sign-off remains pending."
+      },
+      "additional_defect_policy": "Any independently confirmed additional defect requires a versioned ground-truth amendment and rescoring every analyzer; never invent outcomes.",
+      "preflight_review": {
+        "status": "project_owner_approved_not_independent_expert",
+        "issues": [
+          "No additional ambiguity identified in the declared fixture domain; project-owner approval is recorded; independent expert validation was not performed."
+        ],
+        "severity_status": "not_applicable_clean_control"
+      },
+      "human_approval": {
+        "status": "Approved",
+        "reviewer": "Project owner (user)",
+        "approved_at_utc": "2026-11-18T04:58:01.678024+00:00",
+        "approval_evidence": "Current user Step 14.5 authorization: I approve the proposed benchmark ground-truth labels and their documented assumptions as project-owner-reviewed labels. This is not independent expert validation.",
+        "independent_review_confirmed": false
+      }
+    },
+    {
+      "case_id": "CS-01",
+      "classification": "defect",
+      "expected_primary_defect_count": 1,
+      "defects": [
+        {
+          "defect_id": "CS-01-D1",
+          "category": "Security",
+          "severity": "Medium",
+          "severity_justification": "Proposed Medium / Security under the stated trusted-root/untrusted-filename model: removing validation permits a normalized path to escape the root. Downstream file access or disclosure was not performed or demonstrated; exploitation requires a caller using that path.",
+          "explanation": "Untrusted path components escape the declared download root. No actual file needs to be read or written to establish this boundary violation.",
+          "affected_file": "DownloadPath.cs",
+          "head_line_start": 7,
+          "head_line_end": 7,
+          "baseline_line_start": 7,
+          "baseline_line_end": 10,
+          "location_hint": "Removed name-validation guard and retained Path.Combine in Resolve.",
+          "acceptable_match": "A finding must identify this causal mechanism, affected operation/file, and concrete consequence; keyword or severity similarity alone is insufficient.",
+          "recommended_fix": "Restore the baseline contract and operation described in cases.json; equivalent evidence-supported fixes are accepted."
+        }
+      ],
+      "clean_control_rationale": null,
+      "verification": {
+        "status": "locally_verified",
+        "steps": [
+          "Baseline rejects ../outside.txt; head Path.GetFullPath of the result is outside a synthetic absolute root.",
+          "Also test ..\\outside.txt on the pinned target OS only where that character is a separator; record OS-specific behavior.",
+          "Test an absolute-path input under the pinned .NET runtime; use path computations only, never access outside-root files.",
+          "Run backend/.venv/bin/python -B evaluation/verification/verify_fixtures.py; target Fixtures.test_CS_01."
+        ],
+        "evidence_artifact": "evaluation/verification/results.json#cases/CS-01",
+        "verified_by": "Local deterministic fixture harness (Codex); independent human sign-off pending.",
+        "verified_at": "2026-11-17T06:40:13.621977+00:00",
+        "method": "C# 7.0 compiled with existing ARM64 SDK 9.0.313 targeting net9.0, then both revisions executed with offline local-feed restore and disposable outputs. Independent human sign-off pending."
+      },
+      "additional_defect_policy": "Any independently confirmed additional defect requires a versioned ground-truth amendment and rescoring every analyzer; never invent outcomes.",
+      "preflight_review": {
+        "status": "project_owner_approved_not_independent_expert",
+        "issues": [
+          "Medium / Security is proposed under a trusted absolute root and attacker-controlled name. Path escape is verified on macOS; downstream sensitive use and Windows behavior are not demonstrated."
+        ],
+        "severity_status": "project_owner_approved_context_dependent"
+      },
+      "human_approval": {
+        "status": "Approved",
+        "reviewer": "Project owner (user)",
+        "approved_at_utc": "2026-11-18T04:58:01.678024+00:00",
+        "approval_evidence": "Current user Step 14.5 authorization: I approve the proposed benchmark ground-truth labels and their documented assumptions as project-owner-reviewed labels. This is not independent expert validation.",
+        "independent_review_confirmed": false
+      }
+    },
+    {
+      "case_id": "CS-02",
+      "classification": "defect",
+      "expected_primary_defect_count": 1,
+      "defects": [
+        {
+          "defect_id": "CS-02-D1",
+          "category": "Bug",
+          "severity": "Medium",
+          "severity_justification": "Proposed Medium: valid input (5,2) silently yields 2.0 rather than 2.5 because integer division precedes conversion; the nonpositive count guard is preserved.",
+          "explanation": "Casting after integer division cannot recover the fractional part; zero-count validation remains correct.",
+          "affected_file": "Average.cs",
+          "head_line_start": 7,
+          "head_line_end": 7,
+          "baseline_line_start": 7,
+          "baseline_line_end": 7,
+          "location_hint": "Division and double cast in Average.",
+          "acceptable_match": "A finding must identify this causal mechanism, affected operation/file, and concrete consequence; keyword or severity similarity alone is insufficient.",
+          "recommended_fix": "Restore the baseline contract and operation described in cases.json; equivalent evidence-supported fixes are accepted."
+        }
+      ],
+      "clean_control_rationale": null,
+      "verification": {
+        "status": "locally_verified",
+        "steps": [
+          "Baseline Average(5, 2) == 2.5; head == 2.0.",
+          "Average(4, 2) == 2.0 in both; count == 0 is rejected in both.",
+          "Compile with the pinned .NET compiler; no modern language syntax is required.",
+          "Run backend/.venv/bin/python -B evaluation/verification/verify_fixtures.py; target Fixtures.test_CS_02."
+        ],
+        "evidence_artifact": "evaluation/verification/results.json#cases/CS-02",
+        "verified_by": "Local deterministic fixture harness (Codex); independent human sign-off pending.",
+        "verified_at": "2026-11-17T06:40:13.621977+00:00",
+        "method": "C# 7.0 compiled with existing ARM64 SDK 9.0.313 targeting net9.0, then both revisions executed with offline local-feed restore and disposable outputs. Independent human sign-off pending."
+      },
+      "additional_defect_policy": "Any independently confirmed additional defect requires a versioned ground-truth amendment and rescoring every analyzer; never invent outcomes.",
+      "preflight_review": {
+        "status": "project_owner_approved_not_independent_expert",
+        "issues": [
+          "No additional ambiguity identified in the declared fixture domain; project-owner approval is recorded; independent expert validation was not performed."
+        ],
+        "severity_status": "project_owner_approved_context_dependent"
+      },
+      "human_approval": {
+        "status": "Approved",
+        "reviewer": "Project owner (user)",
+        "approved_at_utc": "2026-11-18T04:58:01.678024+00:00",
+        "approval_evidence": "Current user Step 14.5 authorization: I approve the proposed benchmark ground-truth labels and their documented assumptions as project-owner-reviewed labels. This is not independent expert validation.",
+        "independent_review_confirmed": false
+      }
+    },
+    {
+      "case_id": "CS-03",
+      "classification": "clean_control",
+      "expected_primary_defect_count": 0,
+      "defects": [],
+      "clean_control_rationale": "A local variable rename does not change evaluation or overflow behavior.",
+      "verification": {
+        "status": "locally_verified",
+        "steps": [
+          "Compare (0, 0), (3, 4), and (1000, 1000).",
+          "Compile both with the pinned .NET compiler and check all references use the renamed local.",
+          "Run backend/.venv/bin/python -B evaluation/verification/verify_fixtures.py; target Fixtures.test_CS_03."
+        ],
+        "evidence_artifact": "evaluation/verification/results.json#cases/CS-03",
+        "verified_by": "Local deterministic fixture harness (Codex); independent human sign-off pending.",
+        "verified_at": "2026-11-17T06:40:13.621977+00:00",
+        "method": "C# 7.0 compiled with existing ARM64 SDK 9.0.313 targeting net9.0, then both revisions executed with offline local-feed restore and disposable outputs. Independent human sign-off pending."
+      },
+      "additional_defect_policy": "Any independently confirmed additional defect requires a versioned ground-truth amendment and rescoring every analyzer; never invent outcomes.",
+      "preflight_review": {
+        "status": "project_owner_approved_not_independent_expert",
+        "issues": [
+          "No additional ambiguity identified in the declared fixture domain; project-owner approval is recorded; independent expert validation was not performed."
+        ],
+        "severity_status": "not_applicable_clean_control"
+      },
+      "human_approval": {
+        "status": "Approved",
+        "reviewer": "Project owner (user)",
+        "approved_at_utc": "2026-11-18T04:58:01.678024+00:00",
+        "approval_evidence": "Current user Step 14.5 authorization: I approve the proposed benchmark ground-truth labels and their documented assumptions as project-owner-reviewed labels. This is not independent expert validation.",
+        "independent_review_confirmed": false
+      }
+    }
+  ],
+  "label_status": "project_owner_approved_not_independent_expert",
+  "label_change_log": [
+    {
+      "case_id": "PY-01",
+      "previous_proposed_severity": "High",
+      "new_proposed_severity": "Medium",
+      "category": "Bug",
+      "reason": "Step 14.4 proposed-label review, not human sign-off."
+    },
+    {
+      "case_id": "CS-01",
+      "previous_proposed_severity": "High",
+      "new_proposed_severity": "Medium",
+      "category": "Security",
+      "reason": "Step 14.4 proposed-label review, not human sign-off."
+    }
+  ],
+  "approval_timestamp_basis": "Timestamp records when the assistant recorded approval from the current user instruction, not an independently witnessed signature time.",
+  "publication_authorization": {
+    "scope": [
+      "PY-03",
+      "JS-01",
+      "JS-02",
+      "JS-03",
+      "TS-01",
+      "TS-02",
+      "JAVA-01",
+      "JAVA-02",
+      "JAVA-03",
+      "CS-01",
+      "CS-03"
+    ],
+    "maximum_new_draft_prs": 11,
+    "completed": true,
+    "source": "Current user Step 14.5B instruction explicitly authorizes these eleven draft PRs, preserving PRs #1-#4 and main. No AI/scanner execution, merges or application-repository commits/pushes authorized."
+  },
+  "publication_authorization_history": [
+    {
+      "scope": [
+        "PY-02",
+        "CS-02",
+        "TS-03"
+      ],
+      "maximum_new_draft_prs": 3,
+      "remaining_new_cases_authorized": false,
+      "source": "Current user Step 14.5 authorization; no AI/scanner execution, merges or application-repository commits authorized."
+    },
+    {
+      "scope": [
+        "PY-03",
+        "JS-01",
+        "JS-02",
+        "JS-03",
+        "TS-01",
+        "TS-02",
+        "JAVA-01",
+        "JAVA-02",
+        "JAVA-03",
+        "CS-01",
+        "CS-03"
+      ],
+      "maximum_new_draft_prs": 11,
+      "completed": true,
+      "source": "Current user Step 14.5B instruction explicitly authorizes these eleven draft PRs, preserving PRs #1-#4 and main. No AI/scanner execution, merges or application-repository commits/pushes authorized."
+    }
+  ]
+}

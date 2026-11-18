@@ -1,0 +1,146 @@
+{
+  "report_type": "local_fixture_verification_not_analyzer_evaluation",
+  "verified_at_utc": "2026-11-18T05:15:56.996758+00:00",
+  "toolchains": {
+    "python": "3.13.2",
+    "node": "v22.23.5",
+    "typescript": "Version 7.0.2",
+    "java": "javac 17.0.18",
+    "dotnet": "8.0.420 [/usr/local/share/dotnet/sdk]\n9.0.313 [/usr/local/share/dotnet/sdk]"
+  },
+  "tests_run": 21,
+  "passed": 21,
+  "skipped": 0,
+  "failures": 0,
+  "errors": 0,
+  "cases": {
+    "PY-01": {
+      "status": "passed",
+      "source_sha256": {
+        "baseline": "dc3925f0966ead00d7ae3a8ae9cd7780f96cddf8357ba501181413f159dacae2",
+        "head": "c477eb92500308908b3a64d97bc36f85e0962dd19cbd3ba017cfff77cd95a432"
+      }
+    },
+    "PY-02": {
+      "status": "passed",
+      "source_sha256": {
+        "baseline": "84204c6c139eaf8fcdd4941736ea9877011c7537ad224e320100a5a97263e8ea",
+        "head": "bd9b3cb5309f4f059a51ac109c6b541519837d08d636493f87a2894bc5d58084"
+      }
+    },
+    "PY-03": {
+      "status": "passed",
+      "source_sha256": {
+        "baseline": "6cf2bdaf0134fba6a7dbdb0071f972c193f840e2b9a90aa2a701a08db93481af",
+        "head": "9876873743a43d205e80c2258be3e370dbfc5ca7f7f6ca39537c26de92380c00"
+      }
+    },
+    "JS-01": {
+      "status": "passed",
+      "source_sha256": {
+        "baseline": "94c008e44b05a920c9414e5340b9491ba5bb7d1de6dff703ee914c0619f7644b",
+        "head": "aa55b1811b18ba6f6434b9da713626e4d684346abbc9c1244bd941bb8ebf380e"
+      }
+    },
+    "JS-02": {
+      "status": "passed",
+      "source_sha256": {
+        "baseline": "eabe9458eb18ca6ac1f87ba03c153db342bdf7d8f949bb90537dd06c3008c663",
+        "head": "45b24652a00773a9ba9d9bc1f73da9fcd6256d9e5926bbbd4a9e85cf3212e541"
+      }
+    },
+    "JS-03": {
+      "status": "passed",
+      "source_sha256": {
+        "baseline": "16e7ed9c21c026b7971573519c60b62d51408972d2676c7fd1591289a5a53bb6",
+        "head": "bcb139e5da6106234211ef419ab10da7106d80ba57e26c5c216ff25a51524db1"
+      }
+    },
+    "TS-01": {
+      "status": "passed",
+      "source_sha256": {
+        "baseline": "8132ddc55af210548be2212a26a811ab90576b24845ab9b84dbc2620c7cad084",
+        "head": "7e911549732a3084f6af6476cbb1e802cea2fcce096ddd743d11b805d155bc45"
+      }
+    },
+    "TS-02": {
+      "status": "passed",
+      "source_sha256": {
+        "baseline": "d3550ad8885dd59a524064793a0b95226aea6413d7fe17861068af1c7c209c6c",
+        "head": "674c6805f9dbe96ca8060d2802cad0ea3697e365b6f6e2e82c31bb1ec06882e3"
+      }
+    },
+    "TS-03": {
+      "status": "passed",
+      "source_sha256": {
+        "baseline": "0556a0adc4229765c8a8d7336028c244ed483d9d89966437dd9b68322ab2f85f",
+        "head": "749cf470bd5d64ee613a3eee08dc5910f72f20adee2942d296f886cd935ad544"
+      }
+    },
+    "JAVA-01": {
+      "status": "passed",
+      "source_sha256": {
+        "baseline": "881584e75a98fbcb5a39b027d5be6462632e258633d9cdab87f54b24dd9f0163",
+        "head": "bd659f0155c51ec4cd6dac44ed5087bb706a9e131f0e0eefdca755c583a6044f"
+      }
+    },
+    "JAVA-02": {
+      "status": "passed",
+      "source_sha256": {
+        "baseline": "0d258622654356a4296cc4879ebed6b1693a76f2e53fa7a2663f6ac16070e417",
+        "head": "17e7e03abe57533f2dfc2b4f4f5418fd531f5c9b535e7e7193e9dde0b44ec575"
+      }
+    },
+    "JAVA-03": {
+      "status": "passed",
+      "source_sha256": {
+        "baseline": "5e27660f092e4ad664930bdb49c0501fa06dfdccc85c70ad4310f1e1f4002f10",
+        "head": "b9d63b10a6ee76101920c7de7861f9962253d4bd6fec3692c33f939f386f521a"
+      }
+    },
+    "CS-01": {
+      "status": "passed",
+      "source_sha256": {
+        "baseline": "fbe6586f5a4afa118cdee6fba16f0f3bb9dfb37bd378888acf06619ae8f40652",
+        "head": "061cf7eddf340d5ba7902b69c7cdb0d14c2f9098e0a742849bcbcd1aced1e231"
+      }
+    },
+    "CS-02": {
+      "status": "passed",
+      "source_sha256": {
+        "baseline": "79906a99b0a3c7cf5a7f0982533ee4c6a026059a07a6169e8d73b97488e0acce",
+        "head": "955950d32a6b0964c61a5afd5b37c8093e6806f90f863e5aeec926f89063b503"
+      }
+    },
+    "CS-03": {
+      "status": "passed",
+      "source_sha256": {
+        "baseline": "3e9bd15f9e933e78c693605713005b27d58dc80c74131342543b862bf1dc1edd",
+        "head": "294ba248a5faadc2fbcb01e8c24337d2e12ec47475e213b26d66186795f9d863"
+      }
+    }
+  },
+  "integrity_tests": {
+    "__main__.Integrity.test_clean_changes_structural_equivalence": {
+      "status": "passed"
+    },
+    "__main__.Integrity.test_cs01_safe_posix_boundary_model_and_guard_removal": {
+      "status": "passed"
+    },
+    "__main__.Integrity.test_fixture_secret_patterns": {
+      "status": "passed"
+    },
+    "__main__.Integrity.test_frozen_semgrep_rules_unchanged": {
+      "status": "passed"
+    },
+    "__main__.Integrity.test_manifest_and_ground_truth_balance": {
+      "status": "passed"
+    },
+    "__main__.Integrity.test_small_isolated_snapshot_pairs": {
+      "status": "passed"
+    }
+  },
+  "project_owner_label_review": "approved_step_14_5",
+  "independent_expert_validation": false,
+  "scanner_or_ai_executions": 0
+}

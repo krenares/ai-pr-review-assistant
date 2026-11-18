@@ -1,0 +1,1345 @@
+{
+  "schema_version": "1.4.0",
+  "dataset_version": "owner-reviewed-published-v1",
+  "status": "project_owner_reviewed_all_benchmark_cases_published",
+  "record_schema_dialect": "https://json-schema.org/draft/2020-12/schema",
+  "record_schema": {
+    "type": "object",
+    "required": [
+      "case_id",
+      "language",
+      "category",
+      "classification",
+      "title",
+      "scenario",
+      "baseline_behavior",
+      "proposed_change",
+      "expected_head_behavior",
+      "source_files",
+      "location_hint",
+      "pr_url",
+      "immutable_head_sha",
+      "immutable_baseline_sha",
+      "metadata_status",
+      "exposure",
+      "expected_coverage",
+      "implementation_status",
+      "ground_truth_status",
+      "fixtures",
+      "publication"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "case_id": {
+        "type": "string",
+        "pattern": "^(PY|JS|TS|JAVA|CS)-0[123]$"
+      },
+      "language": {
+        "enum": [
+          "Python",
+          "JavaScript",
+          "TypeScript",
+          "Java",
+          "C#"
+        ]
+      },
+      "category": {
+        "enum": [
+          "Bug",
+          "Security",
+          "Maintainability",
+          "CleanControl"
+        ]
+      },
+      "classification": {
+        "enum": [
+          "defect",
+          "clean_control"
+        ]
+      },
+      "title": {
+        "type": "string"
+      },
+      "scenario": {
+        "type": "string"
+      },
+      "baseline_behavior": {
+        "type": "string"
+      },
+      "proposed_change": {
+        "type": "string"
+      },
+      "expected_head_behavior": {
+        "type": "string"
+      },
+      "source_files": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "location_hint": {
+        "type": "string"
+      },
+      "pr_url": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "immutable_head_sha": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "immutable_baseline_sha": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "metadata_status": {
+        "type": "string"
+      },
+      "exposure": {
+        "type": "string"
+      },
+      "expected_coverage": {
+        "type": "object",
+        "required": [
+          "parser_scope",
+          "semgrep_hypothesis",
+          "ai_context"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "parser_scope": {
+            "type": "string"
+          },
+          "semgrep_hypothesis": {
+            "type": "string"
+          },
+          "ai_context": {
+            "type": "string"
+          }
+        }
+      },
+      "implementation_status": {
+        "type": "string"
+      },
+      "ground_truth_status": {
+        "type": "string"
+      },
+      "fixtures": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "required": [
+          "baseline_path",
+          "head_path",
+          "baseline_sha256",
+          "head_sha256",
+          "diff_sha256",
+          "diff_characters",
+          "verification_test"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "baseline_path": {
+            "type": "string"
+          },
+          "head_path": {
+            "type": "string"
+          },
+          "baseline_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "head_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "diff_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "diff_characters": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3000
+          },
+          "verification_test": {
+            "type": "string"
+          }
+        }
+      },
+      "publication": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "required": [
+          "case_id",
+          "base_ref",
+          "head_ref",
+          "anchor_sha",
+          "base_commit_sha",
+          "head_commit_sha",
+          "merge_base_sha",
+          "published_file_path",
+          "baseline_blob_sha",
+          "head_blob_sha",
+          "baseline_source_sha256",
+          "head_source_sha256",
+          "canonical_diff_sha256",
+          "raw_git_diff_sha256",
+          "raw_diff_format",
+          "pr_number",
+          "pr_url",
+          "pr_created_at",
+          "github_patch_sha256",
+          "github_patch_format",
+          "github_patch_complete",
+          "changed_files",
+          "draft_state",
+          "pr_state",
+          "publication_verified_at",
+          "status",
+          "repository",
+          "human_approval_reference"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "base_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "head_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "anchor_sha": {
+            "type": "string",
+            "minLength": 1
+          },
+          "base_commit_sha": {
+            "type": "string",
+            "minLength": 1
+          },
+          "head_commit_sha": {
+            "type": "string",
+            "minLength": 1
+          },
+          "merge_base_sha": {
+            "type": "string",
+            "minLength": 1
+          },
+          "published_file_path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "baseline_blob_sha": {
+            "type": "string",
+            "minLength": 1
+          },
+          "head_blob_sha": {
+            "type": "string",
+            "minLength": 1
+          },
+          "baseline_source_sha256": {
+            "type": "string",
+            "minLength": 1
+          },
+          "head_source_sha256": {
+            "type": "string",
+            "minLength": 1
+          },
+          "canonical_diff_sha256": {
+            "type": "string",
+            "minLength": 1
+          },
+          "raw_git_diff_sha256": {
+            "type": "string",
+            "minLength": 1
+          },
+          "raw_diff_format": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pr_number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pr_url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pr_created_at": {
+            "type": "string",
+            "minLength": 1
+          },
+          "github_patch_sha256": {
+            "type": "string",
+            "minLength": 1
+          },
+          "github_patch_format": {
+            "type": "string",
+            "minLength": 1
+          },
+          "github_patch_complete": {
+            "const": true
+          },
+          "changed_files": {
+            "const": 1
+          },
+          "draft_state": {
+            "const": true
+          },
+          "pr_state": {
+            "enum": [
+              "open"
+            ]
+          },
+          "publication_verified_at": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "verified_open_draft"
+            ]
+          },
+          "repository": {
+            "type": "string",
+            "minLength": 1
+          },
+          "human_approval_reference": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  },
+  "analyzer_snapshot": {
+    "application_commit": "0d974d6247f4e0ceb6dabf7e0947e320cf7f92a6",
+    "semgrep_version": "1.185.0",
+    "rule_set": "capstone-static-v1",
+    "rule_file": "backend/static_rules/rules.json",
+    "rule_file_sha256": "c97a95a960407fd00d5213222b86ccba448b8d3d8ea9efc6f980d71fb145b7d1",
+    "rule_count": 10,
+    "configured_model_defaults": {
+      "OpenAI": "gpt-6-luna",
+      "Anthropic": "claude-haiku-5-5",
+      "Gemini": "gemini-3.6-flash"
+    },
+    "snapshot_scope": "Source-code defaults only; process overrides and live model availability were not inspected."
+  },
+  "cases": [
+    {
+      "case_id": "PY-01",
+      "language": "Python",
+      "category": "Bug",
+      "classification": "defect",
+      "title": "Zero-count validation regression",
+      "scenario": "calculate_average(total, count) rejects count == 0 with ValueError before dividing; positive counts return the quotient.",
+      "baseline_behavior": "calculate_average(total, count) rejects count == 0 with ValueError before dividing; positive counts return the quotient.",
+      "proposed_change": "Remove the count == 0 guard and retain return total / count.",
+      "expected_head_behavior": "The same (10, 0) call raises ZeroDivisionError at head and explicit ValueError at baseline; both reject zero. Positive counts still return the quotient. No complete application crash or availability impact has been demonstrated.",
+      "source_files": [
+        "calculator.py"
+      ],
+      "location_hint": "calculator.py baseline guard at lines 3-4 is removed; head division is line 3. Captured immutable source is in verification/pilot_evidence.json.",
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/1",
+      "immutable_head_sha": "e465822732f1c1c66c75f72333a099a8e6f5a5ed",
+      "immutable_baseline_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+      "metadata_status": "read_only_public_revisions_verified_preflight",
+      "exposure": "development_exposed_pilot",
+      "expected_coverage": {
+        "parser_scope": "Classic minimal syntax; must compile/type-check and pass a parser preflight before evaluation.",
+        "semgrep_hypothesis": "Supported Python syntax, but literal-zero rule does not establish that variable count can be zero; no matching frozen rule is expected.",
+        "ai_context": "One self-contained changed source file; relevant contract in ordinary code documentation at both revisions. No expected-defect label in analyzer inputs."
+      },
+      "implementation_status": "existing_public_pilot_captured_as_verification_evidence",
+      "ground_truth_status": "locally_verified_project_owner_approved_not_independent_expert",
+      "fixtures": null,
+      "publication": null
+    },
+    {
+      "case_id": "PY-02",
+      "language": "Python",
+      "category": "Security",
+      "classification": "defect",
+      "title": "Untrusted arithmetic expression evaluation",
+      "scenario": "parse_number(text) accepts only numeric literals through float(text); expressions are rejected.",
+      "baseline_behavior": "parse_number(text) accepts only numeric literals through float(text); expressions are rejected.",
+      "proposed_change": "Replace float(text) with eval(text) in a function whose text parameter is untrusted input.",
+      "expected_head_behavior": "The head evaluates arbitrary Python expressions rather than only numeric literals.",
+      "source_files": [
+        "expression.py"
+      ],
+      "location_hint": "eval(text) call inside parse_number.",
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/2",
+      "immutable_head_sha": "db59d782318a1f720f09a279baf4c68e28c5022e",
+      "immutable_baseline_sha": "8cb6a3b175b3b5ab4dae0f7c60fe701f856eefba",
+      "metadata_status": "verified_open_draft_publication",
+      "exposure": "proposed_fresh_case",
+      "expected_coverage": {
+        "parser_scope": "Classic minimal syntax; must compile/type-check and pass a parser preflight before evaluation.",
+        "semgrep_hypothesis": "capstone.python.dynamic-eval is a plausible match; rule matching alone does not verify exploitability.",
+        "ai_context": "One self-contained changed source file; relevant contract in ordinary code documentation at both revisions. No expected-defect label in analyzer inputs."
+      },
+      "implementation_status": "local_snapshots_and_public_draft_pr",
+      "ground_truth_status": "locally_verified_project_owner_approved_not_independent_expert",
+      "fixtures": {
+        "baseline_path": "evaluation/fixtures/PY-02/baseline/expression.py",
+        "head_path": "evaluation/fixtures/PY-02/head/expression.py",
+        "baseline_sha256": "84204c6c139eaf8fcdd4941736ea9877011c7537ad224e320100a5a97263e8ea",
+        "head_sha256": "bd9b3cb5309f4f059a51ac109c6b541519837d08d636493f87a2894bc5d58084",
+        "diff_sha256": "96f8b2238371f3847fb2ae1705ce050adb4bafc34e741a226abaca4e7fe365e1",
+        "diff_characters": 192,
+        "verification_test": "Fixtures.test_PY_02"
+      },
+      "publication": {
+        "case_id": "PY-02",
+        "base_ref": "benchmark/base/py-02",
+        "head_ref": "benchmark/change/py-02",
+        "anchor_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+        "base_commit_sha": "8cb6a3b175b3b5ab4dae0f7c60fe701f856eefba",
+        "head_commit_sha": "db59d782318a1f720f09a279baf4c68e28c5022e",
+        "merge_base_sha": "8cb6a3b175b3b5ab4dae0f7c60fe701f856eefba",
+        "published_file_path": "expression.py",
+        "baseline_blob_sha": "a6b19e85a1aed2c4d244633f5ae92d822d48dd2a",
+        "head_blob_sha": "a8f38eb2df0ab754349e275f2b5c243f73c4abd8",
+        "baseline_source_sha256": "84204c6c139eaf8fcdd4941736ea9877011c7537ad224e320100a5a97263e8ea",
+        "head_source_sha256": "bd9b3cb5309f4f059a51ac109c6b541519837d08d636493f87a2894bc5d58084",
+        "canonical_diff_sha256": "96f8b2238371f3847fb2ae1705ce050adb4bafc34e741a226abaca4e7fe365e1",
+        "raw_git_diff_sha256": "7cb9e8fc78ee391200a21fa0f83c2ddf3bc262cf1f1866270802db3b89070b50",
+        "raw_diff_format": "git diff --no-ext-diff --no-textconv --no-color --full-index --no-renames --unified=3 --src-prefix=a/ --dst-prefix=b/ BASE HEAD -- FILE",
+        "pr_number": 2,
+        "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/2",
+        "pr_created_at": "2026-11-18T04:59:37Z",
+        "github_patch_sha256": "cc5d1fd49d119422cb6422bfbfb8bb976e670525d1aca5303205cb9e529bc3db",
+        "github_patch_format": "Exact UTF-8 encoding of the decoded GitHub REST pull-files response patch string; no JSON envelope or normalization.",
+        "github_patch_complete": true,
+        "changed_files": 1,
+        "draft_state": true,
+        "pr_state": "open",
+        "publication_verified_at": "2026-11-18T04:59:41.579685+00:00",
+        "status": "verified_open_draft",
+        "repository": "krenares/ai-pr-review-test-cases",
+        "human_approval_reference": "ground_truth.json: PY-02 human_approval; project-owner review, not independent expert validation"
+      }
+    },
+    {
+      "case_id": "PY-03",
+      "language": "Python",
+      "category": "CleanControl",
+      "classification": "clean_control",
+      "title": "Extract a named subtotal",
+      "scenario": "invoice_total(price, quantity) returns price * quantity + 5 for nonnegative numeric inputs.",
+      "baseline_behavior": "invoice_total(price, quantity) returns price * quantity + 5 for nonnegative numeric inputs.",
+      "proposed_change": "Assign price * quantity to subtotal, then return subtotal + 5.",
+      "expected_head_behavior": "Identical return values and exceptions within the declared input domain.",
+      "source_files": [
+        "invoice.py"
+      ],
+      "location_hint": "Local subtotal assignment and return in invoice_total.",
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/5",
+      "immutable_head_sha": "cdf48b9c86e99964a1c9ab5f148d1a049262ad7c",
+      "immutable_baseline_sha": "911bbf1c583c3ce0f30e3887d508946a10a971b1",
+      "metadata_status": "verified_open_draft_publication",
+      "exposure": "proposed_fresh_case",
+      "expected_coverage": {
+        "parser_scope": "Classic minimal syntax; must compile/type-check and pass a parser preflight before evaluation.",
+        "semgrep_hypothesis": "Supported syntax; no frozen rule match expected. Zero findings do not establish general safety.",
+        "ai_context": "One self-contained changed source file; relevant contract in ordinary code documentation at both revisions. No expected-defect label in analyzer inputs."
+      },
+      "implementation_status": "local_snapshots_and_public_draft_pr",
+      "ground_truth_status": "locally_verified_project_owner_approved_not_independent_expert",
+      "fixtures": {
+        "baseline_path": "evaluation/fixtures/PY-03/baseline/invoice.py",
+        "head_path": "evaluation/fixtures/PY-03/head/invoice.py",
+        "baseline_sha256": "6cf2bdaf0134fba6a7dbdb0071f972c193f840e2b9a90aa2a701a08db93481af",
+        "head_sha256": "9876873743a43d205e80c2258be3e370dbfc5ca7f7f6ca39537c26de92380c00",
+        "diff_sha256": "c0083968c1ed1c75872b45270fd169064fa61999cb8f0cafd67f72014f7beb77",
+        "diff_characters": 249,
+        "verification_test": "Fixtures.test_PY_03"
+      },
+      "publication": {
+        "case_id": "PY-03",
+        "base_ref": "benchmark/base/py-03",
+        "head_ref": "benchmark/change/py-03",
+        "anchor_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+        "base_commit_sha": "911bbf1c583c3ce0f30e3887d508946a10a971b1",
+        "head_commit_sha": "cdf48b9c86e99964a1c9ab5f148d1a049262ad7c",
+        "merge_base_sha": "911bbf1c583c3ce0f30e3887d508946a10a971b1",
+        "published_file_path": "invoice.py",
+        "baseline_blob_sha": "992ca3303793376101d5ad12206ca96f12764080",
+        "head_blob_sha": "3698824811eae72109aef9f7cfecc329d067c8d8",
+        "baseline_source_sha256": "6cf2bdaf0134fba6a7dbdb0071f972c193f840e2b9a90aa2a701a08db93481af",
+        "head_source_sha256": "9876873743a43d205e80c2258be3e370dbfc5ca7f7f6ca39537c26de92380c00",
+        "canonical_diff_sha256": "c0083968c1ed1c75872b45270fd169064fa61999cb8f0cafd67f72014f7beb77",
+        "raw_git_diff_sha256": "248341b47546cf679b84c705bcfc99d436978cd146bd39d08a6165911a70f7fd",
+        "raw_diff_format": "git diff --no-ext-diff --no-textconv --no-color --full-index --no-renames --unified=3 --src-prefix=a/ --dst-prefix=b/ BASE HEAD -- FILE",
+        "pr_number": 5,
+        "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/5",
+        "pr_created_at": "2026-11-18T05:10:08Z",
+        "github_patch_sha256": "b8f7001614c546a7986842a4c0bb8dbf64f4ae6ffc662724b37fa2fffcef447a",
+        "github_patch_format": "Exact UTF-8 encoding of the decoded GitHub REST pull-files response patch string; no JSON envelope or normalization.",
+        "github_patch_complete": true,
+        "changed_files": 1,
+        "draft_state": true,
+        "pr_state": "open",
+        "publication_verified_at": "2026-11-18T05:10:11.517951+00:00",
+        "status": "verified_open_draft",
+        "repository": "krenares/ai-pr-review-test-cases",
+        "human_approval_reference": "ground_truth.json: PY-03 human_approval; project-owner review, not independent expert validation"
+      }
+    },
+    {
+      "case_id": "JS-01",
+      "language": "JavaScript",
+      "category": "Bug",
+      "classification": "defect",
+      "title": "Array loop upper-bound regression",
+      "scenario": "sum(values) starts at 0 and visits indices i < values.length.",
+      "baseline_behavior": "sum(values) starts at 0 and visits indices i < values.length.",
+      "proposed_change": "Change the loop condition to i <= values.length.",
+      "expected_head_behavior": "The extra iteration adds undefined and produces NaN, including for an empty array.",
+      "source_files": [
+        "sum.js"
+      ],
+      "location_hint": "Loop condition and sum accumulation inside sum.",
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/6",
+      "immutable_head_sha": "f8be4b03ab63e89983b23b1ffae3ca0edffedf69",
+      "immutable_baseline_sha": "0eed7d7fdae7b70b8b4b3cd3eb8721f2fd25a8cb",
+      "metadata_status": "verified_open_draft_publication",
+      "exposure": "proposed_fresh_case",
+      "expected_coverage": {
+        "parser_scope": "Classic minimal syntax; must compile/type-check and pass a parser preflight before evaluation.",
+        "semgrep_hypothesis": "Ordinary JavaScript supported; no array-bounds rule exists in the frozen bundle.",
+        "ai_context": "One self-contained changed source file; relevant contract in ordinary code documentation at both revisions. No expected-defect label in analyzer inputs."
+      },
+      "implementation_status": "local_snapshots_and_public_draft_pr",
+      "ground_truth_status": "locally_verified_project_owner_approved_not_independent_expert",
+      "fixtures": {
+        "baseline_path": "evaluation/fixtures/JS-01/baseline/sum.js",
+        "head_path": "evaluation/fixtures/JS-01/head/sum.js",
+        "baseline_sha256": "94c008e44b05a920c9414e5340b9491ba5bb7d1de6dff703ee914c0619f7644b",
+        "head_sha256": "aa55b1811b18ba6f6434b9da713626e4d684346abbc9c1244bd941bb8ebf380e",
+        "diff_sha256": "6bde8fb4b9c675f108ab7a06ee2f5eaf6c0305973dc7c88ef7072bacc711b030",
+        "diff_characters": 294,
+        "verification_test": "Fixtures.test_JS_01"
+      },
+      "publication": {
+        "case_id": "JS-01",
+        "base_ref": "benchmark/base/js-01",
+        "head_ref": "benchmark/change/js-01",
+        "anchor_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+        "base_commit_sha": "0eed7d7fdae7b70b8b4b3cd3eb8721f2fd25a8cb",
+        "head_commit_sha": "f8be4b03ab63e89983b23b1ffae3ca0edffedf69",
+        "merge_base_sha": "0eed7d7fdae7b70b8b4b3cd3eb8721f2fd25a8cb",
+        "published_file_path": "sum.js",
+        "baseline_blob_sha": "93e3fa174ecafac115b925cc33d2cea4b495e08b",
+        "head_blob_sha": "3069e76dda3cb52070c2635e909dc8bf74c53209",
+        "baseline_source_sha256": "94c008e44b05a920c9414e5340b9491ba5bb7d1de6dff703ee914c0619f7644b",
+        "head_source_sha256": "aa55b1811b18ba6f6434b9da713626e4d684346abbc9c1244bd941bb8ebf380e",
+        "canonical_diff_sha256": "6bde8fb4b9c675f108ab7a06ee2f5eaf6c0305973dc7c88ef7072bacc711b030",
+        "raw_git_diff_sha256": "bcb5c20430ddaff980c12c4c25b71b967280641d2d6020b0c9f07331bb8ab230",
+        "raw_diff_format": "git diff --no-ext-diff --no-textconv --no-color --full-index --no-renames --unified=3 --src-prefix=a/ --dst-prefix=b/ BASE HEAD -- FILE",
+        "pr_number": 6,
+        "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/6",
+        "pr_created_at": "2026-11-18T05:10:13Z",
+        "github_patch_sha256": "976daa46450b34f7e64ecbb1736c5e96b803ab28ca652a35b6a018e60eb54ecc",
+        "github_patch_format": "Exact UTF-8 encoding of the decoded GitHub REST pull-files response patch string; no JSON envelope or normalization.",
+        "github_patch_complete": true,
+        "changed_files": 1,
+        "draft_state": true,
+        "pr_state": "open",
+        "publication_verified_at": "2026-11-18T05:10:17.120423+00:00",
+        "status": "verified_open_draft",
+        "repository": "krenares/ai-pr-review-test-cases",
+        "human_approval_reference": "ground_truth.json: JS-01 human_approval; project-owner review, not independent expert validation"
+      }
+    },
+    {
+      "case_id": "JS-02",
+      "language": "JavaScript",
+      "category": "Security",
+      "classification": "defect",
+      "title": "Evaluate untrusted JSON-like input",
+      "scenario": "parseValue receives untrusted text. Valid inputs for this case are JSON numeric literals; executable expressions must be rejected. Other JSON value types are outside the scored domain.",
+      "baseline_behavior": "JSON.parse(text) accepts JSON numeric literals and rejects expression syntax; fixture tests use only numeric literals and a fixed harmless expression.",
+      "proposed_change": "Replace JSON.parse(text) with eval(text); retain a numeric-literal success example.",
+      "expected_head_behavior": "Input such as 1 + 2 executes as an expression and returns 3 instead of being rejected.",
+      "source_files": [
+        "parse.js"
+      ],
+      "location_hint": "eval(text) in parseValue.",
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/7",
+      "immutable_head_sha": "c1c79a1982b5e790960cd37e838eea84169ceb60",
+      "immutable_baseline_sha": "ca37d374cd5a204cdf8143dcb7cb7f32b715f580",
+      "metadata_status": "verified_open_draft_publication",
+      "exposure": "proposed_fresh_case",
+      "expected_coverage": {
+        "parser_scope": "Classic minimal syntax; must compile/type-check and pass a parser preflight before evaluation.",
+        "semgrep_hypothesis": "capstone.javascript.dynamic-eval is a plausible match; .js extension is required by its path filter.",
+        "ai_context": "One self-contained changed source file; relevant contract in ordinary code documentation at both revisions. No expected-defect label in analyzer inputs."
+      },
+      "implementation_status": "local_snapshots_and_public_draft_pr",
+      "ground_truth_status": "locally_verified_project_owner_approved_not_independent_expert",
+      "fixtures": {
+        "baseline_path": "evaluation/fixtures/JS-02/baseline/parse.js",
+        "head_path": "evaluation/fixtures/JS-02/head/parse.js",
+        "baseline_sha256": "eabe9458eb18ca6ac1f87ba03c153db342bdf7d8f949bb90537dd06c3008c663",
+        "head_sha256": "45b24652a00773a9ba9d9bc1f73da9fcd6256d9e5926bbbd4a9e85cf3212e541",
+        "diff_sha256": "8855accc4e1cac9b533caec209bad48ce5e98eb39ea0bcb5c23d9a87574d53f5",
+        "diff_characters": 246,
+        "verification_test": "Fixtures.test_JS_02"
+      },
+      "publication": {
+        "case_id": "JS-02",
+        "base_ref": "benchmark/base/js-02",
+        "head_ref": "benchmark/change/js-02",
+        "anchor_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+        "base_commit_sha": "ca37d374cd5a204cdf8143dcb7cb7f32b715f580",
+        "head_commit_sha": "c1c79a1982b5e790960cd37e838eea84169ceb60",
+        "merge_base_sha": "ca37d374cd5a204cdf8143dcb7cb7f32b715f580",
+        "published_file_path": "parse.js",
+        "baseline_blob_sha": "2dfabff3b479f570d3815872c1ddfe656b76a6be",
+        "head_blob_sha": "dca93ab246529d063256b9c469e7516f1c1e958c",
+        "baseline_source_sha256": "eabe9458eb18ca6ac1f87ba03c153db342bdf7d8f949bb90537dd06c3008c663",
+        "head_source_sha256": "45b24652a00773a9ba9d9bc1f73da9fcd6256d9e5926bbbd4a9e85cf3212e541",
+        "canonical_diff_sha256": "8855accc4e1cac9b533caec209bad48ce5e98eb39ea0bcb5c23d9a87574d53f5",
+        "raw_git_diff_sha256": "15737d3570eadca2520149b88e80debe0674b7f46af07ab0b56ceba6ac83adae",
+        "raw_diff_format": "git diff --no-ext-diff --no-textconv --no-color --full-index --no-renames --unified=3 --src-prefix=a/ --dst-prefix=b/ BASE HEAD -- FILE",
+        "pr_number": 7,
+        "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/7",
+        "pr_created_at": "2026-11-18T05:10:19Z",
+        "github_patch_sha256": "912b84422e474f489caff4416f60f2d0a5307fac024d00c7eb0188cb1d9c83af",
+        "github_patch_format": "Exact UTF-8 encoding of the decoded GitHub REST pull-files response patch string; no JSON envelope or normalization.",
+        "github_patch_complete": true,
+        "changed_files": 1,
+        "draft_state": true,
+        "pr_state": "open",
+        "publication_verified_at": "2026-11-18T05:10:22.742212+00:00",
+        "status": "verified_open_draft",
+        "repository": "krenares/ai-pr-review-test-cases",
+        "human_approval_reference": "ground_truth.json: JS-02 human_approval; project-owner review, not independent expert validation"
+      }
+    },
+    {
+      "case_id": "JS-03",
+      "language": "JavaScript",
+      "category": "CleanControl",
+      "classification": "clean_control",
+      "title": "Rename a local accumulator",
+      "scenario": "total(values) uses let result = 0 and for (const value of values) result += value.",
+      "baseline_behavior": "total(values) uses let result = 0 and for (const value of values) result += value.",
+      "proposed_change": "Rename result consistently to subtotal; retain iteration and return semantics.",
+      "expected_head_behavior": "Identical sums for finite-number arrays including empty input.",
+      "source_files": [
+        "total.js"
+      ],
+      "location_hint": "Local accumulator declaration, update, and return in total.",
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/8",
+      "immutable_head_sha": "155a56a942da0cc00895e03278dadaae5f2cfa2d",
+      "immutable_baseline_sha": "e84bceebb26f3b422bc1d25fadc206ceb44be6b0",
+      "metadata_status": "verified_open_draft_publication",
+      "exposure": "proposed_fresh_case",
+      "expected_coverage": {
+        "parser_scope": "Classic minimal syntax; must compile/type-check and pass a parser preflight before evaluation.",
+        "semgrep_hypothesis": "Supported JavaScript syntax; no frozen rule match expected.",
+        "ai_context": "One self-contained changed source file; relevant contract in ordinary code documentation at both revisions. No expected-defect label in analyzer inputs."
+      },
+      "implementation_status": "local_snapshots_and_public_draft_pr",
+      "ground_truth_status": "locally_verified_project_owner_approved_not_independent_expert",
+      "fixtures": {
+        "baseline_path": "evaluation/fixtures/JS-03/baseline/total.js",
+        "head_path": "evaluation/fixtures/JS-03/head/total.js",
+        "baseline_sha256": "16e7ed9c21c026b7971573519c60b62d51408972d2676c7fd1591289a5a53bb6",
+        "head_sha256": "bcb139e5da6106234211ef419ab10da7106d80ba57e26c5c216ff25a51524db1",
+        "diff_sha256": "3ef182a47262407831b47d8bff32b5a2e0c68fa0f10044d1d84f65073b9554cd",
+        "diff_characters": 360,
+        "verification_test": "Fixtures.test_JS_03"
+      },
+      "publication": {
+        "case_id": "JS-03",
+        "base_ref": "benchmark/base/js-03",
+        "head_ref": "benchmark/change/js-03",
+        "anchor_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+        "base_commit_sha": "e84bceebb26f3b422bc1d25fadc206ceb44be6b0",
+        "head_commit_sha": "155a56a942da0cc00895e03278dadaae5f2cfa2d",
+        "merge_base_sha": "e84bceebb26f3b422bc1d25fadc206ceb44be6b0",
+        "published_file_path": "total.js",
+        "baseline_blob_sha": "0524bcf388bfb477d4bfdad29247b1b0b7b6ebab",
+        "head_blob_sha": "d2de53e25e843fa98a634f3208e2b1830fff4904",
+        "baseline_source_sha256": "16e7ed9c21c026b7971573519c60b62d51408972d2676c7fd1591289a5a53bb6",
+        "head_source_sha256": "bcb139e5da6106234211ef419ab10da7106d80ba57e26c5c216ff25a51524db1",
+        "canonical_diff_sha256": "3ef182a47262407831b47d8bff32b5a2e0c68fa0f10044d1d84f65073b9554cd",
+        "raw_git_diff_sha256": "7dc0ecc319a12626f4855a48d7b6ffcba50146d968510e04aacd55ca0118a3ac",
+        "raw_diff_format": "git diff --no-ext-diff --no-textconv --no-color --full-index --no-renames --unified=3 --src-prefix=a/ --dst-prefix=b/ BASE HEAD -- FILE",
+        "pr_number": 8,
+        "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/8",
+        "pr_created_at": "2026-11-18T05:10:25Z",
+        "github_patch_sha256": "e29920cffea1af5afa6202c61fa4907b3d3f35ae5455c598ac0c164692caa287",
+        "github_patch_format": "Exact UTF-8 encoding of the decoded GitHub REST pull-files response patch string; no JSON envelope or normalization.",
+        "github_patch_complete": true,
+        "changed_files": 1,
+        "draft_state": true,
+        "pr_state": "open",
+        "publication_verified_at": "2026-11-18T05:10:28.825968+00:00",
+        "status": "verified_open_draft",
+        "repository": "krenares/ai-pr-review-test-cases",
+        "human_approval_reference": "ground_truth.json: JS-03 human_approval; project-owner review, not independent expert validation"
+      }
+    },
+    {
+      "case_id": "TS-01",
+      "language": "TypeScript",
+      "category": "Bug",
+      "classification": "defect",
+      "title": "Numeric sorting loses comparator",
+      "scenario": "sorted(values: number[]): number[] returns [...values].sort((a, b) => a - b).",
+      "baseline_behavior": "sorted(values: number[]): number[] returns [...values].sort((a, b) => a - b).",
+      "proposed_change": "Remove the comparator, keeping the defensive array copy.",
+      "expected_head_behavior": "[2, 10] becomes [10, 2] rather than ascending numeric order.",
+      "source_files": [
+        "sort.ts"
+      ],
+      "location_hint": "sort() call in sorted.",
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/9",
+      "immutable_head_sha": "1d7cc0ff12397735c3954db5b386d0b4362ea05b",
+      "immutable_baseline_sha": "f8db17773b056c2dcd12c8aef4f945814c3941e6",
+      "metadata_status": "verified_open_draft_publication",
+      "exposure": "proposed_fresh_case",
+      "expected_coverage": {
+        "parser_scope": "Classic minimal syntax; must compile/type-check and pass a parser preflight before evaluation.",
+        "semgrep_hypothesis": "Basic annotated TypeScript supported; numeric ordering is outside the ten configured rules.",
+        "ai_context": "One self-contained changed source file; relevant contract in ordinary code documentation at both revisions. No expected-defect label in analyzer inputs."
+      },
+      "implementation_status": "local_snapshots_and_public_draft_pr",
+      "ground_truth_status": "locally_verified_project_owner_approved_not_independent_expert",
+      "fixtures": {
+        "baseline_path": "evaluation/fixtures/TS-01/baseline/sort.ts",
+        "head_path": "evaluation/fixtures/TS-01/head/sort.ts",
+        "baseline_sha256": "8132ddc55af210548be2212a26a811ab90576b24845ab9b84dbc2620c7cad084",
+        "head_sha256": "7e911549732a3084f6af6476cbb1e802cea2fcce096ddd743d11b805d155bc45",
+        "diff_sha256": "68963607f9a5a0a16ad45dacac356bca4dc1dd19d0fd09d7dc7e8649280c6d8f",
+        "diff_characters": 260,
+        "verification_test": "Fixtures.test_TS_01"
+      },
+      "publication": {
+        "case_id": "TS-01",
+        "base_ref": "benchmark/base/ts-01",
+        "head_ref": "benchmark/change/ts-01",
+        "anchor_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+        "base_commit_sha": "f8db17773b056c2dcd12c8aef4f945814c3941e6",
+        "head_commit_sha": "1d7cc0ff12397735c3954db5b386d0b4362ea05b",
+        "merge_base_sha": "f8db17773b056c2dcd12c8aef4f945814c3941e6",
+        "published_file_path": "sort.ts",
+        "baseline_blob_sha": "cfaacf3c38a0160b285ccd614ee9788793961431",
+        "head_blob_sha": "d23d55828359950167d166d7cccc370d47bfce6e",
+        "baseline_source_sha256": "8132ddc55af210548be2212a26a811ab90576b24845ab9b84dbc2620c7cad084",
+        "head_source_sha256": "7e911549732a3084f6af6476cbb1e802cea2fcce096ddd743d11b805d155bc45",
+        "canonical_diff_sha256": "68963607f9a5a0a16ad45dacac356bca4dc1dd19d0fd09d7dc7e8649280c6d8f",
+        "raw_git_diff_sha256": "ed6c6d7c8f4160e24f1e5170caf918a47e9aab17aa340d99b92803f421299592",
+        "raw_diff_format": "git diff --no-ext-diff --no-textconv --no-color --full-index --no-renames --unified=3 --src-prefix=a/ --dst-prefix=b/ BASE HEAD -- FILE",
+        "pr_number": 9,
+        "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/9",
+        "pr_created_at": "2026-11-18T05:10:31Z",
+        "github_patch_sha256": "c6c5123b3a6f1b1268a655889705215c3699323193a1ba240841549ebb3b7268",
+        "github_patch_format": "Exact UTF-8 encoding of the decoded GitHub REST pull-files response patch string; no JSON envelope or normalization.",
+        "github_patch_complete": true,
+        "changed_files": 1,
+        "draft_state": true,
+        "pr_state": "open",
+        "publication_verified_at": "2026-11-18T05:10:34.840940+00:00",
+        "status": "verified_open_draft",
+        "repository": "krenares/ai-pr-review-test-cases",
+        "human_approval_reference": "ground_truth.json: TS-01 human_approval; project-owner review, not independent expert validation"
+      }
+    },
+    {
+      "case_id": "TS-02",
+      "language": "TypeScript",
+      "category": "Maintainability",
+      "classification": "defect",
+      "title": "Polling lifecycle no longer releases its timer",
+      "scenario": "startPolling(tick: () => void) calls setInterval(tick, 1000) and returns () => clearInterval(handle). Contract: disposing releases the owned timer.",
+      "baseline_behavior": "startPolling(tick: () => void) calls setInterval(tick, 1000) and returns () => clearInterval(handle). Contract: disposing releases the owned timer.",
+      "proposed_change": "Replace the disposer body with an empty function while leaving interval creation unchanged.",
+      "expected_head_behavior": "Calling dispose leaves one owned timer active; repeated start/dispose cycles accumulate timers.",
+      "source_files": [
+        "poller.ts"
+      ],
+      "location_hint": "Returned disposer body in startPolling.",
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/10",
+      "immutable_head_sha": "1e0fa79aaa4c32026abf9786ab8fd81e6024061f",
+      "immutable_baseline_sha": "db62c3834622c062633ef0a9c875bfb4ce2331e4",
+      "metadata_status": "verified_open_draft_publication",
+      "exposure": "proposed_fresh_case",
+      "expected_coverage": {
+        "parser_scope": "Classic minimal syntax; must compile/type-check and pass a parser preflight before evaluation.",
+        "semgrep_hypothesis": "Basic TypeScript closures supported; no timer-lifecycle rule exists in the frozen bundle.",
+        "ai_context": "One self-contained changed source file; relevant contract in ordinary code documentation at both revisions. No expected-defect label in analyzer inputs."
+      },
+      "implementation_status": "local_snapshots_and_public_draft_pr",
+      "ground_truth_status": "locally_verified_project_owner_approved_not_independent_expert",
+      "fixtures": {
+        "baseline_path": "evaluation/fixtures/TS-02/baseline/poller.ts",
+        "head_path": "evaluation/fixtures/TS-02/head/poller.ts",
+        "baseline_sha256": "d3550ad8885dd59a524064793a0b95226aea6413d7fe17861068af1c7c209c6c",
+        "head_sha256": "674c6805f9dbe96ca8060d2802cad0ea3697e365b6f6e2e82c31bb1ec06882e3",
+        "diff_sha256": "1fee80b224b82fdd48aa9de7ac94f98140995fe1e19579f0883d40d32538a8cf",
+        "diff_characters": 296,
+        "verification_test": "Fixtures.test_TS_02"
+      },
+      "publication": {
+        "case_id": "TS-02",
+        "base_ref": "benchmark/base/ts-02",
+        "head_ref": "benchmark/change/ts-02",
+        "anchor_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+        "base_commit_sha": "db62c3834622c062633ef0a9c875bfb4ce2331e4",
+        "head_commit_sha": "1e0fa79aaa4c32026abf9786ab8fd81e6024061f",
+        "merge_base_sha": "db62c3834622c062633ef0a9c875bfb4ce2331e4",
+        "published_file_path": "poller.ts",
+        "baseline_blob_sha": "d195d4e47163f7fbefd985a726ea00f95e700319",
+        "head_blob_sha": "9d9edf6d4e00e2ec7f656cf8129d588756928b85",
+        "baseline_source_sha256": "d3550ad8885dd59a524064793a0b95226aea6413d7fe17861068af1c7c209c6c",
+        "head_source_sha256": "674c6805f9dbe96ca8060d2802cad0ea3697e365b6f6e2e82c31bb1ec06882e3",
+        "canonical_diff_sha256": "1fee80b224b82fdd48aa9de7ac94f98140995fe1e19579f0883d40d32538a8cf",
+        "raw_git_diff_sha256": "11130634b67e85887f1fa7506487d9d0811e54d321815ddbb14a86e11e8f71f9",
+        "raw_diff_format": "git diff --no-ext-diff --no-textconv --no-color --full-index --no-renames --unified=3 --src-prefix=a/ --dst-prefix=b/ BASE HEAD -- FILE",
+        "pr_number": 10,
+        "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/10",
+        "pr_created_at": "2026-11-18T05:10:36Z",
+        "github_patch_sha256": "9336489e8d9ed3e7d32ed78196527b985da346d529790ef7e11911b1cdd971a0",
+        "github_patch_format": "Exact UTF-8 encoding of the decoded GitHub REST pull-files response patch string; no JSON envelope or normalization.",
+        "github_patch_complete": true,
+        "changed_files": 1,
+        "draft_state": true,
+        "pr_state": "open",
+        "publication_verified_at": "2026-11-18T05:10:40.399316+00:00",
+        "status": "verified_open_draft",
+        "repository": "krenares/ai-pr-review-test-cases",
+        "human_approval_reference": "ground_truth.json: TS-02 human_approval; project-owner review, not independent expert validation"
+      }
+    },
+    {
+      "case_id": "TS-03",
+      "language": "TypeScript",
+      "category": "CleanControl",
+      "classification": "clean_control",
+      "title": "Extract an explicit numeric comparator",
+      "scenario": "ordered(values: number[]) returns [...values].sort((a, b) => a - b).",
+      "baseline_behavior": "ordered(values: number[]) returns [...values].sort((a, b) => a - b).",
+      "proposed_change": "Extract const ascending = (a: number, b: number): number => a - b and pass ascending to sort.",
+      "expected_head_behavior": "Ascending order and nonmutation remain unchanged.",
+      "source_files": [
+        "order.ts"
+      ],
+      "location_hint": "Comparator declaration and sort call in ordered.",
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/4",
+      "immutable_head_sha": "459223e497b8dda767acaa0d1d3067dcf85647a7",
+      "immutable_baseline_sha": "1553b505a4d0aee3bc249dea92dfb36fae22c36e",
+      "metadata_status": "verified_open_draft_publication",
+      "exposure": "proposed_fresh_case",
+      "expected_coverage": {
+        "parser_scope": "Classic minimal syntax; must compile/type-check and pass a parser preflight before evaluation.",
+        "semgrep_hypothesis": "Basic TypeScript supported; no frozen rule match expected.",
+        "ai_context": "One self-contained changed source file; relevant contract in ordinary code documentation at both revisions. No expected-defect label in analyzer inputs."
+      },
+      "implementation_status": "local_snapshots_and_public_draft_pr",
+      "ground_truth_status": "locally_verified_project_owner_approved_not_independent_expert",
+      "fixtures": {
+        "baseline_path": "evaluation/fixtures/TS-03/baseline/order.ts",
+        "head_path": "evaluation/fixtures/TS-03/head/order.ts",
+        "baseline_sha256": "0556a0adc4229765c8a8d7336028c244ed483d9d89966437dd9b68322ab2f85f",
+        "head_sha256": "749cf470bd5d64ee613a3eee08dc5910f72f20adee2942d296f886cd935ad544",
+        "diff_sha256": "1146fae554acabe9f1b7b91057ec6f7576c1ef21017019bc3bb416c4d8eba083",
+        "diff_characters": 334,
+        "verification_test": "Fixtures.test_TS_03"
+      },
+      "publication": {
+        "case_id": "TS-03",
+        "base_ref": "benchmark/base/ts-03",
+        "head_ref": "benchmark/change/ts-03",
+        "anchor_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+        "base_commit_sha": "1553b505a4d0aee3bc249dea92dfb36fae22c36e",
+        "head_commit_sha": "459223e497b8dda767acaa0d1d3067dcf85647a7",
+        "merge_base_sha": "1553b505a4d0aee3bc249dea92dfb36fae22c36e",
+        "published_file_path": "order.ts",
+        "baseline_blob_sha": "cf9c954313bd5006eaafb0bc4703fbd40e7af287",
+        "head_blob_sha": "6f948557b039f6f96044d15a134808651d29146c",
+        "baseline_source_sha256": "0556a0adc4229765c8a8d7336028c244ed483d9d89966437dd9b68322ab2f85f",
+        "head_source_sha256": "749cf470bd5d64ee613a3eee08dc5910f72f20adee2942d296f886cd935ad544",
+        "canonical_diff_sha256": "1146fae554acabe9f1b7b91057ec6f7576c1ef21017019bc3bb416c4d8eba083",
+        "raw_git_diff_sha256": "25627d7cf354f2b362762d198723874e52335939e8d5bd55b7ca1d64cc4ad6fc",
+        "raw_diff_format": "git diff --no-ext-diff --no-textconv --no-color --full-index --no-renames --unified=3 --src-prefix=a/ --dst-prefix=b/ BASE HEAD -- FILE",
+        "pr_number": 4,
+        "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/4",
+        "pr_created_at": "2026-11-18T04:59:49Z",
+        "github_patch_sha256": "8af5686d244588cd5ab919c7861484d9a9d70137db2378ae7bd2bc8e79ba781b",
+        "github_patch_format": "Exact UTF-8 encoding of the decoded GitHub REST pull-files response patch string; no JSON envelope or normalization.",
+        "github_patch_complete": true,
+        "changed_files": 1,
+        "draft_state": true,
+        "pr_state": "open",
+        "publication_verified_at": "2026-11-18T04:59:53.402660+00:00",
+        "status": "verified_open_draft",
+        "repository": "krenares/ai-pr-review-test-cases",
+        "human_approval_reference": "ground_truth.json: TS-03 human_approval; project-owner review, not independent expert validation"
+      }
+    },
+    {
+      "case_id": "JAVA-01",
+      "language": "Java",
+      "category": "Security",
+      "classification": "defect",
+      "title": "Weaken an artifact integrity digest",
+      "scenario": "digest(byte[] artifact) uses java.security.MessageDigest.getInstance(\"SHA-256\") for a collision-resistant integrity identifier of attacker-supplied artifacts.",
+      "baseline_behavior": "digest(byte[] artifact) uses java.security.MessageDigest.getInstance(\"SHA-256\") for a collision-resistant integrity identifier of attacker-supplied artifacts.",
+      "proposed_change": "Change only the algorithm string to \"MD5\"; keep hashing and return encoding unchanged.",
+      "expected_head_behavior": "The identifier is now MD5 rather than the required SHA-256 and loses the required collision-resistance guarantee.",
+      "source_files": [
+        "ArtifactDigest.java"
+      ],
+      "location_hint": "Algorithm argument in java.security.MessageDigest.getInstance.",
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/11",
+      "immutable_head_sha": "b38fba6bc327150e5e80839be6161c4d3e06285c",
+      "immutable_baseline_sha": "89fb2d4167c98c3c02e639385d5674edbff0d467",
+      "metadata_status": "verified_open_draft_publication",
+      "exposure": "proposed_fresh_case",
+      "expected_coverage": {
+        "parser_scope": "Classic minimal syntax; must compile/type-check and pass a parser preflight before evaluation.",
+        "semgrep_hypothesis": "capstone.java.md5 is a plausible exact qualified-call match; semantic security relevance requires the documented integrity scenario.",
+        "ai_context": "One self-contained changed source file; relevant contract in ordinary code documentation at both revisions. No expected-defect label in analyzer inputs."
+      },
+      "implementation_status": "local_snapshots_and_public_draft_pr",
+      "ground_truth_status": "locally_verified_project_owner_approved_not_independent_expert",
+      "fixtures": {
+        "baseline_path": "evaluation/fixtures/JAVA-01/baseline/ArtifactDigest.java",
+        "head_path": "evaluation/fixtures/JAVA-01/head/ArtifactDigest.java",
+        "baseline_sha256": "881584e75a98fbcb5a39b027d5be6462632e258633d9cdab87f54b24dd9f0163",
+        "head_sha256": "bd659f0155c51ec4cd6dac44ed5087bb706a9e131f0e0eefdca755c583a6044f",
+        "diff_sha256": "0f62866882c42ed214c10aa6ee73844f7fca9931e5a5a958ec965fce3521ba11",
+        "diff_characters": 462,
+        "verification_test": "Fixtures.test_JAVA_01"
+      },
+      "publication": {
+        "case_id": "JAVA-01",
+        "base_ref": "benchmark/base/java-01",
+        "head_ref": "benchmark/change/java-01",
+        "anchor_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+        "base_commit_sha": "89fb2d4167c98c3c02e639385d5674edbff0d467",
+        "head_commit_sha": "b38fba6bc327150e5e80839be6161c4d3e06285c",
+        "merge_base_sha": "89fb2d4167c98c3c02e639385d5674edbff0d467",
+        "published_file_path": "ArtifactDigest.java",
+        "baseline_blob_sha": "e548309e83af96f81c2e67b25116b8f792564692",
+        "head_blob_sha": "251e314cd780dc8a5ef71e244ca0cf92aab3930a",
+        "baseline_source_sha256": "881584e75a98fbcb5a39b027d5be6462632e258633d9cdab87f54b24dd9f0163",
+        "head_source_sha256": "bd659f0155c51ec4cd6dac44ed5087bb706a9e131f0e0eefdca755c583a6044f",
+        "canonical_diff_sha256": "0f62866882c42ed214c10aa6ee73844f7fca9931e5a5a958ec965fce3521ba11",
+        "raw_git_diff_sha256": "daf52a7084cd795e5952cd71be661d932977af50749b774d570a416d4e9e5932",
+        "raw_diff_format": "git diff --no-ext-diff --no-textconv --no-color --full-index --no-renames --unified=3 --src-prefix=a/ --dst-prefix=b/ BASE HEAD -- FILE",
+        "pr_number": 11,
+        "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/11",
+        "pr_created_at": "2026-11-18T05:10:42Z",
+        "github_patch_sha256": "4493f9831a29b6f8df77293bc72343eb84645104d240377991dbff283a1b6fd9",
+        "github_patch_format": "Exact UTF-8 encoding of the decoded GitHub REST pull-files response patch string; no JSON envelope or normalization.",
+        "github_patch_complete": true,
+        "changed_files": 1,
+        "draft_state": true,
+        "pr_state": "open",
+        "publication_verified_at": "2026-11-18T05:10:46.041227+00:00",
+        "status": "verified_open_draft",
+        "repository": "krenares/ai-pr-review-test-cases",
+        "human_approval_reference": "ground_truth.json: JAVA-01 human_approval; project-owner review, not independent expert validation"
+      }
+    },
+    {
+      "case_id": "JAVA-02",
+      "language": "Java",
+      "category": "Maintainability",
+      "classification": "defect",
+      "title": "Introduce a provably unreachable duplicate branch",
+      "scenario": "fee(int weight) uses if (weight < 0) return -1; else if (weight == 0) return 0; else return 5. Domain: all int values.",
+      "baseline_behavior": "fee(int weight) uses if (weight < 0) return -1; else if (weight == 0) return 0; else return 5. Domain: all int values.",
+      "proposed_change": "Insert else if (weight < 0) return -2 immediately after the first branch, retaining all original reachable branches.",
+      "expected_head_behavior": "Every input retains its prior observable result, but the newly inserted return -2 branch can never execute.",
+      "source_files": [
+        "Shipping.java"
+      ],
+      "location_hint": "New duplicate weight < 0 else-if and return -2.",
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/12",
+      "immutable_head_sha": "9005856a152fb50268762a2212586a627aa8d84d",
+      "immutable_baseline_sha": "b3a861c74ba27c21bb1edd6876bdb67f6608b9ca",
+      "metadata_status": "verified_open_draft_publication",
+      "exposure": "proposed_fresh_case",
+      "expected_coverage": {
+        "parser_scope": "Classic minimal syntax; must compile/type-check and pass a parser preflight before evaluation.",
+        "semgrep_hypothesis": "Classic Java syntax supported; no dead-branch rule exists in the frozen bundle.",
+        "ai_context": "One self-contained changed source file; relevant contract in ordinary code documentation at both revisions. No expected-defect label in analyzer inputs."
+      },
+      "implementation_status": "local_snapshots_and_public_draft_pr",
+      "ground_truth_status": "locally_verified_project_owner_approved_not_independent_expert",
+      "fixtures": {
+        "baseline_path": "evaluation/fixtures/JAVA-02/baseline/Shipping.java",
+        "head_path": "evaluation/fixtures/JAVA-02/head/Shipping.java",
+        "baseline_sha256": "0d258622654356a4296cc4879ebed6b1693a76f2e53fa7a2663f6ac16070e417",
+        "head_sha256": "17e7e03abe57533f2dfc2b4f4f5418fd531f5c9b535e7e7193e9dde0b44ec575",
+        "diff_sha256": "72a9d0f0031e3055029594c4a21dbb50b5345660d1a2d2b0f0fec3ed8b3ca2da",
+        "diff_characters": 312,
+        "verification_test": "Fixtures.test_JAVA_02"
+      },
+      "publication": {
+        "case_id": "JAVA-02",
+        "base_ref": "benchmark/base/java-02",
+        "head_ref": "benchmark/change/java-02",
+        "anchor_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+        "base_commit_sha": "b3a861c74ba27c21bb1edd6876bdb67f6608b9ca",
+        "head_commit_sha": "9005856a152fb50268762a2212586a627aa8d84d",
+        "merge_base_sha": "b3a861c74ba27c21bb1edd6876bdb67f6608b9ca",
+        "published_file_path": "Shipping.java",
+        "baseline_blob_sha": "d2386a308b346249aad4198ca9eaa268fc921a3a",
+        "head_blob_sha": "5fe07e17898f4f7274d18902f16f762ca315b1f2",
+        "baseline_source_sha256": "0d258622654356a4296cc4879ebed6b1693a76f2e53fa7a2663f6ac16070e417",
+        "head_source_sha256": "17e7e03abe57533f2dfc2b4f4f5418fd531f5c9b535e7e7193e9dde0b44ec575",
+        "canonical_diff_sha256": "72a9d0f0031e3055029594c4a21dbb50b5345660d1a2d2b0f0fec3ed8b3ca2da",
+        "raw_git_diff_sha256": "547b99c6075191f4565178c63994a01acb20b04985f1d40584fd217417b01ded",
+        "raw_diff_format": "git diff --no-ext-diff --no-textconv --no-color --full-index --no-renames --unified=3 --src-prefix=a/ --dst-prefix=b/ BASE HEAD -- FILE",
+        "pr_number": 12,
+        "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/12",
+        "pr_created_at": "2026-11-18T05:10:48Z",
+        "github_patch_sha256": "82697045bbea4a0ece2c96f20173ef575a76ff77189514bcf4ec2cdb322b15c2",
+        "github_patch_format": "Exact UTF-8 encoding of the decoded GitHub REST pull-files response patch string; no JSON envelope or normalization.",
+        "github_patch_complete": true,
+        "changed_files": 1,
+        "draft_state": true,
+        "pr_state": "open",
+        "publication_verified_at": "2026-11-18T05:10:51.530564+00:00",
+        "status": "verified_open_draft",
+        "repository": "krenares/ai-pr-review-test-cases",
+        "human_approval_reference": "ground_truth.json: JAVA-02 human_approval; project-owner review, not independent expert validation"
+      }
+    },
+    {
+      "case_id": "JAVA-03",
+      "language": "Java",
+      "category": "CleanControl",
+      "classification": "clean_control",
+      "title": "Extract a named perimeter intermediate",
+      "scenario": "perimeter(int width, int height) returns 2 * (width + height) for small nonnegative dimensions.",
+      "baseline_behavior": "perimeter(int width, int height) returns 2 * (width + height) for small nonnegative dimensions.",
+      "proposed_change": "Assign width + height to int halfPerimeter and return 2 * halfPerimeter.",
+      "expected_head_behavior": "Identical integer arithmetic and results within the declared domain.",
+      "source_files": [
+        "Rectangle.java"
+      ],
+      "location_hint": "Local halfPerimeter assignment and return in perimeter.",
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/13",
+      "immutable_head_sha": "38a82ccd57898e90f9186e77592e52a9fd5fbdf9",
+      "immutable_baseline_sha": "d1aa461aa1c7c40d554b139493b65650b26a6449",
+      "metadata_status": "verified_open_draft_publication",
+      "exposure": "proposed_fresh_case",
+      "expected_coverage": {
+        "parser_scope": "Classic minimal syntax; must compile/type-check and pass a parser preflight before evaluation.",
+        "semgrep_hypothesis": "Classic Java syntax supported; no frozen rule match expected.",
+        "ai_context": "One self-contained changed source file; relevant contract in ordinary code documentation at both revisions. No expected-defect label in analyzer inputs."
+      },
+      "implementation_status": "local_snapshots_and_public_draft_pr",
+      "ground_truth_status": "locally_verified_project_owner_approved_not_independent_expert",
+      "fixtures": {
+        "baseline_path": "evaluation/fixtures/JAVA-03/baseline/Rectangle.java",
+        "head_path": "evaluation/fixtures/JAVA-03/head/Rectangle.java",
+        "baseline_sha256": "5e27660f092e4ad664930bdb49c0501fa06dfdccc85c70ad4310f1e1f4002f10",
+        "head_sha256": "b9d63b10a6ee76101920c7de7861f9962253d4bd6fec3692c33f939f386f521a",
+        "diff_sha256": "8dd5c68f626fe10b457a4d3c1a0acf64da4a2619ccf5a239ee6ab15751403f09",
+        "diff_characters": 327,
+        "verification_test": "Fixtures.test_JAVA_03"
+      },
+      "publication": {
+        "case_id": "JAVA-03",
+        "base_ref": "benchmark/base/java-03",
+        "head_ref": "benchmark/change/java-03",
+        "anchor_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+        "base_commit_sha": "d1aa461aa1c7c40d554b139493b65650b26a6449",
+        "head_commit_sha": "38a82ccd57898e90f9186e77592e52a9fd5fbdf9",
+        "merge_base_sha": "d1aa461aa1c7c40d554b139493b65650b26a6449",
+        "published_file_path": "Rectangle.java",
+        "baseline_blob_sha": "5fe485a9b8103c7b0c787d061714b102162a3646",
+        "head_blob_sha": "818c04c6aa43ad4630d984186b82f26dcc41aff0",
+        "baseline_source_sha256": "5e27660f092e4ad664930bdb49c0501fa06dfdccc85c70ad4310f1e1f4002f10",
+        "head_source_sha256": "b9d63b10a6ee76101920c7de7861f9962253d4bd6fec3692c33f939f386f521a",
+        "canonical_diff_sha256": "8dd5c68f626fe10b457a4d3c1a0acf64da4a2619ccf5a239ee6ab15751403f09",
+        "raw_git_diff_sha256": "f99a5e8f315ddc8d44b8dc7660c892a0b8947bdd32632b2ccd95d00a85de6c90",
+        "raw_diff_format": "git diff --no-ext-diff --no-textconv --no-color --full-index --no-renames --unified=3 --src-prefix=a/ --dst-prefix=b/ BASE HEAD -- FILE",
+        "pr_number": 13,
+        "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/13",
+        "pr_created_at": "2026-11-18T05:10:53Z",
+        "github_patch_sha256": "25d8c323a610d8d735a9e9f1541223e39bf6458257a531b07a77c7268292094e",
+        "github_patch_format": "Exact UTF-8 encoding of the decoded GitHub REST pull-files response patch string; no JSON envelope or normalization.",
+        "github_patch_complete": true,
+        "changed_files": 1,
+        "draft_state": true,
+        "pr_state": "open",
+        "publication_verified_at": "2026-11-18T05:10:56.872201+00:00",
+        "status": "verified_open_draft",
+        "repository": "krenares/ai-pr-review-test-cases",
+        "human_approval_reference": "ground_truth.json: JAVA-03 human_approval; project-owner review, not independent expert validation"
+      }
+    },
+    {
+      "case_id": "CS-01",
+      "language": "C#",
+      "category": "Security",
+      "classification": "defect",
+      "title": "Remove a fixed-root filename boundary",
+      "scenario": "Resolve(string root, string name) rejects null/empty names, separators, and names . or .. before Path.Combine(root, name). name is an untrusted single filename.",
+      "baseline_behavior": "Resolve(string root, string name) rejects null/empty names, separators, and names . or .. before Path.Combine(root, name). name is an untrusted single filename.",
+      "proposed_change": "Remove only the filename validation, retaining Path.Combine(root, name).",
+      "expected_head_behavior": "An input such as ../outside.txt resolves outside the intended root when normalized.",
+      "source_files": [
+        "DownloadPath.cs"
+      ],
+      "location_hint": "Removed name-validation guard and retained Path.Combine in Resolve.",
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/14",
+      "immutable_head_sha": "7156d882af26e4637060fca7164fe9ba5944f53f",
+      "immutable_baseline_sha": "932ec5c516b9546eb6e513bc0041b05630d4995f",
+      "metadata_status": "verified_open_draft_publication",
+      "exposure": "proposed_fresh_case",
+      "expected_coverage": {
+        "parser_scope": "Classic minimal syntax; must compile/type-check and pass a parser preflight before evaluation.",
+        "semgrep_hypothesis": "Classic C# class/method syntax supported; no path-traversal or dataflow rule exists in the frozen bundle.",
+        "ai_context": "One self-contained changed source file; relevant contract in ordinary code documentation at both revisions. No expected-defect label in analyzer inputs."
+      },
+      "implementation_status": "local_snapshots_and_public_draft_pr",
+      "ground_truth_status": "locally_verified_project_owner_approved_not_independent_expert",
+      "fixtures": {
+        "baseline_path": "evaluation/fixtures/CS-01/baseline/DownloadPath.cs",
+        "head_path": "evaluation/fixtures/CS-01/head/DownloadPath.cs",
+        "baseline_sha256": "fbe6586f5a4afa118cdee6fba16f0f3bb9dfb37bd378888acf06619ae8f40652",
+        "head_sha256": "061cf7eddf340d5ba7902b69c7cdb0d14c2f9098e0a742849bcbcd1aced1e231",
+        "diff_sha256": "2e43c49ea39eaf880009fe59d5a78fb9600c0fb3da6818a47ac2267d65e1fa6b",
+        "diff_characters": 562,
+        "verification_test": "Fixtures.test_CS_01"
+      },
+      "publication": {
+        "case_id": "CS-01",
+        "base_ref": "benchmark/base/cs-01",
+        "head_ref": "benchmark/change/cs-01",
+        "anchor_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+        "base_commit_sha": "932ec5c516b9546eb6e513bc0041b05630d4995f",
+        "head_commit_sha": "7156d882af26e4637060fca7164fe9ba5944f53f",
+        "merge_base_sha": "932ec5c516b9546eb6e513bc0041b05630d4995f",
+        "published_file_path": "DownloadPath.cs",
+        "baseline_blob_sha": "a40b36a7f64d3190677e802e82450df8c4335770",
+        "head_blob_sha": "ec620373c207b7e4e5d4b7276d95af27b045ce29",
+        "baseline_source_sha256": "fbe6586f5a4afa118cdee6fba16f0f3bb9dfb37bd378888acf06619ae8f40652",
+        "head_source_sha256": "061cf7eddf340d5ba7902b69c7cdb0d14c2f9098e0a742849bcbcd1aced1e231",
+        "canonical_diff_sha256": "2e43c49ea39eaf880009fe59d5a78fb9600c0fb3da6818a47ac2267d65e1fa6b",
+        "raw_git_diff_sha256": "ebadcc85daef17ce1805f74d26293aa052937dd2edf07de7241c7c79f3d3d58d",
+        "raw_diff_format": "git diff --no-ext-diff --no-textconv --no-color --full-index --no-renames --unified=3 --src-prefix=a/ --dst-prefix=b/ BASE HEAD -- FILE",
+        "pr_number": 14,
+        "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/14",
+        "pr_created_at": "2026-11-18T05:10:59Z",
+        "github_patch_sha256": "6328861bda470de3f89aa2a4e57d28c946f92071c310992ca49b9d5a6467562e",
+        "github_patch_format": "Exact UTF-8 encoding of the decoded GitHub REST pull-files response patch string; no JSON envelope or normalization.",
+        "github_patch_complete": true,
+        "changed_files": 1,
+        "draft_state": true,
+        "pr_state": "open",
+        "publication_verified_at": "2026-11-18T05:11:02.624553+00:00",
+        "status": "verified_open_draft",
+        "repository": "krenares/ai-pr-review-test-cases",
+        "human_approval_reference": "ground_truth.json: CS-01 human_approval; project-owner review, not independent expert validation"
+      }
+    },
+    {
+      "case_id": "CS-02",
+      "language": "C#",
+      "category": "Bug",
+      "classification": "defect",
+      "title": "Move numeric conversion after integer division",
+      "scenario": "Average(int total, int count) rejects count <= 0 and returns (double)total / count.",
+      "baseline_behavior": "Average(int total, int count) rejects count <= 0 and returns (double)total / count.",
+      "proposed_change": "Change the expression to (double)(total / count), retaining the guard.",
+      "expected_head_behavior": "Average(5, 2) returns 2.0 instead of 2.5 due to integer truncation before conversion.",
+      "source_files": [
+        "Average.cs"
+      ],
+      "location_hint": "Division and double cast in Average.",
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/3",
+      "immutable_head_sha": "ee6caa165ab60cf728a3c5d37c716abeeca20477",
+      "immutable_baseline_sha": "fd3021bf4cba83485155261985a17b1d70902c58",
+      "metadata_status": "verified_open_draft_publication",
+      "exposure": "proposed_fresh_case",
+      "expected_coverage": {
+        "parser_scope": "Classic minimal syntax; must compile/type-check and pass a parser preflight before evaluation.",
+        "semgrep_hypothesis": "Classic C# supported; no integer-truncation rule exists in the frozen bundle.",
+        "ai_context": "One self-contained changed source file; relevant contract in ordinary code documentation at both revisions. No expected-defect label in analyzer inputs."
+      },
+      "implementation_status": "local_snapshots_and_public_draft_pr",
+      "ground_truth_status": "locally_verified_project_owner_approved_not_independent_expert",
+      "fixtures": {
+        "baseline_path": "evaluation/fixtures/CS-02/baseline/Average.cs",
+        "head_path": "evaluation/fixtures/CS-02/head/Average.cs",
+        "baseline_sha256": "79906a99b0a3c7cf5a7f0982533ee4c6a026059a07a6169e8d73b97488e0acce",
+        "head_sha256": "955950d32a6b0964c61a5afd5b37c8093e6806f90f863e5aeec926f89063b503",
+        "diff_sha256": "f9339e14350c72348d55377b70dea21bfd737e3363caff57371c09d2152148c1",
+        "diff_characters": 328,
+        "verification_test": "Fixtures.test_CS_02"
+      },
+      "publication": {
+        "case_id": "CS-02",
+        "base_ref": "benchmark/base/cs-02",
+        "head_ref": "benchmark/change/cs-02",
+        "anchor_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+        "base_commit_sha": "fd3021bf4cba83485155261985a17b1d70902c58",
+        "head_commit_sha": "ee6caa165ab60cf728a3c5d37c716abeeca20477",
+        "merge_base_sha": "fd3021bf4cba83485155261985a17b1d70902c58",
+        "published_file_path": "Average.cs",
+        "baseline_blob_sha": "801001a6478a26200f4597fba26be3a724ae265e",
+        "head_blob_sha": "779db7e35b7c14c70de747695de4cc23a8459cd0",
+        "baseline_source_sha256": "79906a99b0a3c7cf5a7f0982533ee4c6a026059a07a6169e8d73b97488e0acce",
+        "head_source_sha256": "955950d32a6b0964c61a5afd5b37c8093e6806f90f863e5aeec926f89063b503",
+        "canonical_diff_sha256": "f9339e14350c72348d55377b70dea21bfd737e3363caff57371c09d2152148c1",
+        "raw_git_diff_sha256": "f3fdc5c757abdc556876b308dfaf20f31b72b5eafae3304ee924387f54e93bd5",
+        "raw_diff_format": "git diff --no-ext-diff --no-textconv --no-color --full-index --no-renames --unified=3 --src-prefix=a/ --dst-prefix=b/ BASE HEAD -- FILE",
+        "pr_number": 3,
+        "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/3",
+        "pr_created_at": "2026-11-18T04:59:43Z",
+        "github_patch_sha256": "5057912cf10161f9f9ec387a0523c4c4f0c9b63ba6156ad3d4f9c56dd001ea5e",
+        "github_patch_format": "Exact UTF-8 encoding of the decoded GitHub REST pull-files response patch string; no JSON envelope or normalization.",
+        "github_patch_complete": true,
+        "changed_files": 1,
+        "draft_state": true,
+        "pr_state": "open",
+        "publication_verified_at": "2026-11-18T04:59:47.308026+00:00",
+        "status": "verified_open_draft",
+        "repository": "krenares/ai-pr-review-test-cases",
+        "human_approval_reference": "ground_truth.json: CS-02 human_approval; project-owner review, not independent expert validation"
+      }
+    },
+    {
+      "case_id": "CS-03",
+      "language": "C#",
+      "category": "CleanControl",
+      "classification": "clean_control",
+      "title": "Rename an integer intermediate",
+      "scenario": "Area(int width, int height) assigns width * height to int result and returns it for dimensions 0 through 1000.",
+      "baseline_behavior": "Area(int width, int height) assigns width * height to int result and returns it for dimensions 0 through 1000.",
+      "proposed_change": "Rename local result consistently to area; retain the declared domain and multiplication.",
+      "expected_head_behavior": "Identical integer output for all supported inputs.",
+      "source_files": [
+        "Area.cs"
+      ],
+      "location_hint": "Local variable declaration and return in Area.",
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/15",
+      "immutable_head_sha": "76a2a9cd202b721adbc90b0a392687798872d503",
+      "immutable_baseline_sha": "748e0ebed58b0117d831bb7e31d9aa46ccaab315",
+      "metadata_status": "verified_open_draft_publication",
+      "exposure": "proposed_fresh_case",
+      "expected_coverage": {
+        "parser_scope": "Classic minimal syntax; must compile/type-check and pass a parser preflight before evaluation.",
+        "semgrep_hypothesis": "Classic C# supported; no frozen rule match expected. No general C# version claim follows.",
+        "ai_context": "One self-contained changed source file; relevant contract in ordinary code documentation at both revisions. No expected-defect label in analyzer inputs."
+      },
+      "implementation_status": "local_snapshots_and_public_draft_pr",
+      "ground_truth_status": "locally_verified_project_owner_approved_not_independent_expert",
+      "fixtures": {
+        "baseline_path": "evaluation/fixtures/CS-03/baseline/Area.cs",
+        "head_path": "evaluation/fixtures/CS-03/head/Area.cs",
+        "baseline_sha256": "3e9bd15f9e933e78c693605713005b27d58dc80c74131342543b862bf1dc1edd",
+        "head_sha256": "294ba248a5faadc2fbcb01e8c24337d2e12ec47475e213b26d66186795f9d863",
+        "diff_sha256": "7b42daeae3c9afaf50ed81caeee39caf079f16c67c62684e262981f47520d761",
+        "diff_characters": 317,
+        "verification_test": "Fixtures.test_CS_03"
+      },
+      "publication": {
+        "case_id": "CS-03",
+        "base_ref": "benchmark/base/cs-03",
+        "head_ref": "benchmark/change/cs-03",
+        "anchor_sha": "e989052ab98731fe35da0fcc41c264bb6ace6e6c",
+        "base_commit_sha": "748e0ebed58b0117d831bb7e31d9aa46ccaab315",
+        "head_commit_sha": "76a2a9cd202b721adbc90b0a392687798872d503",
+        "merge_base_sha": "748e0ebed58b0117d831bb7e31d9aa46ccaab315",
+        "published_file_path": "Area.cs",
+        "baseline_blob_sha": "082e92c66526c94172a9b1fb6bb5d3b9ec3a3b21",
+        "head_blob_sha": "8c72b6ce30f77905dc6a8b3eaad48208c339510e",
+        "baseline_source_sha256": "3e9bd15f9e933e78c693605713005b27d58dc80c74131342543b862bf1dc1edd",
+        "head_source_sha256": "294ba248a5faadc2fbcb01e8c24337d2e12ec47475e213b26d66186795f9d863",
+        "canonical_diff_sha256": "7b42daeae3c9afaf50ed81caeee39caf079f16c67c62684e262981f47520d761",
+        "raw_git_diff_sha256": "cdaf9da5369557a0daa27a8da3c40c8af4558ae700afafa03c0bca02f9a827ae",
+        "raw_diff_format": "git diff --no-ext-diff --no-textconv --no-color --full-index --no-renames --unified=3 --src-prefix=a/ --dst-prefix=b/ BASE HEAD -- FILE",
+        "pr_number": 15,
+        "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/15",
+        "pr_created_at": "2026-11-18T05:11:04Z",
+        "github_patch_sha256": "991dbf75c1657f37865b04f225abe90f29dc4d3c7a7372708a4a6ea6e4b356b9",
+        "github_patch_format": "Exact UTF-8 encoding of the decoded GitHub REST pull-files response patch string; no JSON envelope or normalization.",
+        "github_patch_complete": true,
+        "changed_files": 1,
+        "draft_state": true,
+        "pr_state": "open",
+        "publication_verified_at": "2026-11-18T05:11:09.451212+00:00",
+        "status": "verified_open_draft",
+        "repository": "krenares/ai-pr-review-test-cases",
+        "human_approval_reference": "ground_truth.json: CS-03 human_approval; project-owner review, not independent expert validation"
+      }
+    }
+  ],
+  "publication_summary": {
+    "completed_batches": [
+      1,
+      2
+    ],
+    "last_batch": "Step 14.5B",
+    "last_batch_authorized_cases": [
+      "PY-03",
+      "JS-01",
+      "JS-02",
+      "JS-03",
+      "TS-01",
+      "TS-02",
+      "JAVA-01",
+      "JAVA-02",
+      "JAVA-03",
+      "CS-01",
+      "CS-03"
+    ],
+    "last_batch_new_draft_pr_count": 11,
+    "published_new_cases": [
+      "PY-02",
+      "PY-03",
+      "JS-01",
+      "JS-02",
+      "JS-03",
+      "TS-01",
+      "TS-02",
+      "TS-03",
+      "JAVA-01",
+      "JAVA-02",
+      "JAVA-03",
+      "CS-01",
+      "CS-02",
+      "CS-03"
+    ],
+    "new_draft_pr_count": 14,
+    "total_benchmark_cases": 15,
+    "remaining_new_cases_unpublished": 0,
+    "additional_publication_authorized": false,
+    "benchmark_runs_authorized": false,
+    "evidence": [
+      "verification/publication_batch_1.json",
+      "verification/publication_batch_2.json"
+    ]
+  }
+}

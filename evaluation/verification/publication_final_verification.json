@@ -1,0 +1,142 @@
+{
+  "verified_at_utc": "2026-11-18T05:13:09.397915+00:00",
+  "repository": "krenares/ai-pr-review-test-cases",
+  "total_cases": 15,
+  "total_open_prs": 15,
+  "new_case_drafts": 14,
+  "branch_refs": 30,
+  "verified_new_cases": {
+    "PY-02": {
+      "pr_number": 2,
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/2",
+      "open": true,
+      "draft": true,
+      "changed_files": 1,
+      "immutable_refs_match": true,
+      "github_patch_hash_match": true
+    },
+    "PY-03": {
+      "pr_number": 5,
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/5",
+      "open": true,
+      "draft": true,
+      "changed_files": 1,
+      "immutable_refs_match": true,
+      "github_patch_hash_match": true
+    },
+    "JS-01": {
+      "pr_number": 6,
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/6",
+      "open": true,
+      "draft": true,
+      "changed_files": 1,
+      "immutable_refs_match": true,
+      "github_patch_hash_match": true
+    },
+    "JS-02": {
+      "pr_number": 7,
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/7",
+      "open": true,
+      "draft": true,
+      "changed_files": 1,
+      "immutable_refs_match": true,
+      "github_patch_hash_match": true
+    },
+    "JS-03": {
+      "pr_number": 8,
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/8",
+      "open": true,
+      "draft": true,
+      "changed_files": 1,
+      "immutable_refs_match": true,
+      "github_patch_hash_match": true
+    },
+    "TS-01": {
+      "pr_number": 9,
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/9",
+      "open": true,
+      "draft": true,
+      "changed_files": 1,
+      "immutable_refs_match": true,
+      "github_patch_hash_match": true
+    },
+    "TS-02": {
+      "pr_number": 10,
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/10",
+      "open": true,
+      "draft": true,
+      "changed_files": 1,
+      "immutable_refs_match": true,
+      "github_patch_hash_match": true
+    },
+    "TS-03": {
+      "pr_number": 4,
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/4",
+      "open": true,
+      "draft": true,
+      "changed_files": 1,
+      "immutable_refs_match": true,
+      "github_patch_hash_match": true
+    },
+    "JAVA-01": {
+      "pr_number": 11,
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/11",
+      "open": true,
+      "draft": true,
+      "changed_files": 1,
+      "immutable_refs_match": true,
+      "github_patch_hash_match": true
+    },
+    "JAVA-02": {
+      "pr_number": 12,
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/12",
+      "open": true,
+      "draft": true,
+      "changed_files": 1,
+      "immutable_refs_match": true,
+      "github_patch_hash_match": true
+    },
+    "JAVA-03": {
+      "pr_number": 13,
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/13",
+      "open": true,
+      "draft": true,
+      "changed_files": 1,
+      "immutable_refs_match": true,
+      "github_patch_hash_match": true
+    },
+    "CS-01": {
+      "pr_number": 14,
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/14",
+      "open": true,
+      "draft": true,
+      "changed_files": 1,
+      "immutable_refs_match": true,
+      "github_patch_hash_match": true
+    },
+    "CS-02": {
+      "pr_number": 3,
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/3",
+      "open": true,
+      "draft": true,
+      "changed_files": 1,
+      "immutable_refs_match": true,
+      "github_patch_hash_match": true
+    },
+    "CS-03": {
+      "pr_number": 15,
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/15",
+      "open": true,
+      "draft": true,
+      "changed_files": 1,
+      "immutable_refs_match": true,
+      "github_patch_hash_match": true
+    }
+  },
+  "main_unchanged": true,
+  "previous_prs_1_to_4_unchanged": true,
+  "no_workflows_active_hooks_or_rulesets": true,
+  "discrepancies": [],
+  "ai_requests": 0,
+  "semgrep_scans": 0
+}

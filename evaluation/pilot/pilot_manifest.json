@@ -1,0 +1,110 @@
+{
+  "plan_version": "1.0",
+  "status": "not_executed_requires_separate_harness_implementation_and_live_approval",
+  "application_milestone_commit": "0d974d6247f4e0ceb6dabf7e0947e320cf7f92a6",
+  "evaluation_commit": null,
+  "evaluation_commit_policy": "Resolve and record the clean Git HEAD containing these artifacts when implementing/approving the harness; no self-referential commit hash is invented.",
+  "dataset_manifest_sha256": "65f932fb8958be3411d003dc06ee843a2a106d1c890902cd869e634e86d4d185",
+  "instruction_path": "evaluation/pilot/instructions.txt",
+  "instruction_sha256": "d8bf1906dd738cc779cb8384582ca9a09ef33a69d3792191cfb30739c1394f15",
+  "output_schema_path": "evaluation/pilot/provider_output.schema.json",
+  "output_schema_sha256": "d6fdbe7f1c9cbfe0d774974b2525bafbbfcd38c8e5ea56da3c73159f76100bd9",
+  "semgrep": {
+    "application_commit": "0d974d6247f4e0ceb6dabf7e0947e320cf7f92a6",
+    "semgrep_version": "1.185.0",
+    "rule_set": "capstone-static-v1",
+    "rule_file": "backend/static_rules/rules.json",
+    "rule_file_sha256": "c97a95a960407fd00d5213222b86ccba448b8d3d8ea9efc6f980d71fb145b7d1",
+    "rule_count": 10,
+    "configured_model_defaults": {
+      "OpenAI": "gpt-6-luna",
+      "Anthropic": "claude-haiku-5-5",
+      "Gemini": "gemini-3.6-flash"
+    },
+    "snapshot_scope": "Source-code defaults only; process overrides and live model availability were not inspected."
+  },
+  "cases": [
+    {
+      "case_id": "PY-02",
+      "pr_number": 2,
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/2",
+      "head_sha": "db59d782318a1f720f09a279baf4c68e28c5022e",
+      "base_sha": "8cb6a3b175b3b5ab4dae0f7c60fe701f856eefba",
+      "merge_base_sha": "8cb6a3b175b3b5ab4dae0f7c60fe701f856eefba",
+      "source_files": [
+        "expression.py"
+      ],
+      "baseline_fixture_path": "evaluation/fixtures/PY-02/baseline/expression.py",
+      "head_fixture_path": "evaluation/fixtures/PY-02/head/expression.py",
+      "baseline_source_sha256": "84204c6c139eaf8fcdd4941736ea9877011c7537ad224e320100a5a97263e8ea",
+      "head_source_sha256": "bd9b3cb5309f4f059a51ac109c6b541519837d08d636493f87a2894bc5d58084",
+      "github_patch_sha256": "cc5d1fd49d119422cb6422bfbfb8bb976e670525d1aca5303205cb9e529bc3db",
+      "snapshot_path": "evaluation/pilot/snapshots/PY-02.json",
+      "snapshot_sha256": "195fc273bcc9fd0390fc41dfacd06dc2927a7fa3c7a924e9f91b40e87328ff9f",
+      "provider_payload_path": "evaluation/pilot/snapshots/PY-02.provider-payload.json",
+      "provider_payload_sha256": "b8cbbc8c8dcde72936b8535415d2efeb625760c26ed3d02f8e87077940c4c012",
+      "prepared_diff_characters": 155,
+      "static_input_path": "evaluation/pilot/snapshots/PY-02.static-input.json",
+      "static_input_sha256": "6179ae4a3ae932cfae2f940f7d8ae9c1b4ce2ab95919b1e014b15b89e4ca13e1",
+      "baseline_blob_sha": "a6b19e85a1aed2c4d244633f5ae92d822d48dd2a",
+      "head_blob_sha": "a8f38eb2df0ab754349e275f2b5c243f73c4abd8"
+    },
+    {
+      "case_id": "TS-03",
+      "pr_number": 4,
+      "pr_url": "https://github.com/krenares/ai-pr-review-test-cases/pull/4",
+      "head_sha": "459223e497b8dda767acaa0d1d3067dcf85647a7",
+      "base_sha": "1553b505a4d0aee3bc249dea92dfb36fae22c36e",
+      "merge_base_sha": "1553b505a4d0aee3bc249dea92dfb36fae22c36e",
+      "source_files": [
+        "order.ts"
+      ],
+      "baseline_fixture_path": "evaluation/fixtures/TS-03/baseline/order.ts",
+      "head_fixture_path": "evaluation/fixtures/TS-03/head/order.ts",
+      "baseline_source_sha256": "0556a0adc4229765c8a8d7336028c244ed483d9d89966437dd9b68322ab2f85f",
+      "head_source_sha256": "749cf470bd5d64ee613a3eee08dc5910f72f20adee2942d296f886cd935ad544",
+      "github_patch_sha256": "8af5686d244588cd5ab919c7861484d9a9d70137db2378ae7bd2bc8e79ba781b",
+      "snapshot_path": "evaluation/pilot/snapshots/TS-03.json",
+      "snapshot_sha256": "fb59c13533364ac78ef6cda364d30f8f658bffe2f16e8c1fab9bd0ed78856da7",
+      "provider_payload_path": "evaluation/pilot/snapshots/TS-03.provider-payload.json",
+      "provider_payload_sha256": "fbef72538760c054dd396f5913d937ab03af727bf61e9acc93aecd4e8f412f0b",
+      "prepared_diff_characters": 307,
+      "static_input_path": "evaluation/pilot/snapshots/TS-03.static-input.json",
+      "static_input_sha256": "d4c83f5ff5e64a12168baf0b08d36fab5c333b7db7977777203bac0d10c65a2b",
+      "baseline_blob_sha": "cf9c954313bd5006eaafb0bc4703fbd40e7af287",
+      "head_blob_sha": "6f948557b039f6f96044d15a134808651d29146c"
+    }
+  ],
+  "planned_analyzers": [
+    "OpenAI",
+    "Anthropic",
+    "Gemini",
+    "Semgrep"
+  ],
+  "planned_analyzer_jobs": 8,
+  "maximum_paid_provider_requests": 6,
+  "maximum_static_jobs": 2,
+  "maximum_semgrep_scan_subprocesses": 4,
+  "planned_execution_github_gets": 4,
+  "maximum_execution_external_http_requests": 10,
+  "automatic_retries": 0,
+  "paid_calls_executed": 0,
+  "static_jobs_executed": 0,
+  "database_writes_planned": 0,
+  "limits": {
+    "max_files": 1,
+    "max_diff_characters": 3000,
+    "provider_timeout_seconds": 30,
+    "output_generation_tokens_per_provider": 3000,
+    "provider_concurrency": 1,
+    "cooldown_seconds": 15
+  },
+  "proposed_models": {
+    "OpenAI": "gpt-6-luna",
+    "Anthropic": "claude-haiku-5-5",
+    "Gemini": "gemini-3.6-flash"
+  },
+  "models_status": "Local configured defaults only; actual accessibility/returned versions/billing not verified. Freeze explicit IDs in future execution approval.",
+  "ground_truth_sha256": "84d32a7a0c1d1674733e10e99c022d842020ea93892961b7c245664fab849369",
+  "result_schema_sha256": "a8c488687ec41f98cd57b46f918c565a8b2e5cf34fedabaab284d0bff060e69c"
+}
