@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pilot dry-run planning summary v1",
+  "description": "Local planning metadata only. Not an analyzer attempt, authorization, or completed evaluation evidence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record_type",
+    "execution_status",
+    "mode",
+    "cases",
+    "jobs",
+    "paid_requests",
+    "scans",
+    "request_reservations",
+    "reserved_spend_usd",
+    "dataset_verified",
+    "harness_hash",
+    "pilot_manifest_hash",
+    "live_ready",
+    "reason"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "record_type": {
+      "const": "planning_summary"
+    },
+    "execution_status": {
+      "const": "not_executed"
+    },
+    "mode": {
+      "const": "dry-run"
+    },
+    "cases": {
+      "const": [
+        "PY-02",
+        "TS-03"
+      ]
+    },
+    "jobs": {
+      "const": 8,
+      "description": "Planned jobs only; none executed."
+    },
+    "paid_requests": {
+      "const": 0
+    },
+    "scans": {
+      "const": 0
+    },
+    "request_reservations": {
+      "const": 0
+    },
+    "reserved_spend_usd": {
+      "const": "0"
+    },
+    "dataset_verified": {
+      "const": true
+    },
+    "harness_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "pilot_manifest_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "live_ready": {
+      "const": false
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    }
+  }
+}
