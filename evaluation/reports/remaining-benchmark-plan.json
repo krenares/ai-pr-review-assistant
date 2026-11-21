@@ -1,0 +1,327 @@
+{
+  "schema_version": "1.0",
+  "artifact_type": "remaining_benchmark_proposal",
+  "execution_authorized": false,
+  "prepared_date": "2026-11-20",
+  "remaining_case_ids": [
+    "PY-03",
+    "JS-01",
+    "JS-02",
+    "JS-03",
+    "TS-01",
+    "TS-02",
+    "JAVA-01",
+    "JAVA-02",
+    "JAVA-03",
+    "CS-01",
+    "CS-02",
+    "CS-03"
+  ],
+  "development_case_excluded": "PY-01",
+  "already_evaluated_fresh_cases": [
+    "PY-02",
+    "TS-03"
+  ],
+  "reference_composition": {
+    "defective_cases": 8,
+    "clean_controls": 4
+  },
+  "cases": [
+    {
+      "case_id": "PY-03",
+      "language": "Python",
+      "reference_classification": "clean_control",
+      "reference_category": "CleanControl",
+      "pr_number": 5,
+      "head_sha": "cdf48b9c86e99964a1c9ab5f148d1a049262ad7c",
+      "base_sha": "911bbf1c583c3ce0f30e3887d508946a10a971b1",
+      "merge_base_sha": "911bbf1c583c3ce0f30e3887d508946a10a971b1",
+      "head_source_sha256": "9876873743a43d205e80c2258be3e370dbfc5ca7f7f6ca39537c26de92380c00",
+      "baseline_source_sha256": "6cf2bdaf0134fba6a7dbdb0071f972c193f840e2b9a90aa2a701a08db93481af",
+      "canonical_diff_sha256": "c0083968c1ed1c75872b45270fd169064fa61999cb8f0cafd67f72014f7beb77"
+    },
+    {
+      "case_id": "JS-01",
+      "language": "JavaScript",
+      "reference_classification": "defect",
+      "reference_category": "Bug",
+      "pr_number": 6,
+      "head_sha": "f8be4b03ab63e89983b23b1ffae3ca0edffedf69",
+      "base_sha": "0eed7d7fdae7b70b8b4b3cd3eb8721f2fd25a8cb",
+      "merge_base_sha": "0eed7d7fdae7b70b8b4b3cd3eb8721f2fd25a8cb",
+      "head_source_sha256": "aa55b1811b18ba6f6434b9da713626e4d684346abbc9c1244bd941bb8ebf380e",
+      "baseline_source_sha256": "94c008e44b05a920c9414e5340b9491ba5bb7d1de6dff703ee914c0619f7644b",
+      "canonical_diff_sha256": "6bde8fb4b9c675f108ab7a06ee2f5eaf6c0305973dc7c88ef7072bacc711b030"
+    },
+    {
+      "case_id": "JS-02",
+      "language": "JavaScript",
+      "reference_classification": "defect",
+      "reference_category": "Security",
+      "pr_number": 7,
+      "head_sha": "c1c79a1982b5e790960cd37e838eea84169ceb60",
+      "base_sha": "ca37d374cd5a204cdf8143dcb7cb7f32b715f580",
+      "merge_base_sha": "ca37d374cd5a204cdf8143dcb7cb7f32b715f580",
+      "head_source_sha256": "45b24652a00773a9ba9d9bc1f73da9fcd6256d9e5926bbbd4a9e85cf3212e541",
+      "baseline_source_sha256": "eabe9458eb18ca6ac1f87ba03c153db342bdf7d8f949bb90537dd06c3008c663",
+      "canonical_diff_sha256": "8855accc4e1cac9b533caec209bad48ce5e98eb39ea0bcb5c23d9a87574d53f5"
+    },
+    {
+      "case_id": "JS-03",
+      "language": "JavaScript",
+      "reference_classification": "clean_control",
+      "reference_category": "CleanControl",
+      "pr_number": 8,
+      "head_sha": "155a56a942da0cc00895e03278dadaae5f2cfa2d",
+      "base_sha": "e84bceebb26f3b422bc1d25fadc206ceb44be6b0",
+      "merge_base_sha": "e84bceebb26f3b422bc1d25fadc206ceb44be6b0",
+      "head_source_sha256": "bcb139e5da6106234211ef419ab10da7106d80ba57e26c5c216ff25a51524db1",
+      "baseline_source_sha256": "16e7ed9c21c026b7971573519c60b62d51408972d2676c7fd1591289a5a53bb6",
+      "canonical_diff_sha256": "3ef182a47262407831b47d8bff32b5a2e0c68fa0f10044d1d84f65073b9554cd"
+    },
+    {
+      "case_id": "TS-01",
+      "language": "TypeScript",
+      "reference_classification": "defect",
+      "reference_category": "Bug",
+      "pr_number": 9,
+      "head_sha": "1d7cc0ff12397735c3954db5b386d0b4362ea05b",
+      "base_sha": "f8db17773b056c2dcd12c8aef4f945814c3941e6",
+      "merge_base_sha": "f8db17773b056c2dcd12c8aef4f945814c3941e6",
+      "head_source_sha256": "7e911549732a3084f6af6476cbb1e802cea2fcce096ddd743d11b805d155bc45",
+      "baseline_source_sha256": "8132ddc55af210548be2212a26a811ab90576b24845ab9b84dbc2620c7cad084",
+      "canonical_diff_sha256": "68963607f9a5a0a16ad45dacac356bca4dc1dd19d0fd09d7dc7e8649280c6d8f"
+    },
+    {
+      "case_id": "TS-02",
+      "language": "TypeScript",
+      "reference_classification": "defect",
+      "reference_category": "Maintainability",
+      "pr_number": 10,
+      "head_sha": "1e0fa79aaa4c32026abf9786ab8fd81e6024061f",
+      "base_sha": "db62c3834622c062633ef0a9c875bfb4ce2331e4",
+      "merge_base_sha": "db62c3834622c062633ef0a9c875bfb4ce2331e4",
+      "head_source_sha256": "674c6805f9dbe96ca8060d2802cad0ea3697e365b6f6e2e82c31bb1ec06882e3",
+      "baseline_source_sha256": "d3550ad8885dd59a524064793a0b95226aea6413d7fe17861068af1c7c209c6c",
+      "canonical_diff_sha256": "1fee80b224b82fdd48aa9de7ac94f98140995fe1e19579f0883d40d32538a8cf"
+    },
+    {
+      "case_id": "JAVA-01",
+      "language": "Java",
+      "reference_classification": "defect",
+      "reference_category": "Security",
+      "pr_number": 11,
+      "head_sha": "b38fba6bc327150e5e80839be6161c4d3e06285c",
+      "base_sha": "89fb2d4167c98c3c02e639385d5674edbff0d467",
+      "merge_base_sha": "89fb2d4167c98c3c02e639385d5674edbff0d467",
+      "head_source_sha256": "bd659f0155c51ec4cd6dac44ed5087bb706a9e131f0e0eefdca755c583a6044f",
+      "baseline_source_sha256": "881584e75a98fbcb5a39b027d5be6462632e258633d9cdab87f54b24dd9f0163",
+      "canonical_diff_sha256": "0f62866882c42ed214c10aa6ee73844f7fca9931e5a5a958ec965fce3521ba11"
+    },
+    {
+      "case_id": "JAVA-02",
+      "language": "Java",
+      "reference_classification": "defect",
+      "reference_category": "Maintainability",
+      "pr_number": 12,
+      "head_sha": "9005856a152fb50268762a2212586a627aa8d84d",
+      "base_sha": "b3a861c74ba27c21bb1edd6876bdb67f6608b9ca",
+      "merge_base_sha": "b3a861c74ba27c21bb1edd6876bdb67f6608b9ca",
+      "head_source_sha256": "17e7e03abe57533f2dfc2b4f4f5418fd531f5c9b535e7e7193e9dde0b44ec575",
+      "baseline_source_sha256": "0d258622654356a4296cc4879ebed6b1693a76f2e53fa7a2663f6ac16070e417",
+      "canonical_diff_sha256": "72a9d0f0031e3055029594c4a21dbb50b5345660d1a2d2b0f0fec3ed8b3ca2da"
+    },
+    {
+      "case_id": "JAVA-03",
+      "language": "Java",
+      "reference_classification": "clean_control",
+      "reference_category": "CleanControl",
+      "pr_number": 13,
+      "head_sha": "38a82ccd57898e90f9186e77592e52a9fd5fbdf9",
+      "base_sha": "d1aa461aa1c7c40d554b139493b65650b26a6449",
+      "merge_base_sha": "d1aa461aa1c7c40d554b139493b65650b26a6449",
+      "head_source_sha256": "b9d63b10a6ee76101920c7de7861f9962253d4bd6fec3692c33f939f386f521a",
+      "baseline_source_sha256": "5e27660f092e4ad664930bdb49c0501fa06dfdccc85c70ad4310f1e1f4002f10",
+      "canonical_diff_sha256": "8dd5c68f626fe10b457a4d3c1a0acf64da4a2619ccf5a239ee6ab15751403f09"
+    },
+    {
+      "case_id": "CS-01",
+      "language": "C#",
+      "reference_classification": "defect",
+      "reference_category": "Security",
+      "pr_number": 14,
+      "head_sha": "7156d882af26e4637060fca7164fe9ba5944f53f",
+      "base_sha": "932ec5c516b9546eb6e513bc0041b05630d4995f",
+      "merge_base_sha": "932ec5c516b9546eb6e513bc0041b05630d4995f",
+      "head_source_sha256": "061cf7eddf340d5ba7902b69c7cdb0d14c2f9098e0a742849bcbcd1aced1e231",
+      "baseline_source_sha256": "fbe6586f5a4afa118cdee6fba16f0f3bb9dfb37bd378888acf06619ae8f40652",
+      "canonical_diff_sha256": "2e43c49ea39eaf880009fe59d5a78fb9600c0fb3da6818a47ac2267d65e1fa6b"
+    },
+    {
+      "case_id": "CS-02",
+      "language": "C#",
+      "reference_classification": "defect",
+      "reference_category": "Bug",
+      "pr_number": 3,
+      "head_sha": "ee6caa165ab60cf728a3c5d37c716abeeca20477",
+      "base_sha": "fd3021bf4cba83485155261985a17b1d70902c58",
+      "merge_base_sha": "fd3021bf4cba83485155261985a17b1d70902c58",
+      "head_source_sha256": "955950d32a6b0964c61a5afd5b37c8093e6806f90f863e5aeec926f89063b503",
+      "baseline_source_sha256": "79906a99b0a3c7cf5a7f0982533ee4c6a026059a07a6169e8d73b97488e0acce",
+      "canonical_diff_sha256": "f9339e14350c72348d55377b70dea21bfd737e3363caff57371c09d2152148c1"
+    },
+    {
+      "case_id": "CS-03",
+      "language": "C#",
+      "reference_classification": "clean_control",
+      "reference_category": "CleanControl",
+      "pr_number": 15,
+      "head_sha": "76a2a9cd202b721adbc90b0a392687798872d503",
+      "base_sha": "748e0ebed58b0117d831bb7e31d9aa46ccaab315",
+      "merge_base_sha": "748e0ebed58b0117d831bb7e31d9aa46ccaab315",
+      "head_source_sha256": "294ba248a5faadc2fbcb01e8c24337d2e12ec47475e213b26d66186795f9d863",
+      "baseline_source_sha256": "3e9bd15f9e933e78c693605713005b27d58dc80c74131342543b862bf1dc1edd",
+      "canonical_diff_sha256": "7b42daeae3c9afaf50ed81caeee39caf079f16c67c62684e262981f47520d761"
+    }
+  ],
+  "batches": [
+    {
+      "batch_id": "remaining-1",
+      "case_ids": [
+        "JS-01",
+        "JS-03"
+      ],
+      "status": "proposed_not_authorized",
+      "maximum_provider_requests": 6,
+      "maximum_requests_per_provider": 2,
+      "maximum_static_jobs": 2,
+      "maximum_head_baseline_scans": 4,
+      "proposed_reservation_ceiling_usd": "0.10",
+      "conditional_conservative_reservations_usd": "0.07150",
+      "review_gate": "Validate all prior batch artifacts, reconcile failed/uncertain attempts, complete offline human adjudication, refresh prices and obtain separate next-batch authorization."
+    },
+    {
+      "batch_id": "remaining-2",
+      "case_ids": [
+        "CS-02",
+        "CS-03"
+      ],
+      "status": "proposed_not_authorized",
+      "maximum_provider_requests": 6,
+      "maximum_requests_per_provider": 2,
+      "maximum_static_jobs": 2,
+      "maximum_head_baseline_scans": 4,
+      "proposed_reservation_ceiling_usd": "0.10",
+      "conditional_conservative_reservations_usd": "0.07150",
+      "review_gate": "Validate all prior batch artifacts, reconcile failed/uncertain attempts, complete offline human adjudication, refresh prices and obtain separate next-batch authorization."
+    },
+    {
+      "batch_id": "remaining-3",
+      "case_ids": [
+        "JAVA-01",
+        "JAVA-03"
+      ],
+      "status": "proposed_not_authorized",
+      "maximum_provider_requests": 6,
+      "maximum_requests_per_provider": 2,
+      "maximum_static_jobs": 2,
+      "maximum_head_baseline_scans": 4,
+      "proposed_reservation_ceiling_usd": "0.10",
+      "conditional_conservative_reservations_usd": "0.07150",
+      "review_gate": "Validate all prior batch artifacts, reconcile failed/uncertain attempts, complete offline human adjudication, refresh prices and obtain separate next-batch authorization."
+    },
+    {
+      "batch_id": "remaining-4",
+      "case_ids": [
+        "JS-02",
+        "PY-03"
+      ],
+      "status": "proposed_not_authorized",
+      "maximum_provider_requests": 6,
+      "maximum_requests_per_provider": 2,
+      "maximum_static_jobs": 2,
+      "maximum_head_baseline_scans": 4,
+      "proposed_reservation_ceiling_usd": "0.10",
+      "conditional_conservative_reservations_usd": "0.07150",
+      "review_gate": "Validate all prior batch artifacts, reconcile failed/uncertain attempts, complete offline human adjudication, refresh prices and obtain separate next-batch authorization."
+    },
+    {
+      "batch_id": "remaining-5",
+      "case_ids": [
+        "TS-01",
+        "TS-02"
+      ],
+      "status": "proposed_not_authorized",
+      "maximum_provider_requests": 6,
+      "maximum_requests_per_provider": 2,
+      "maximum_static_jobs": 2,
+      "maximum_head_baseline_scans": 4,
+      "proposed_reservation_ceiling_usd": "0.10",
+      "conditional_conservative_reservations_usd": "0.07150",
+      "review_gate": "Validate all prior batch artifacts, reconcile failed/uncertain attempts, complete offline human adjudication, refresh prices and obtain separate next-batch authorization."
+    },
+    {
+      "batch_id": "remaining-6",
+      "case_ids": [
+        "CS-01",
+        "JAVA-02"
+      ],
+      "status": "proposed_not_authorized",
+      "maximum_provider_requests": 6,
+      "maximum_requests_per_provider": 2,
+      "maximum_static_jobs": 2,
+      "maximum_head_baseline_scans": 4,
+      "proposed_reservation_ceiling_usd": "0.10",
+      "conditional_conservative_reservations_usd": "0.07150",
+      "review_gate": "Validate all prior batch artifacts, reconcile failed/uncertain attempts, complete offline human adjudication, refresh prices and obtain separate next-batch authorization."
+    }
+  ],
+  "maximum_additional_provider_requests": 36,
+  "maximum_additional_static_jobs": 12,
+  "maximum_additional_head_baseline_scans": 24,
+  "conditional_total_reservations_usd": "0.42900",
+  "sum_of_proposed_batch_ceilings_usd": "0.60",
+  "pricing_scenario": {
+    "as_of_utc": "2026-11-20T03:31:41.961707+00:00",
+    "status": "historical_pilot_rates_for_planning_only_not_fresh_authorization",
+    "models": {
+      "OpenAI": "gpt-6-luna",
+      "Anthropic": "claude-haiku-5-5",
+      "Gemini": "gemini-3.6-flash"
+    },
+    "maximum_input_tokens_per_request": 20000,
+    "maximum_generation_tokens_per_request": 3000,
+    "maximum_input_output_usd_per_million": {
+      "OpenAI": [
+        "0.125",
+        "0.50"
+      ],
+      "Anthropic": [
+        "0.20",
+        "0.50"
+      ],
+      "Gemini": [
+        "0.75",
+        "3.75"
+      ]
+    },
+    "must_refresh_before_each_batch": true,
+    "formula": "12 * sum_provider((20000 * maximum_input_rate + 3000 * output_rate)/1000000)",
+    "actual_future_cost": null
+  },
+  "future_metrics": null,
+  "implementation_status": "Not executable with the current two-case-only pilot harness. A separately reviewed and tested extension, new sealed batch inputs and cross-batch durable accounting are prerequisites. Do not alter or reset pilot-1.",
+  "safety": {
+    "automatic_retries": 0,
+    "fallback_models": false,
+    "continuations": false,
+    "provider_concurrency": 1,
+    "cooldown_seconds": 15,
+    "provider_timeout_seconds": 30,
+    "max_files_per_ai_request": 1,
+    "max_diff_characters": 3000,
+    "ground_truth_sent_to_analyzers": false,
+    "production_flags_enabled": false,
+    "write_postgresql": false
+  }
+}

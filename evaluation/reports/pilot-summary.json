@@ -1,0 +1,455 @@
+{
+  "schema_version": "1.0",
+  "artifact_type": "sanitized_approved_pilot_summary",
+  "run_id": "pilot-1",
+  "report_date": "2026-11-20",
+  "approval_date": "2026-11-20",
+  "reviewer_role": "project_owner",
+  "independent_expert_validation": false,
+  "application_head": "534a827bdab12ce2a2dad742539380278ac681de",
+  "frozen_dataset_commit": "8cbf94135099cf8c8e10115bc425068405936ffd",
+  "case_ids": [
+    "PY-02",
+    "TS-03"
+  ],
+  "models": {
+    "OpenAI": "gpt-6-luna",
+    "Anthropic": "claude-haiku-5-5",
+    "Gemini": "gemini-3.6-flash"
+  },
+  "semgrep": {
+    "semgrep_version": "1.185.0",
+    "rule_set": "capstone-static-v1",
+    "rule_file_sha256": "c97a95a960407fd00d5213222b86ccba448b8d3d8ea9efc6f980d71fb145b7d1"
+  },
+  "analyzers": {
+    "OpenAI": {
+      "scoring_inputs": [
+        {
+          "case_id": "PY-02",
+          "evaluable": true,
+          "expected_defect_ids": [
+            "PY-02-D1"
+          ],
+          "findings": [
+            {
+              "finding_id": "head-0",
+              "verdict": "TP",
+              "matched_defect_ids": [
+                "PY-02-D1"
+              ]
+            }
+          ]
+        },
+        {
+          "case_id": "TS-03",
+          "evaluable": true,
+          "expected_defect_ids": [],
+          "findings": []
+        }
+      ],
+      "approved_outcomes": {
+        "PY-02": "TP",
+        "TS-03": "TN_case"
+      },
+      "results": {
+        "detection_counts": {
+          "TP": 1,
+          "FP": 0,
+          "FN": 0
+        },
+        "clean_case_counts": {
+          "TN_case": 1,
+          "FP_flagged_clean_cases": 0
+        },
+        "case_confusion_matrix": {
+          "TP_case": 1,
+          "FN_case": 0,
+          "TN_case": 1,
+          "FP_case": 0
+        },
+        "excluded_case_ids": [],
+        "metrics": {
+          "precision": {
+            "value": 1.0,
+            "numerator": 1,
+            "denominator": 1,
+            "formula": "TP/(TP+FP)",
+            "status": "defined"
+          },
+          "recall": {
+            "value": 1.0,
+            "numerator": 1,
+            "denominator": 1,
+            "formula": "TP/(TP+FN)",
+            "status": "defined"
+          },
+          "f1": {
+            "value": 1.0,
+            "numerator": 2,
+            "denominator": 2,
+            "formula": "2TP/(2TP+FP+FN)",
+            "status": "defined"
+          },
+          "clean_control_false_positive_rate": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 1,
+            "formula": "FP_flagged_clean_cases/evaluated_clean_cases",
+            "status": "defined"
+          },
+          "case_specificity": {
+            "value": 1.0,
+            "numerator": 1,
+            "denominator": 1,
+            "formula": "TN_case/(TN_case+FP_flagged_clean_cases)",
+            "status": "defined"
+          }
+        }
+      },
+      "performance": {
+        "attempt_count": 2,
+        "duration_total_seconds": 5.31164529199998,
+        "duration_average_seconds": 2.65582264599999,
+        "input_tokens_total": 1123,
+        "output_tokens_total": 161,
+        "response_tokens_total": 161,
+        "thinking_tokens_total": 0,
+        "total_tokens": 1284,
+        "estimated_api_cost_usd": "0.000220875",
+        "cost_status": "conservative_usage_based_estimate_not_invoice",
+        "provider_requests": 2,
+        "scanner_invocations": 0
+      }
+    },
+    "Anthropic": {
+      "scoring_inputs": [
+        {
+          "case_id": "PY-02",
+          "evaluable": true,
+          "expected_defect_ids": [
+            "PY-02-D1"
+          ],
+          "findings": [
+            {
+              "finding_id": "head-0",
+              "verdict": "TP",
+              "matched_defect_ids": [
+                "PY-02-D1"
+              ]
+            }
+          ]
+        },
+        {
+          "case_id": "TS-03",
+          "evaluable": true,
+          "expected_defect_ids": [],
+          "findings": []
+        }
+      ],
+      "approved_outcomes": {
+        "PY-02": "TP",
+        "TS-03": "TN_case"
+      },
+      "results": {
+        "detection_counts": {
+          "TP": 1,
+          "FP": 0,
+          "FN": 0
+        },
+        "clean_case_counts": {
+          "TN_case": 1,
+          "FP_flagged_clean_cases": 0
+        },
+        "case_confusion_matrix": {
+          "TP_case": 1,
+          "FN_case": 0,
+          "TN_case": 1,
+          "FP_case": 0
+        },
+        "excluded_case_ids": [],
+        "metrics": {
+          "precision": {
+            "value": 1.0,
+            "numerator": 1,
+            "denominator": 1,
+            "formula": "TP/(TP+FP)",
+            "status": "defined"
+          },
+          "recall": {
+            "value": 1.0,
+            "numerator": 1,
+            "denominator": 1,
+            "formula": "TP/(TP+FN)",
+            "status": "defined"
+          },
+          "f1": {
+            "value": 1.0,
+            "numerator": 2,
+            "denominator": 2,
+            "formula": "2TP/(2TP+FP+FN)",
+            "status": "defined"
+          },
+          "clean_control_false_positive_rate": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 1,
+            "formula": "FP_flagged_clean_cases/evaluated_clean_cases",
+            "status": "defined"
+          },
+          "case_specificity": {
+            "value": 1.0,
+            "numerator": 1,
+            "denominator": 1,
+            "formula": "TN_case/(TN_case+FP_flagged_clean_cases)",
+            "status": "defined"
+          }
+        }
+      },
+      "performance": {
+        "attempt_count": 2,
+        "duration_total_seconds": 6.759013792000019,
+        "duration_average_seconds": 3.3795068960000094,
+        "input_tokens_total": 2853,
+        "output_tokens_total": 559,
+        "response_tokens_total": 559,
+        "thinking_tokens_total": null,
+        "total_tokens": 3412,
+        "estimated_api_cost_usd": "0.0008501",
+        "cost_status": "conservative_usage_based_estimate_not_invoice",
+        "provider_requests": 2,
+        "scanner_invocations": 0
+      }
+    },
+    "Gemini": {
+      "scoring_inputs": [
+        {
+          "case_id": "PY-02",
+          "evaluable": true,
+          "expected_defect_ids": [
+            "PY-02-D1"
+          ],
+          "findings": [
+            {
+              "finding_id": "head-0",
+              "verdict": "TP",
+              "matched_defect_ids": [
+                "PY-02-D1"
+              ]
+            }
+          ]
+        },
+        {
+          "case_id": "TS-03",
+          "evaluable": true,
+          "expected_defect_ids": [],
+          "findings": []
+        }
+      ],
+      "approved_outcomes": {
+        "PY-02": "TP",
+        "TS-03": "TN_case"
+      },
+      "results": {
+        "detection_counts": {
+          "TP": 1,
+          "FP": 0,
+          "FN": 0
+        },
+        "clean_case_counts": {
+          "TN_case": 1,
+          "FP_flagged_clean_cases": 0
+        },
+        "case_confusion_matrix": {
+          "TP_case": 1,
+          "FN_case": 0,
+          "TN_case": 1,
+          "FP_case": 0
+        },
+        "excluded_case_ids": [],
+        "metrics": {
+          "precision": {
+            "value": 1.0,
+            "numerator": 1,
+            "denominator": 1,
+            "formula": "TP/(TP+FP)",
+            "status": "defined"
+          },
+          "recall": {
+            "value": 1.0,
+            "numerator": 1,
+            "denominator": 1,
+            "formula": "TP/(TP+FN)",
+            "status": "defined"
+          },
+          "f1": {
+            "value": 1.0,
+            "numerator": 2,
+            "denominator": 2,
+            "formula": "2TP/(2TP+FP+FN)",
+            "status": "defined"
+          },
+          "clean_control_false_positive_rate": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 1,
+            "formula": "FP_flagged_clean_cases/evaluated_clean_cases",
+            "status": "defined"
+          },
+          "case_specificity": {
+            "value": 1.0,
+            "numerator": 1,
+            "denominator": 1,
+            "formula": "TN_case/(TN_case+FP_flagged_clean_cases)",
+            "status": "defined"
+          }
+        }
+      },
+      "performance": {
+        "attempt_count": 2,
+        "duration_total_seconds": 8.34798945800003,
+        "duration_average_seconds": 4.173994729000015,
+        "input_tokens_total": 755,
+        "output_tokens_total": 265,
+        "response_tokens_total": 265,
+        "thinking_tokens_total": null,
+        "total_tokens": 1020,
+        "estimated_api_cost_usd": "0.00156000",
+        "cost_status": "conservative_usage_based_estimate_not_invoice",
+        "provider_requests": 2,
+        "scanner_invocations": 0
+      }
+    },
+    "Semgrep": {
+      "scoring_inputs": [
+        {
+          "case_id": "PY-02",
+          "evaluable": true,
+          "expected_defect_ids": [
+            "PY-02-D1"
+          ],
+          "findings": [
+            {
+              "finding_id": "head-0",
+              "verdict": "TP",
+              "matched_defect_ids": [
+                "PY-02-D1"
+              ]
+            }
+          ]
+        },
+        {
+          "case_id": "TS-03",
+          "evaluable": true,
+          "expected_defect_ids": [],
+          "findings": []
+        }
+      ],
+      "approved_outcomes": {
+        "PY-02": "TP",
+        "TS-03": "TN_case"
+      },
+      "results": {
+        "detection_counts": {
+          "TP": 1,
+          "FP": 0,
+          "FN": 0
+        },
+        "clean_case_counts": {
+          "TN_case": 1,
+          "FP_flagged_clean_cases": 0
+        },
+        "case_confusion_matrix": {
+          "TP_case": 1,
+          "FN_case": 0,
+          "TN_case": 1,
+          "FP_case": 0
+        },
+        "excluded_case_ids": [],
+        "metrics": {
+          "precision": {
+            "value": 1.0,
+            "numerator": 1,
+            "denominator": 1,
+            "formula": "TP/(TP+FP)",
+            "status": "defined"
+          },
+          "recall": {
+            "value": 1.0,
+            "numerator": 1,
+            "denominator": 1,
+            "formula": "TP/(TP+FN)",
+            "status": "defined"
+          },
+          "f1": {
+            "value": 1.0,
+            "numerator": 2,
+            "denominator": 2,
+            "formula": "2TP/(2TP+FP+FN)",
+            "status": "defined"
+          },
+          "clean_control_false_positive_rate": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 1,
+            "formula": "FP_flagged_clean_cases/evaluated_clean_cases",
+            "status": "defined"
+          },
+          "case_specificity": {
+            "value": 1.0,
+            "numerator": 1,
+            "denominator": 1,
+            "formula": "TN_case/(TN_case+FP_flagged_clean_cases)",
+            "status": "defined"
+          }
+        }
+      },
+      "performance": {
+        "attempt_count": 2,
+        "duration_total_seconds": 8.045674542000029,
+        "duration_average_seconds": 4.022837271000014,
+        "input_tokens_total": null,
+        "output_tokens_total": null,
+        "response_tokens_total": null,
+        "thinking_tokens_total": null,
+        "total_tokens": null,
+        "estimated_api_cost_usd": null,
+        "cost_status": "not_applicable_local_scanner_compute_cost_unmeasured",
+        "provider_requests": 0,
+        "scanner_invocations": 4
+      }
+    }
+  },
+  "accounting": {
+    "original_pilot_provider_requests": 6,
+    "original_pilot_scanner_invocations": 4,
+    "conservative_usage_based_api_estimate_usd": "0.002630975",
+    "actual_provider_invoice_total_usd": null,
+    "consumed_reservations_usd": "0.07150",
+    "remaining_reservation_capacity_usd": "0.92850",
+    "new_requests": 0,
+    "new_scans": 0,
+    "new_reservations": 0
+  },
+  "scoring_source_sha256": "f7aa7503bd9e0a2c6e89c07308c24baf3cdf19ed80c82c24b1c9f1ec0cc73709",
+  "evidence_note": "Derived approved outcomes and aggregate measurements only. Original findings, approvals, ledgers and request evidence remain private; this sanitized export cannot independently prove provider execution.",
+  "scope": "One reference defect and one clean control per analyzer. Project-owner-reviewed; not independent expert validation.",
+  "qualifications": [
+    "AI severity Critical overstates frozen High without invalidating the approved matches.",
+    "Semgrep retains raw WARNING and normalized High.",
+    "OpenAI locates added head line; Anthropic and Gemini reference removed baseline line.",
+    "Gemini literal_eval alternative is not independently contract-preserving; float reversion is.",
+    "No numeric explanation/remediation scores assigned; Anthropic observations are grounded in its actual saved float recommendation.",
+    "Gemini remote-deployment assumption was not independently demonstrated."
+  ],
+  "limitations": [
+    "Two cases, no repetitions; no inference of broad accuracy or ranking.",
+    "Project-owner adjudication and ground truth, not independent expert security validation.",
+    "AI diff inputs and static full-file baseline/head inputs differ.",
+    "Frozen rules were development-selected; model aliases do not pin immutable weights.",
+    "Service/harness job durations differ from pure provider API latency and exclude between-job cooldown.",
+    "API estimates use conservative maximum cache/reasoning rates, not verified invoices or total local compute cost.",
+    "Missing thinking metadata remains null, never inferred as zero.",
+    "Severity overstatement, baseline-line references and conditional remediation are retained independently of TP classification."
+  ]
+}
