@@ -8,6 +8,7 @@ from harness.core import ROOT,FrozenInputs,Authorization,SafetyError,require,rea
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--batch',choices=['remaining-'+str(i) for i in range(1,7)])
     parser.add_argument('--execute',action='store_true')
     parser.add_argument('--authorization-template',action='store_true')
     parser.add_argument('--inspect-state',action='store_true')
@@ -15,6 +16,9 @@ def main():
     parser.add_argument('--run-id',default='pilot-1')
     args=parser.parse_args()
     try:
+        if args.batch:
+            from harness.batch_cli import main as batch_main
+            return batch_main(args)
         frozen=FrozenInputs()
         if args.inspect_state:
             path=ROOT/'evaluation/.runs/pilot-1/ledger.json'

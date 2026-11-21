@@ -1,0 +1,1311 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Remaining benchmark batch analyzer attempt v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_id",
+    "job_id",
+    "case_id",
+    "analyzer",
+    "attempt",
+    "dataset_commit",
+    "dataset_manifest_sha256",
+    "ground_truth_sha256",
+    "pr_url",
+    "expected_head_sha",
+    "expected_base_sha",
+    "analyzed_head_sha",
+    "analyzed_baseline_sha",
+    "input_snapshot_sha256",
+    "provider_payload_sha256",
+    "instruction_sha256",
+    "output_schema_sha256",
+    "sdk_versions",
+    "requested_model",
+    "returned_model",
+    "engine_version",
+    "rules_sha256",
+    "status",
+    "revision_binding",
+    "finding_surface",
+    "summary",
+    "findings",
+    "coverage",
+    "timing",
+    "usage",
+    "cost",
+    "request_accounting",
+    "safe_error",
+    "adjudication",
+    "batch_id",
+    "campaign_id",
+    "batch_manifest_sha256",
+    "campaign_manifest_sha256",
+    "research_plan_commit",
+    "harness_sha256"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "2.0"
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "job_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "case_id": {
+      "enum": [
+        "PY-03",
+        "JS-01",
+        "JS-02",
+        "JS-03",
+        "TS-01",
+        "TS-02",
+        "JAVA-01",
+        "JAVA-02",
+        "JAVA-03",
+        "CS-01",
+        "CS-02",
+        "CS-03"
+      ]
+    },
+    "analyzer": {
+      "enum": [
+        "OpenAI",
+        "Anthropic",
+        "Gemini",
+        "Semgrep"
+      ]
+    },
+    "attempt": {
+      "const": 1
+    },
+    "dataset_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "dataset_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "ground_truth_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "pr_url": {
+      "enum": [
+        "https://github.com/krenares/ai-pr-review-test-cases/pull/5",
+        "https://github.com/krenares/ai-pr-review-test-cases/pull/6",
+        "https://github.com/krenares/ai-pr-review-test-cases/pull/7",
+        "https://github.com/krenares/ai-pr-review-test-cases/pull/8",
+        "https://github.com/krenares/ai-pr-review-test-cases/pull/9",
+        "https://github.com/krenares/ai-pr-review-test-cases/pull/10",
+        "https://github.com/krenares/ai-pr-review-test-cases/pull/11",
+        "https://github.com/krenares/ai-pr-review-test-cases/pull/12",
+        "https://github.com/krenares/ai-pr-review-test-cases/pull/13",
+        "https://github.com/krenares/ai-pr-review-test-cases/pull/14",
+        "https://github.com/krenares/ai-pr-review-test-cases/pull/3",
+        "https://github.com/krenares/ai-pr-review-test-cases/pull/15"
+      ]
+    },
+    "expected_head_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "expected_base_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "analyzed_head_sha": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "analyzed_baseline_sha": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "input_snapshot_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "provider_payload_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "instruction_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "output_schema_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "sdk_versions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "requested_model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "returned_model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "engine_version": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "rules_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "status": {
+      "enum": [
+        "planned",
+        "reserved",
+        "completed",
+        "partial",
+        "failed",
+        "timeout",
+        "invalid_response",
+        "blocked",
+        "unknown_outcome",
+        "skipped"
+      ]
+    },
+    "revision_binding": {
+      "enum": [
+        "not_verified",
+        "verified_frozen_replay_with_transport_capture"
+      ]
+    },
+    "finding_surface": {
+      "enum": [
+        "application_service_output",
+        "provider_structured_pre_filter"
+      ]
+    },
+    "summary": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "findings": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "finding_id",
+          "original_id",
+          "revision_side",
+          "file_path",
+          "rule_id",
+          "severity",
+          "original_severity",
+          "category",
+          "title",
+          "explanation",
+          "recommendation",
+          "location"
+        ],
+        "properties": {
+          "finding_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "original_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision_side": {
+            "enum": [
+              "head",
+              "baseline"
+            ]
+          },
+          "file_path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rule_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "severity": {
+            "enum": [
+              "Critical",
+              "High",
+              "Medium",
+              "Low",
+              null
+            ]
+          },
+          "original_severity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "recommendation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "coordinate_system",
+              "diff_line",
+              "start_line",
+              "end_line",
+              "start_column",
+              "end_column"
+            ],
+            "properties": {
+              "coordinate_system": {
+                "enum": [
+                  "source_file",
+                  "patch_position",
+                  "unknown"
+                ]
+              },
+              "diff_line": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              },
+              "start_line": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              },
+              "end_line": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              },
+              "start_column": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              },
+              "end_column": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "analyzed_paths",
+        "skipped_files",
+        "baseline_status",
+        "partial",
+        "warnings",
+        "declared_service_coverage"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "full",
+            "partial",
+            "unknown",
+            "unavailable",
+            "not_run"
+          ]
+        },
+        "analyzed_paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "skipped_files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "file_path",
+              "reason"
+            ],
+            "properties": {
+              "file_path": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "baseline_status": {
+          "enum": [
+            "available",
+            "unavailable",
+            "not_applicable",
+            "not_run"
+          ]
+        },
+        "partial": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "declared_service_coverage": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      }
+    },
+    "timing": {
+      "type": "object",
+      "required": [
+        "started_at_utc",
+        "ended_at_utc",
+        "duration_seconds"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "started_at_utc": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ended_at_utc": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "duration_seconds": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "input_tokens",
+        "output_tokens",
+        "response_tokens",
+        "thinking_tokens",
+        "total_tokens",
+        "cached_input_tokens",
+        "cache_creation_input_tokens",
+        "output_includes_thinking",
+        "notes"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "provider_response",
+            "service_aggregate",
+            "unavailable",
+            "not_applicable"
+          ]
+        },
+        "input_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "response_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "thinking_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "total_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cached_input_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cache_creation_input_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "output_includes_thinking": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "estimate",
+        "currency",
+        "pricing_source",
+        "pricing_as_of",
+        "calculation_notes"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "unavailable",
+            "verified_estimate",
+            "not_applicable"
+          ]
+        },
+        "estimate": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pricing_source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pricing_as_of": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "calculation_notes": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "verified_estimate"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "estimate": {
+                "type": "number",
+                "minimum": 0
+              },
+              "currency": {
+                "type": "string",
+                "minLength": 1
+              },
+              "pricing_source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "pricing_as_of": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "estimate": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "request_accounting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reserved_before_dispatch",
+        "provider_http_attempts",
+        "semgrep_scan_subprocesses",
+        "github_gets",
+        "provider_request_id",
+        "automatic_retries"
+      ],
+      "properties": {
+        "reserved_before_dispatch": {
+          "type": "boolean"
+        },
+        "provider_http_attempts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "semgrep_scan_subprocesses": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "github_gets": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "provider_request_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "automatic_retries": {
+          "const": 0
+        }
+      }
+    },
+    "safe_error": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "category",
+        "http_status",
+        "message"
+      ],
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "http_status": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 100,
+          "maximum": 599
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "adjudication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reviewer",
+        "matches",
+        "notes"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "not_reviewed",
+            "reviewed"
+          ]
+        },
+        "reviewer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "matches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "finding_id",
+              "ground_truth_defect_id",
+              "decision",
+              "rationale"
+            ],
+            "properties": {
+              "finding_id": {
+                "type": "string"
+              },
+              "ground_truth_defect_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "decision": {
+                "enum": [
+                  "TP",
+                  "FP",
+                  "duplicate",
+                  "pre_existing",
+                  "disputed"
+                ]
+              },
+              "rationale": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "batch_id": {
+      "enum": [
+        "remaining-1",
+        "remaining-2",
+        "remaining-3",
+        "remaining-4",
+        "remaining-5",
+        "remaining-6"
+      ]
+    },
+    "campaign_id": {
+      "const": "remaining-v1"
+    },
+    "batch_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "campaign_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "research_plan_commit": {
+      "const": "3e01d1bd49013a3a089c863d05bce8b14f86c51f"
+    },
+    "harness_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "completed",
+              "partial"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "finding_id",
+                "original_id",
+                "revision_side",
+                "file_path",
+                "rule_id",
+                "severity",
+                "original_severity",
+                "category",
+                "title",
+                "explanation",
+                "recommendation",
+                "location"
+              ],
+              "properties": {
+                "finding_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "original_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "revision_side": {
+                  "enum": [
+                    "head",
+                    "baseline"
+                  ]
+                },
+                "file_path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "rule_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "severity": {
+                  "enum": [
+                    "Critical",
+                    "High",
+                    "Medium",
+                    "Low",
+                    null
+                  ]
+                },
+                "original_severity": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "category": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "explanation": {
+                  "type": "string"
+                },
+                "recommendation": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "location": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "coordinate_system",
+                    "diff_line",
+                    "start_line",
+                    "end_line",
+                    "start_column",
+                    "end_column"
+                  ],
+                  "properties": {
+                    "coordinate_system": {
+                      "enum": [
+                        "source_file",
+                        "patch_position",
+                        "unknown"
+                      ]
+                    },
+                    "diff_line": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1
+                    },
+                    "start_line": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1
+                    },
+                    "end_line": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1
+                    },
+                    "start_column": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1
+                    },
+                    "end_column": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "analyzed_head_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "input_snapshot_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "revision_binding": {
+            "const": "verified_frozen_replay_with_transport_capture"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "planned",
+              "reserved",
+              "failed",
+              "timeout",
+              "invalid_response",
+              "blocked",
+              "unknown_outcome",
+              "skipped"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "findings": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "case_id": {
+            "const": "PY-03"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "pr_url": {
+            "const": "https://github.com/krenares/ai-pr-review-test-cases/pull/5"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "case_id": {
+            "const": "JS-01"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "pr_url": {
+            "const": "https://github.com/krenares/ai-pr-review-test-cases/pull/6"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "case_id": {
+            "const": "JS-02"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "pr_url": {
+            "const": "https://github.com/krenares/ai-pr-review-test-cases/pull/7"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "case_id": {
+            "const": "JS-03"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "pr_url": {
+            "const": "https://github.com/krenares/ai-pr-review-test-cases/pull/8"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "case_id": {
+            "const": "TS-01"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "pr_url": {
+            "const": "https://github.com/krenares/ai-pr-review-test-cases/pull/9"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "case_id": {
+            "const": "TS-02"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "pr_url": {
+            "const": "https://github.com/krenares/ai-pr-review-test-cases/pull/10"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "case_id": {
+            "const": "JAVA-01"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "pr_url": {
+            "const": "https://github.com/krenares/ai-pr-review-test-cases/pull/11"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "case_id": {
+            "const": "JAVA-02"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "pr_url": {
+            "const": "https://github.com/krenares/ai-pr-review-test-cases/pull/12"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "case_id": {
+            "const": "JAVA-03"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "pr_url": {
+            "const": "https://github.com/krenares/ai-pr-review-test-cases/pull/13"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "case_id": {
+            "const": "CS-01"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "pr_url": {
+            "const": "https://github.com/krenares/ai-pr-review-test-cases/pull/14"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "case_id": {
+            "const": "CS-02"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "pr_url": {
+            "const": "https://github.com/krenares/ai-pr-review-test-cases/pull/3"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "case_id": {
+            "const": "CS-03"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "pr_url": {
+            "const": "https://github.com/krenares/ai-pr-review-test-cases/pull/15"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "batch_id": {
+            "const": "remaining-1"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "case_id": {
+            "enum": [
+              "JS-01",
+              "JS-03"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "batch_id": {
+            "const": "remaining-2"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "case_id": {
+            "enum": [
+              "CS-02",
+              "CS-03"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "batch_id": {
+            "const": "remaining-3"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "case_id": {
+            "enum": [
+              "JAVA-01",
+              "JAVA-03"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "batch_id": {
+            "const": "remaining-4"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "case_id": {
+            "enum": [
+              "JS-02",
+              "PY-03"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "batch_id": {
+            "const": "remaining-5"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "case_id": {
+            "enum": [
+              "TS-01",
+              "TS-02"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "batch_id": {
+            "const": "remaining-6"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "case_id": {
+            "enum": [
+              "CS-01",
+              "JAVA-02"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -4,10 +4,10 @@ import subprocess
 from .core import ROOT, harness_hash, require
 
 
-def validate_summary(summary):
+def validate_summary(summary,schema_path='evaluation/pilot/dry_run_summary.schema.json'):
     command = [ROOT / 'backend/.tools/semgrep/bin/python', '-B',
                ROOT / 'evaluation/pilot/harness/validate_record.py',
-               ROOT / 'evaluation/pilot/dry_run_summary.schema.json']
+               ROOT / schema_path]
     result = subprocess.run([str(part) for part in command],
                             input=json.dumps(summary).encode(), capture_output=True,
                             timeout=10, env={'PATH': '/usr/bin:/bin', 'LANG': 'C',

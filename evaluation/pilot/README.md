@@ -90,3 +90,7 @@ Before first live approval: review this code/tests, confirm exact current model 
 ## Offline verification status
 
 The complete harness suite has 54 passing tests, including five planning-contract regressions. All 217 backend tests pass with zero skips, including four embedded local synthetic Semgrep integration tests (no benchmark scans). All 69 frontend tests, TypeScript checks and production build pass. The offline dataset validator, schema-validated default planning summary and state inspection pass. No live ledger or valid authorization was created. No provider/GitHub request or benchmark scan was made. These counts are software-test outcomes, not benchmark accuracy results. See [readiness_audit.md](readiness_audit.md) for scope, pricing evidence and remaining live prerequisites.
+
+## Step 14.7A — selected remaining batches
+
+The same CLI now accepts `--batch remaining-1` through `remaining-6`, one at a time and dry-run by default. See [batch operating instructions](../batches/README.txt). The profile reuses the existing runner, provider transport gates and scanner adapter, adds sealed local source replays and a single durable cross-batch campaign journal, and uses new v2 result/planning schemas. The original pilot schemas, completed private evidence and `pilot-1` ledger are not rewritten or reset. Every batch needs its own explicit authorization and readiness audit; no remaining case has been authorized or executed by this implementation.

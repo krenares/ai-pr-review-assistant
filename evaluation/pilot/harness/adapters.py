@@ -108,6 +108,7 @@ class CaptureTransport(httpx2.AsyncBaseTransport):
         atomic(self.ledger.directory/(self.job+'.dispatch.json'),self.evidence)
         from datetime import datetime,timezone
         require(datetime.now(timezone.utc)<self.auth.expires,'Approval expired before dispatch')
+        if hasattr(self.auth,'validate_dispatch'):self.auth.validate_dispatch()
         self.ledger.dispatch(self.job)
         response=await self.delegate.handle_async_request(request)
         self.http_status=response.status_code
@@ -163,7 +164,7 @@ class FrozenSource:
     def __init__(self,case):self.case=case
     async def fetch(self,url):
         c=self.case;meta=c['meta'];require(url==meta['pr_url'])
-        rows=[StaticFileCoverage(file_path=path,change_status='modified',language='Python' if path.endswith('.py') else 'TypeScript',revision_side=side,analysis_revision=revision,status='analyzed',content_sha256=digest(text.encode()))
+        rows=[StaticFileCoverage(file_path=path,change_status='modified',language={'.py':'Python','.js':'JavaScript','.ts':'TypeScript','.java':'Java','.cs':'C#'}[Path(path).suffix],revision_side=side,analysis_revision=revision,status='analyzed',content_sha256=digest(text.encode()))
               for side,key,revision in [('head','head_files',meta['head_sha']),('baseline','baseline_files',meta['merge_base_sha'])] for path,text in c['static'][key].items()]
         return SourceSnapshot(repository='krenares/ai-pr-review-test-cases',pr_number=meta['pr_number'],head_repository='krenares/ai-pr-review-test-cases',head_sha=meta['head_sha'],base_sha=meta['base_sha'],baseline_sha=meta['merge_base_sha'],changed_files=1,files_not_retrieved=0,files=rows,head_sources=c['static']['head_files'].copy(),baseline_sources=c['static']['baseline_files'].copy())
 

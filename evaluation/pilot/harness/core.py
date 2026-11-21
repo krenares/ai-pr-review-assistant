@@ -101,6 +101,11 @@ class FrozenInputs:
                 require(static[key][file['filename']].encode()==raw and digest(raw)==c[side+'_source_sha256'])
                 require(hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()==c[side+'_blob_sha'])
             self.cases[cid]=dict(meta=c,pr=pr,payload=payload,static=static)
+    def revalidate(self):
+        fresh=FrozenInputs(self.root)
+        require(fresh.manifest_hash==self.manifest_hash,'Frozen input drift')
+        return fresh
+
     def bytes(self,path):
         p=checked_path(self.root,path)
         raw=p.read_bytes()
@@ -139,7 +144,7 @@ class Authorization:
         try: expires=datetime.fromisoformat(data['expires_at_utc'])
         except (ValueError,KeyError):raise SafetyError('Invalid approval expiry') from None
         require(expires.tzinfo is not None and 0<(expires-clock).total_seconds()<=86400,'Approval expired or overlong')
-        require(data.get('case_ids')==list(CASES) and data.get('analyzers')==list(ANALYZERS))
+        require(data.get('case_ids')==list(getattr(frozen,'case_ids',CASES)) and data.get('analyzers')==list(ANALYZERS))
         require(canonical(data.get('limits'))==canonical(frozen.manifest['limits']))
         require(data.get('max_requests')==dict(OpenAI=2,Anthropic=2,Gemini=2,Semgrep=2))
         require(data.get('models')==frozen.manifest['proposed_models'],'Unapproved model selection')
@@ -207,12 +212,17 @@ class Ledger:
                 self.state=dict(authorization_hash=self.auth.hash,manifest_hash=self.frozen.manifest_hash,jobs={},github_gets=0,halted=False,last_dispatch_at=None)
             self.check();yield self
         finally:fcntl.flock(fd,fcntl.LOCK_UN);os.close(fd)
+    def begin_run(self):
+        require(not self.state['jobs'],'Existing experiment reservations cannot be replayed')
+    def complete_run(self):pass
+    def current_jobs(self):return self.state['jobs']
+    def current_github_gets(self):return self.state['github_gets']
     def save(self):atomic(self.path,self.state)
     def check(self):
         require(0<=self.state['github_gets']<=4)
         totals={p:0 for p in ANALYZERS};held=Decimal(0);scans=0
         for key,j in self.state['jobs'].items():
-            require(j.get('case_id') in CASES and j.get('analyzer') in ANALYZERS and key==j['case_id']+'--'+j['analyzer'])
+            require(j.get('case_id') in getattr(self.frozen,'case_ids',CASES) and j.get('analyzer') in ANALYZERS and key==j['case_id']+'--'+j['analyzer'])
             require(j.get('status') in ['reserved','dispatching','completed','failed','unknown_outcome'])
             if j['status']=='completed':require(j['provider_attempts']==1 and j['scan_attempts']==0 if j['analyzer'] in PROVIDERS else j['scan_attempts']==2 and j['provider_attempts']==0,'Completed state counters uncertain')
             require(type(j.get('provider_attempts')) is int and j['provider_attempts'] in [0,1])
@@ -221,7 +231,7 @@ class Ledger:
             require(money(j['held_usd'])==(self.auth.holds[j['analyzer']] if j['analyzer'] in PROVIDERS else 0))
         require(all(totals[p]<=2 for p in totals) and sum(totals[p] for p in PROVIDERS)<=6 and scans<=4 and held<=self.auth.maximum,'Durable request/spend budget exhausted')
     def reserve(self,cid,provider):
-        require(cid in CASES and provider in ANALYZERS and not self.state['halted'])
+        require(cid in getattr(self.frozen,'case_ids',CASES) and provider in ANALYZERS and not self.state['halted'])
         key=cid+'--'+provider;require(key not in self.state['jobs'],'Duplicate reservation refused')
         self.state['jobs'][key]=dict(case_id=cid,analyzer=provider,status='reserved',provider_attempts=0,scan_attempts=0,held_usd=str(self.auth.holds.get(provider,Decimal(0))),reserved_at=utc())
         self.check();self.save();return key

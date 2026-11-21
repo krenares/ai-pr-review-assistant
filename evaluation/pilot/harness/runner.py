@@ -5,11 +5,12 @@ from decimal import Decimal
 import json
 import subprocess
 import time
+from . import core
 from .core import ROOT,FROZEN,CASES,PROVIDERS,ORDER,Authorization,Ledger,SafetyError,require,digest,atomic,read_json,utc
 
 
-def validate_result(record,root=ROOT):
-    command=[root/'backend/.tools/semgrep/bin/python','-B',root/'evaluation/pilot/harness/validate_record.py',root/'evaluation/pilot/run_result.schema.json']
+def validate_result(record,root=ROOT,schema_path='evaluation/pilot/run_result.schema.json'):
+    command=[root/'backend/.tools/semgrep/bin/python','-B',root/'evaluation/pilot/harness/validate_record.py',root/schema_path]
     p=subprocess.run([str(x) for x in command],input=json.dumps(record).encode(),capture_output=True,timeout=10,env={'PATH':'/usr/bin:/bin','LANG':'C','PYTHONDONTWRITEBYTECODE':'1'})
     require(p.returncode==0,'Result schema validation failed')
 
@@ -20,9 +21,12 @@ def empty_usage(static=False):
 
 def new_record(frozen,cid,provider,run_id):
     m=frozen.manifest;c=frozen.cases[cid]['meta'];static=provider=='Semgrep'
-    return dict(schema_version='1.0',run_id=run_id,job_id=cid+'--'+provider,case_id=cid,analyzer=provider,attempt=1,dataset_commit=FROZEN,dataset_manifest_sha256=m['dataset_manifest_sha256'],ground_truth_sha256=m['ground_truth_sha256'],pr_url=c['pr_url'],expected_head_sha=c['head_sha'],expected_base_sha=c['base_sha'],analyzed_head_sha=None,analyzed_baseline_sha=None,input_snapshot_sha256=None,provider_payload_sha256=None,instruction_sha256=None,output_schema_sha256=None,sdk_versions={},requested_model=None if static else m['proposed_models'][provider],returned_model=None,engine_version=None,rules_sha256=None,status='reserved',revision_binding='not_verified',finding_surface='application_service_output',summary=None,findings=None,
+    record=dict(schema_version='1.0',run_id=run_id,job_id=cid+'--'+provider,case_id=cid,analyzer=provider,attempt=1,dataset_commit=FROZEN,dataset_manifest_sha256=m['dataset_manifest_sha256'],ground_truth_sha256=m['ground_truth_sha256'],pr_url=c['pr_url'],expected_head_sha=c['head_sha'],expected_base_sha=c['base_sha'],analyzed_head_sha=None,analyzed_baseline_sha=None,input_snapshot_sha256=None,provider_payload_sha256=None,instruction_sha256=None,output_schema_sha256=None,sdk_versions={},requested_model=None if static else m['proposed_models'][provider],returned_model=None,engine_version=None,rules_sha256=None,status='reserved',revision_binding='not_verified',finding_surface='application_service_output',summary=None,findings=None,
         coverage=dict(status='not_run',analyzed_paths=[],skipped_files=[],baseline_status='not_run',partial=None,warnings=[],declared_service_coverage=None),timing=dict(started_at_utc=None,ended_at_utc=None,duration_seconds=None),usage=empty_usage(static),cost=dict(status='not_applicable' if static else 'unavailable',estimate=None,currency=None,pricing_source=None,pricing_as_of=None,calculation_notes='No reliable cost recorded.'),
         request_accounting=dict(reserved_before_dispatch=True,provider_http_attempts=0,semgrep_scan_subprocesses=0,github_gets=0,provider_request_id=None,automatic_retries=0),safe_error=None,adjudication=dict(status='not_reviewed',reviewer=None,matches=[],notes='No automated ground-truth matching or scoring performed.'))
+    if hasattr(frozen,'batch_id'):
+        record.update(schema_version='2.0',batch_id=frozen.batch_id,campaign_id=frozen.campaign_id,batch_manifest_sha256=frozen.manifest_hash,campaign_manifest_sha256=frozen.campaign_hash,research_plan_commit=frozen.plan_commit,harness_sha256=core.harness_hash())
+    return record
 
 
 def finding_record(value,index,side='head',static=False):
@@ -41,12 +45,12 @@ async def live_revision_check(meta):
 
 
 class Runner:
-    def __init__(self,frozen,auth,directory,run_id,*,revision_check=live_revision_check,transports=None,scanner=None,key_loader=None,sleep=asyncio.sleep):
+    def __init__(self,frozen,auth,directory,run_id,*,revision_check=live_revision_check,transports=None,scanner=None,key_loader=None,sleep=asyncio.sleep,ledger=None):
         self.frozen,self.auth,self.run_id=frozen,auth,run_id
-        self.ledger=Ledger(directory,auth,frozen);self.revision_check=revision_check;self.transports=transports;self.scanner=scanner;self.key_loader=key_loader;self.sleep=sleep
+        self.ledger=ledger if ledger is not None else Ledger(directory,auth,frozen);self.revision_check=revision_check;self.transports=transports;self.scanner=scanner;self.key_loader=key_loader;self.sleep=sleep
     async def revisions(self,phase):
         rows=[]
-        for cid in CASES:
+        for cid in getattr(self.frozen,'case_ids',CASES):
             meta=self.frozen.cases[cid]['meta'];self.ledger.github()
             value=await self.revision_check(meta)
             require(value==dict(head_sha=meta['head_sha'],base_sha=meta['base_sha']),'Remote revision drift')
@@ -57,8 +61,10 @@ class Runner:
         require(datetime.now(timezone.utc)<self.auth.expires,'Approval expired')
         # Recheck every frozen byte before reserving/dispatching; no mutable fallback.
         from .core import FrozenInputs
-        FrozenInputs(self.frozen.root)
+        self.frozen.revalidate()
+        require(self.auth.data.get('harness_hash')==core.harness_hash(),'Executable harness changed')
         require(self.auth.data.get('sdk_versions')==adapters.sdk_versions(),'SDK versions changed')
+        if hasattr(self.auth,'validate_dispatch'):self.auth.validate_dispatch()
         key=self.ledger.reserve(cid,provider);case=self.frozen.cases[cid];meta=case['meta'];r=new_record(self.frozen,cid,provider,self.run_id)
         r['timing']['started_at_utc']=utc();start=time.monotonic()
         try:
@@ -95,7 +101,7 @@ class Runner:
             j=self.ledger.state['jobs'][key]
             r['request_accounting'].update(provider_http_attempts=j['provider_attempts'],semgrep_scan_subprocesses=j['scan_attempts'])
             try:
-                adapters.safe(r);validate_result(r,self.frozen.root)
+                adapters.safe(r);validate_result(r,self.frozen.root,getattr(self.frozen,'schema_path','evaluation/pilot/run_result.schema.json'))
                 atomic(self.ledger.directory/(key+'.result.json'),r)
             except BaseException:
                 self.ledger.state['halted']=True;self.ledger.save();raise SafetyError('Result validation/storage failed; reservation remains uncertain') from None
@@ -109,20 +115,23 @@ class Runner:
         # Missing credentials must not burn a reservation or trigger GitHub reads.
         require(all(bool((self.key_loader(p) if self.key_loader else os.environ.get(KEY_NAMES[p],'')).strip()) for p in PROVIDERS),'Provider credential not configured')
         with self.ledger.locked():
-            require(not self.ledger.state['jobs'],'Existing experiment reservations cannot be replayed')
+            self.ledger.begin_run()
             try:
                 async with asyncio.timeout(600):
                     from .adapters import safe,sdk_versions
                     from .core import harness_hash
                     config=dict(dataset_commit=FROZEN,pilot_manifest_hash=self.frozen.manifest_hash,authorization_hash=self.auth.hash,harness_hash=harness_hash(),models=self.auth.data['models'],returned_models=self.auth.data['returned_models'],limits=self.auth.data['limits'],maximum_spend_usd=str(self.auth.maximum),maximum_requests=self.auth.data['max_requests'],sdk_versions=sdk_versions(),finding_surface='application_service_output',independent_expert_validation=False)
+                    if hasattr(self.frozen,'batch_id'):
+                        config.update(schema_version='2.0',batch_id=self.frozen.batch_id,campaign_id=self.frozen.campaign_id,batch_manifest_hash=config.pop('pilot_manifest_hash'),campaign_manifest_hash=self.frozen.campaign_hash,research_plan_commit=self.frozen.plan_commit)
                     atomic(self.ledger.directory/'run-configuration.json',safe(config))
                     await self.revisions('preflight')
                     results=[]
-                    for index,(cid,provider) in enumerate(ORDER):
+                    for index,(cid,provider) in enumerate(getattr(self.frozen,'order',ORDER)):
                         if index:await self.sleep(15)
                         results.append(await self.job(cid,provider))
                     await self.revisions('postflight')
-                    atomic(self.ledger.directory/'run-summary.json',dict(run_id=self.run_id,status='completed',jobs=len(results),provider_requests=sum(j['provider_attempts'] for j in self.ledger.state['jobs'].values()),scanner_invocations=sum(j['scan_attempts'] for j in self.ledger.state['jobs'].values()),github_gets=self.ledger.state['github_gets'],model_pricing_assumptions='Operator-confirmed conservative billing bounds; not independent price verification.'))
+                    atomic(self.ledger.directory/'run-summary.json',dict(run_id=self.run_id,status='completed',jobs=len(results),provider_requests=sum(j['provider_attempts'] for j in self.ledger.current_jobs().values()),scanner_invocations=sum(j['scan_attempts'] for j in self.ledger.current_jobs().values()),github_gets=self.ledger.current_github_gets(),model_pricing_assumptions='Operator-confirmed conservative billing bounds; not independent price verification.'))
+                    self.ledger.complete_run()
                     return results
             except BaseException:
                 self.ledger.state['halted']=True;self.ledger.save();raise
