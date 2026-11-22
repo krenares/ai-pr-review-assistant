@@ -10,11 +10,24 @@ from .planning import validate_summary
 
 def main(args):
     frozen=BatchInputs(args.batch)
+    if getattr(args,'close_incomplete',False):
+        require(not args.execute and not args.authorization and not args.inspect_state and not args.authorization_template,'Closure cannot be combined with execution or other modes')
+        from .campaign import CAMPAIGN_DIRECTORY
+        from .recovery import closure_template,close_incomplete
+        if args.closure_authorization is None:
+            require(not args.apply_closure,'Separate explicit closure approval required')
+            print(json.dumps(closure_template(frozen,CAMPAIGN_DIRECTORY),indent=2))
+        else:
+            print(json.dumps(close_incomplete(frozen,CAMPAIGN_DIRECTORY,args.closure_authorization,apply=args.apply_closure)))
+        return 0
     if args.inspect_state:
         path=ROOT/'evaluation/.runs'/CAMPAIGN_ID/'ledger.json'
         if not path.exists():print('No remaining campaign ledger exists.');return 0
         state=read_json(path)
-        print(json.dumps(dict(campaign_id=CAMPAIGN_ID,halted=state.get('halted'),batches={k:v['status'] for k,v in state['batches'].items()},jobs=[dict(case_id=j['case_id'],analyzer=j['analyzer'],status=j['status'],provider_attempts=j['provider_attempts'],scan_attempts=j['scan_attempts']) for j in state['jobs'].values()])))
+        from .campaign import CAMPAIGN_DIRECTORY
+        from .recovery import verified_closures
+        closed=verified_closures(CAMPAIGN_DIRECTORY,frozen,state)
+        print(json.dumps(dict(campaign_id=CAMPAIGN_ID,halted=state.get('halted'),batches={k:dict(stored_status=v['status'],effective_status='incomplete_closed' if k in closed else v['status']) for k,v in state['batches'].items()},jobs=[dict(case_id=j['case_id'],analyzer=j['analyzer'],status=j['status'],provider_attempts=j['provider_attempts'],scan_attempts=j['scan_attempts']) for j in state['jobs'].values()])))
         return 0
     if args.authorization_template:
         print(json.dumps(authorization_template(frozen),indent=2));return 0

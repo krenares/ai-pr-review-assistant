@@ -14,8 +14,13 @@ def main():
     parser.add_argument('--inspect-state',action='store_true')
     parser.add_argument('--authorization',type=Path)
     parser.add_argument('--run-id',default='pilot-1')
+    parser.add_argument('--close-incomplete',action='store_true',help='Plan terminal Batch 5 closure; no analyzer execution')
+    parser.add_argument('--closure-authorization',type=Path)
+    parser.add_argument('--apply-closure',action='store_true',help='Publish approved closure only; never execute analyzers')
     args=parser.parse_args()
     try:
+        require(not (args.apply_closure or args.closure_authorization) or args.close_incomplete,'Closure options require --close-incomplete')
+        require(not args.close_incomplete or args.batch=='remaining-5','Closure requires the exact historical Batch 5')
         if args.batch:
             from harness.batch_cli import main as batch_main
             return batch_main(args)
