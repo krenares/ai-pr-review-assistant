@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import React from 'react'
-import { loadFrontend, hookHarness, element, renderFrontend } from './helpers/renderFrontend.mjs'
+import { loadFrontend as loadBase, hookHarness, element, renderFrontend } from './helpers/renderFrontend.mjs'
 
 const response = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json', ...headers } })
+// Model-selection tests isolate readiness; dedicated readiness tests cover that gate.
+const ready = () => ({ scope: 'local_configuration_and_guard', generation_verified: false,
+  providers: ['openai', 'claude', 'gemini'].map(provider => ({ provider, enabled: true,
+    credential_present: true, can_initiate: true, status: 'ready', retry_after_seconds: null })) })
+const loadFrontend = (file, fetch, ...args) => loadBase(file, fetch && ((url, init) =>
+  url.endsWith('/api/analysis-readiness') ? response(ready()) : fetch(url, init)), ...args)
 const defaults = { openai: 'gpt-6-luna', claude: 'claude-haiku-5-5', gemini: 'gemini-3.6-flash' }
 const catalog = (provider = 'openai', status = 'discovered') => ({
   provider, status, discovery_complete: true, discovered_count: 2, pages_fetched: 1, omitted_invalid_ids: 0, hidden_count: 0, policy_version: 'review-catalog-2026-11-23', default_model: defaults[provider], message: 'Metadata only; access and pricing vary.', cache_seconds: 300,

@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { AnalysisRequestError, analyzePullRequest } from '../api/reviews'
 import type { AnalysisResponse, ReviewProvider } from '../api/reviews'
 import { fetchModelCatalog } from '../api/models'
 import type { ModelCatalog, ModelOption } from '../api/models'
 import ModelIdentity from './ModelIdentity'
+import { fetchAnalysisReadiness, readinessMessage } from '../api/readiness'
+import useHistoryResource from '../hooks/useHistoryResource'
 
 // Fallback IDs remain available to diagnostics, but not to the review dropdown.
 const isSelectableModel = (item: ModelOption) => item.selectable && item.availability === 'listed' && item.compatibility === 'supported'
@@ -16,6 +18,9 @@ export default function ReviewAnalysis({ url }: { url: string }) {
   const [catalogLoading, setCatalogLoading] = useState(true)
   const [catalogError, setCatalogError] = useState<string | null>(null)
   const [catalogVersion, setCatalogVersion] = useState(0)
+  const loadReadiness = useCallback((signal: AbortSignal) => fetchAnalysisReadiness(signal), [])
+  const { state: readiness, refresh: refreshReadiness } = useHistoryResource(provider, loadReadiness)
+  const selectedReadiness = readiness.status === 'ready' ? readiness.data.providers.find(item => item.provider === provider) : undefined
   const currentCatalog = catalog?.provider === provider ? catalog : null
   const statusLabels = { supported: 'Supported for code review', requires_adapter: 'Requires adapter', incompatible: 'Incompatible', unknown: 'Availability / compatibility unknown' }
   const selectableModels = currentCatalog?.models.filter(isSelectableModel) ?? []
@@ -49,8 +54,11 @@ export default function ReviewAnalysis({ url }: { url: string }) {
     return () => { active = false; request.abort() }
   }, [provider, catalogVersion])
 
+  const canAnalyze = !loading && review === null && modelReady && !catalogLoading && !catalogError
+    && currentCatalog?.status !== 'missing_credentials' && selectedReadiness?.can_initiate === true
+
   async function analyze() {
-    if (loading || review || !modelReady || catalogLoading || currentCatalog?.status === 'missing_credentials') return
+    if (!canAnalyze) return
     const request = new AbortController()
     controller.current = request
     const timeout = window.setTimeout(() => request.abort(), 120_000)
@@ -64,7 +72,7 @@ export default function ReviewAnalysis({ url }: { url: string }) {
         ? failure : new AnalysisRequestError('Analysis could not be completed.'))
     } finally {
       window.clearTimeout(timeout)
-      if (mounted.current) setLoading(false)
+      if (mounted.current) { setLoading(false); refreshReadiness() }
     }
   }
 
@@ -103,8 +111,17 @@ export default function ReviewAnalysis({ url }: { url: string }) {
       {catalogError && <p className="pr-error" role="alert">{catalogError}</p>}
       <button className="button-secondary" type="button" disabled={catalogLoading || loading || review !== null}
         onClick={() => setCatalogVersion(value => value + 1)}>Reload model catalog</button>
-      <button className="button-primary analysis-button" type="button" onClick={() => void analyze()}
-        disabled={loading || review !== null || catalogLoading || !modelReady || currentCatalog?.status === 'missing_credentials'}>
+      <div className="analysis-readiness" id="analysis-readiness" role={readiness.status === 'error' ? 'alert' : 'status'}>
+        <p><strong>Local analysis readiness: {readiness.status === 'loading' ? 'checking…' : readiness.status === 'error' ? 'unknown' : selectedReadiness?.status.replace('_', ' ') ?? 'unknown'}</strong></p>
+        <p>{readiness.status === 'loading' ? 'Checking local safeguards; analysis is blocked until readiness is known.'
+          : readiness.status === 'error' ? readiness.error.message
+          : selectedReadiness ? readinessMessage(selectedReadiness) : 'Readiness is unknown. Refresh before analyzing.'}</p>
+        <p className="input-help">Model listings do not establish generation readiness. Authentication, billing, quota, model access, PR eligibility and review storage have not been verified by this check. The backend rechecks prerequisites when you submit.</p>
+        {!catalogLoading && (!modelReady || catalogError) && <p>Select a supported, available model from a successfully loaded catalog before analyzing.</p>}
+      </div>
+      <button className="button-secondary" type="button" disabled={loading || readiness.status === 'loading'} onClick={refreshReadiness}>Refresh readiness</button>
+      <button aria-describedby="analysis-readiness" className="button-primary analysis-button" type="button" onClick={() => void analyze()}
+        disabled={!canAnalyze}>
         {loading ? `Analyzing with ${providerName}…` : `Analyze with ${providerName}`}
       </button>
       {loading && <p role="status">Reviewing changed code. Please wait; repeated requests are limited.</p>}

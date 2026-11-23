@@ -19,6 +19,7 @@ from model_selection_schemas import SelectedReviewRequest, SelectedReviewRespons
 from model_catalog import ModelCatalog, get_model_catalog, validate_model_choice
 from selected_review_adapter import selected_response
 from database import DatabaseError
+from analysis_readiness import AnalysisReadiness, analysis_readiness
 from dashboard_schemas import DashboardSummary
 from dashboard_service import DashboardService, get_dashboard_service
 from persistence_schemas import ReviewPage, StoredReview
@@ -50,6 +51,12 @@ app.add_middleware(
 @app.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get('/api/analysis-readiness', response_model=AnalysisReadiness)
+def get_analysis_readiness(response: Response) -> AnalysisReadiness:
+    response.headers['Cache-Control'] = 'no-store'
+    return analysis_readiness(analysis_guard)
 
 
 @app.get('/api/dashboard', response_model=DashboardSummary)

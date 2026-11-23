@@ -1019,3 +1019,24 @@ never starts AI analysis or a scan. Use Review History for paginated older recor
 The existing backend connection indicator checks API health separately from the
 dashboard's database request. Settings describes integrations without claiming
 that provider access, quota, or live analysis is enabled.
+
+### Local AI analysis readiness
+
+`GET /api/analysis-readiness` is a read-only, uncached snapshot of each provider's
+local enabled state, credential presence (boolean only), validated configuration,
+and the existing shared concurrency/cooldown guard. It does not discover models,
+contact providers, access PostgreSQL, acquire request slots, or change settings.
+`can_initiate` means local configuration and guard prerequisites pass at the time
+of the snapshot; it is not execution authorization or verified generation access.
+Authentication, billing, quota, selected-model access, PR eligibility and review
+storage are not verified by this endpoint. No secret values or configuration
+validation diagnostics are returned.
+
+New Review checks readiness independently from model discovery. Analyze requires
+both a selectable model and locally ready provider. Disabled, missing-credential,
+invalid-configuration, busy, cooldown, loading and unknown/error states block the
+action with an explanation. Use **Refresh readiness** after an operator changes
+server configuration or a cooldown expires. Provider switching refreshes readiness,
+and a submitted review refreshes it afterward without automatically retrying the
+analysis. Existing execution-time server validation remains authoritative; readiness
+can become stale and never bypasses model validation, storage checks or cost limits.
