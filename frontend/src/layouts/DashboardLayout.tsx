@@ -34,7 +34,7 @@ export default function DashboardLayout() {
         <p className="nav-label sidebar-label">WORKSPACE</p>
         <nav id="app-navigation" aria-label="Main navigation">
           {navigation.map((item) => (
-            <NavLink to={item.to} end={!['/reviews/history', '/static-analysis'].includes(item.to)} key={item.to} aria-label={item.title} title={collapsed ? item.title : undefined}
+            <NavLink to={item.to} end={!['/reviews/history', '/static-analysis', '/quality-assessment'].includes(item.to)} key={item.to} aria-label={item.title} title={collapsed ? item.title : undefined}
               onClick={() => setMobileOpen(false)}
               className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}>
               <Icon name={item.icon} /><span className="sidebar-label">{item.title}</span>
