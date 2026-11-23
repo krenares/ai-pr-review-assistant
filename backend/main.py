@@ -19,6 +19,8 @@ from model_selection_schemas import SelectedReviewRequest, SelectedReviewRespons
 from model_catalog import ModelCatalog, get_model_catalog, validate_model_choice
 from selected_review_adapter import selected_response
 from database import DatabaseError
+from dashboard_schemas import DashboardSummary
+from dashboard_service import DashboardService, get_dashboard_service
 from persistence_schemas import ReviewPage, StoredReview
 from review_persistence_service import ReviewPersistenceService, get_review_store
 from comparison_schemas import ComparisonQuery, ComparisonResponse
@@ -48,6 +50,14 @@ app.add_middleware(
 @app.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get('/api/dashboard', response_model=DashboardSummary)
+def dashboard_summary(service: DashboardService = Depends(get_dashboard_service)) -> DashboardSummary:
+    try:
+        return service.summary()
+    except (DatabaseError, ValidationError):
+        raise HTTPException(503, 'Saved dashboard data is unavailable. Check FastAPI and PostgreSQL, then try again.') from None
 
 
 @app.post("/api/pull-requests/fetch", response_model=PullRequestResponse)

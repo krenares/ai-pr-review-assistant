@@ -207,3 +207,36 @@
   .settings-list > div { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .pr-result { padding: 14px; }
 }
+
+/* Saved dashboard activity uses the existing workspace palette and panel system. */
+.dashboard-activity-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin: 30px 0 0; }
+.dashboard-activity-toolbar h2 { margin: 0; font-size: 19px; }
+.dashboard-activity-toolbar p { margin: 6px 0 0; }
+.dashboard-state { margin: 24px 0; }
+.dashboard-state h2 { font-size: 18px; }
+.dashboard-metrics .metric-value { font-size: clamp(26px, 3vw, 36px); font-variant-numeric: tabular-nums; }
+.dashboard-scope { margin: -8px 0 24px; max-width: 850px; }
+.dashboard-provider-panel, .dashboard-recent-panel, .dashboard-capabilities { margin: 24px 0; }
+.dashboard-provider-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; }
+.dashboard-provider-counts > div { padding: 18px; border: 1px solid #dce4e1; border-radius: 8px; background: #f8faf9; }
+.dashboard-provider-counts dt { color: #536560; font-size: 13px; }
+.dashboard-provider-counts dd { margin: 10px 0 0; font-size: 25px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.dashboard-recent-list { margin: 0; padding: 0; list-style: none; }
+.dashboard-recent-list > li { padding: 20px 0; border-top: 1px solid #e5ebe7; }
+.dashboard-recent-list > li:last-child { padding-bottom: 0; }
+.dashboard-recent-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.dashboard-recent-heading h3 { margin: 0; overflow-wrap: anywhere; }
+.dashboard-review-summary { color: #496257; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.dashboard-recent-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; color: #64796c; font-size: 12px; }
+.dashboard-empty { text-align: center; padding: 24px 8px; color: #536560; }
+.dashboard-empty > svg { color: #397b67; }
+.dashboard-empty p { max-width: 540px; margin: 12px auto 24px; }
+.dashboard-workflow-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 32px; }
+.dashboard-workflow-grid h3 { margin: 0 0 8px; }
+.dashboard-workflow-grid p { color: #536560; font-size: 13px; line-height: 1.6; margin: 0; }
+@media (max-width: 650px) {
+  .dashboard-provider-counts, .dashboard-workflow-grid { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-recent-heading { flex-wrap: wrap; }
+  .dashboard-activity-toolbar > button { width: 100%; }
+}
+.dashboard-review-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }

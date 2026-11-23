@@ -8,6 +8,7 @@ from sqlalchemy import case, func, select, text
 from sqlalchemy.orm import Session, selectinload, undefer
 
 from models import Finding, Review
+from database import DatabaseError
 
 
 class ReviewRepository:
@@ -70,3 +71,20 @@ class ReviewRepository:
             select(Review).join(ranked, Review.id == ranked.c.review_id).where(ranked.c.position == 1)
             .options(*self.model_identity_options(), selectinload(Review.findings), selectinload(Review.reviewed_files))
         ))
+
+    def dashboard_totals(self) -> tuple[int, int, dict[str, int]]:
+        """All saved statuses/runs; group child findings first to avoid join inflation."""
+        provider = case((Review.provider == 'Claude', 'Anthropic'), else_=Review.provider)
+        finding_counts = select(Finding.review_id, func.count().label('count')).group_by(Finding.review_id).subquery()
+        rows = self.session.execute(select(provider, func.count(Review.id),
+            func.coalesce(func.sum(finding_counts.c.count), 0)).select_from(Review)
+            .outerjoin(finding_counts, Review.id == finding_counts.c.review_id).group_by(provider)).all()
+        providers = {'OpenAI': 0, 'Anthropic': 0, 'Gemini': 0}
+        total_reviews = total_findings = 0
+        for name, reviews, findings in rows:
+            if name not in providers:
+                raise DatabaseError('Saved review provider metadata is unavailable.')
+            providers[name] = int(reviews)
+            total_reviews += int(reviews)
+            total_findings += int(findings)
+        return total_reviews, total_findings, providers

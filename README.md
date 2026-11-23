@@ -1000,3 +1000,22 @@ the exact displayed model is still sent explicitly on a manual click.
 AI Comparison is a read-only saved-review report with no model dropdown. History,
 saved details and comparison continue showing recorded model identities even when
 they are no longer selectable. Backend discovery, policy and validation are unchanged.
+
+### Saved-review dashboard
+
+The Dashboard reads `GET /api/dashboard` to display PostgreSQL-backed AI review
+and finding totals, review counts for OpenAI, Anthropic (including historical
+Claude records), and Gemini, and the five newest saved reviews. Each saved
+provider/model run counts once, including zero-finding reviews and any saved
+non-completed statuses; these totals are not unique PR counts. Findings are
+counted independently to avoid inflating review totals. Recent entries link to
+saved details and retain recorded requested/returned model identifiers.
+
+Dashboard totals exclude static-analysis findings and private benchmark results.
+“Providers represented” describes saved records, not live API availability.
+Loading, database errors, and an empty database have separate states; a failed
+request never displays invented zero totals. Refresh reloads saved data only and
+never starts AI analysis or a scan. Use Review History for paginated older records.
+The existing backend connection indicator checks API health separately from the
+dashboard's database request. Settings describes integrations without claiming
+that provider access, quota, or live analysis is enabled.

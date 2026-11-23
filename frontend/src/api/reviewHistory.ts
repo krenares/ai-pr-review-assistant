@@ -91,12 +91,16 @@ async function read(path: string, signal: AbortSignal): Promise<unknown> {
   }
 }
 
+export function isReviewListItem(value: unknown): value is ReviewListItem {
+  return isSummary(value) && record(value) && count(value.finding_count)
+}
+
 export async function fetchReviewHistory(offset: number, signal: AbortSignal, limit = 10): Promise<ReviewPage> {
   if (!count(offset) || offset > 100000 || !count(limit) || limit < 1 || limit > 100) {
     throw new HistoryRequestError('Invalid review history pagination.')
   }
   const value = await read(`/api/reviews?limit=${limit}&offset=${offset}`, signal)
-  if (!record(value) || !Array.isArray(value.items) || !value.items.every(item => isSummary(item) && record(item) && count(item.finding_count))
+  if (!record(value) || !Array.isArray(value.items) || !value.items.every(isReviewListItem)
     || !count(value.total) || value.limit !== limit || value.offset !== offset || value.items.length > limit) {
     throw new HistoryRequestError('The backend returned an unexpected review history response.')
   }
