@@ -3,8 +3,11 @@ import { Link } from 'react-router'
 import { AnalysisRequestError, analyzePullRequest } from '../api/reviews'
 import type { AnalysisResponse, ReviewProvider } from '../api/reviews'
 import { fetchModelCatalog } from '../api/models'
-import type { ModelCatalog } from '../api/models'
+import type { ModelCatalog, ModelOption } from '../api/models'
 import ModelIdentity from './ModelIdentity'
+
+// Fallback IDs remain available to diagnostics, but not to the review dropdown.
+const isSelectableModel = (item: ModelOption) => item.selectable && item.availability === 'listed' && item.compatibility === 'supported'
 
 export default function ReviewAnalysis({ url }: { url: string }) {
   const [provider, setProvider] = useState<ReviewProvider>('openai')
@@ -15,7 +18,8 @@ export default function ReviewAnalysis({ url }: { url: string }) {
   const [catalogVersion, setCatalogVersion] = useState(0)
   const currentCatalog = catalog?.provider === provider ? catalog : null
   const statusLabels = { supported: 'Supported for code review', requires_adapter: 'Requires adapter', incompatible: 'Incompatible', unknown: 'Availability / compatibility unknown' }
-  const modelReady = Boolean(currentCatalog?.models.some(item => item.id === model && item.selectable))
+  const selectableModels = currentCatalog?.models.filter(isSelectableModel) ?? []
+  const modelReady = selectableModels.some(item => item.id === model)
   const providerName = provider === 'gemini' ? 'Google Gemini' : provider === 'claude' ? 'Claude' : 'OpenAI'
   const [review, setReview] = useState<AnalysisResponse | null>(null)
   const [savedPath, setSavedPath] = useState<string | null>(null)
@@ -34,7 +38,11 @@ export default function ReviewAnalysis({ url }: { url: string }) {
     let active = true
     setCatalog(null); setModel(''); setCatalogLoading(true); setCatalogError(null)
     void fetchModelCatalog(provider, request.signal).then(value => {
-      if (active) { setCatalog(value); setModel(value.default_model ?? '') }
+      if (active) {
+        const available = value.models.filter(isSelectableModel)
+        const preferred = available.find(item => item.id === value.default_model) ?? available[0]
+        setCatalog(value); setModel(preferred?.id ?? '')
+      }
     }).catch(failure => {
       if (active) setCatalogError(failure instanceof Error ? failure.message : 'Could not load models.')
     }).finally(() => { if (active) setCatalogLoading(false) })
@@ -69,21 +77,21 @@ export default function ReviewAnalysis({ url }: { url: string }) {
         onChange={event => { setProvider(event.target.value as ReviewProvider); setModel(''); setCatalog(null); setError(null) }}>
         <option value="openai">OpenAI</option><option value="claude">Claude (Anthropic)</option><option value="gemini">Google Gemini</option>
       </select>
-      <label className="provider-label" htmlFor="review-model">Review model</label>
+      {selectableModels.length > 0 ? <><label className="provider-label" htmlFor="review-model">Review model</label>
       <select id="review-model" className="provider-select model-select" value={model}
         disabled={catalogLoading || loading || review !== null || !currentCatalog} aria-describedby="review-model-help"
         onChange={event => { setModel(event.target.value); setError(null) }}>
-        <option value="">{catalogLoading ? 'Loading compatible models…' : 'Select a compatible model'}</option>
         {[
-          { label: 'Recommended for code review', models: currentCatalog?.models.filter(item => item.recommended) ?? [] },
-          { label: 'Other supported models', models: currentCatalog?.models.filter(item => !item.recommended && item.selectable) ?? [] },
-          { label: 'Unavailable or compatibility unverified', models: currentCatalog?.models.filter(item => !item.recommended && !item.selectable) ?? [] },
+          { label: 'Recommended for code review', models: selectableModels.filter(item => item.recommended) },
+          { label: 'Other supported models', models: selectableModels.filter(item => !item.recommended) },
         ].filter(group => group.models.length > 0).map(group => <optgroup key={group.label} label={group.label}>
-          {group.models.map(item => <option key={item.id} value={item.id} disabled={!item.selectable}>
-            {item.id} — {statusLabels[item.compatibility]}{item.is_default ? ' (default)' : ''}{item.availability === 'unverified' ? ' — access unverified' : item.availability === 'unavailable' ? ' — unavailable' : ''}
+          {group.models.map(item => <option key={item.id} value={item.id}>
+            {item.id}{item.is_default ? ' (default)' : ''}
           </option>)}
         </optgroup>)}
-      </select>
+      </select></> : <p className="input-help" role="status">{catalogLoading
+        ? 'Loading compatible models…'
+        : 'No selectable, verified models are currently available for this provider. Reload the catalog or choose another provider.'}</p>}
       <p className="input-help" id="review-model-help">{catalogLoading ? 'Checking available compatible models; no review is being generated.' : currentCatalog?.message}
         {' '}Prices vary by model. Selection never enables live analysis or starts a review.</p>
       {currentCatalog && <details className="model-catalog-details">

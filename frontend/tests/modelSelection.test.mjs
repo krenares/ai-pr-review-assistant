@@ -70,7 +70,7 @@ test('provider switch resets dependent model without generating', async () => {
   await settle(); tree = draw()
   assert.equal(byId(tree, 'review-model').props.value, 'gpt-6-luna')
   byId(tree, 'review-provider').props.onChange({ target: { value: 'gemini' } })
-  tree = draw(); assert.equal(byId(tree, 'review-model').props.value, '')
+  tree = draw(); assert.equal(byId(tree, 'review-model'), null)
   assert.equal(analyzeButton(tree).props.disabled, true)
   await settle(); tree = draw()
   assert.equal(byId(tree, 'review-model').props.value, 'gemini-3.6-flash')
@@ -101,7 +101,7 @@ test('empty catalog disables analysis and preserves explicit choice requirement'
   const module = await loadFrontend('components/ReviewAnalysis.tsx', async () => response(data), h.hooks)
   const draw = () => { h.reset(); return module.default({ url: 'https://github.com/example/project/pull/1' }) }
   draw(); await settle(); const tree = draw()
-  assert.equal(byId(tree, 'review-model').props.value, ''); assert.equal(analyzeButton(tree).props.disabled, true)
+  assert.equal(byId(tree, 'review-model'), null); assert.equal(analyzeButton(tree).props.disabled, true)
   h.unmount()
 })
 test('stale catalog response cannot overwrite a newer provider selection', async () => {
@@ -145,7 +145,7 @@ test('catalog rejects unsupported models advertised as selectable', async () => 
     await assert.rejects(api.fetchModelCatalog('openai', new AbortController().signal), /invalid model catalog/)
   }
 })
-test('all discovered options show compatibility labels and disabled models cannot initiate analysis', async () => {
+test('disabled models are absent from dropdown and cannot initiate analysis', async () => {
   const h = hookHarness(), data = catalog(), calls = []
   data.models.push({ id: 'claude-sonnet-5-5', availability: 'listed', compatibility: 'requires_adapter', reason: 'Different thinking configuration.', recommended: false, selectable: false, is_default: false })
   data.discovered_count = 3
@@ -153,7 +153,7 @@ test('all discovered options show compatibility labels and disabled models canno
   const draw = () => { h.reset(); return module.default({ url: 'https://github.com/example/project/pull/1' }) }
   draw(); await settle(); let tree = draw()
   const option = element(tree, node => node.type === 'option' && node.props.value === 'claude-sonnet-5-5')
-  assert.equal(option.props.disabled, true); assert.match(JSON.stringify(option.props.children), /Requires adapter/)
+  assert.equal(option, null)
   byId(tree, 'review-model').props.onChange({ target: { value: 'claude-sonnet-5-5' } })
   tree = draw(); assert.equal(analyzeButton(tree).props.disabled, true)
   analyzeButton(tree).props.onClick(); await settle(); assert.deepEqual(calls, ['GET'])
@@ -214,7 +214,7 @@ test('recommended selection sends only the explicitly chosen model and does not 
   h.unmount()
 })
 
-test('Claude discovery retains current reasoning-only models visibly disabled with adapter explanations', async () => {
+test('Claude reasoning-only models remain in diagnostics but are absent from dropdown', async () => {
   const data = catalog('claude'); data.discovered_count = 3
   data.models.push({ id: 'claude-sonnet-5-5', availability: 'listed', selectable: false,
     is_default: false, recommended: false, compatibility: 'requires_adapter',
@@ -229,7 +229,79 @@ test('Claude discovery retains current reasoning-only models visibly disabled wi
   byId(tree,'review-provider').props.onChange({ target: { value: 'claude' } })
   draw(); await settle(); tree = draw()
   const option = element(tree, node => node.type === 'option' && node.props.value === 'claude-sonnet-5-5')
-  assert.equal(option.props.disabled,true); assert.match(JSON.stringify(tree),/between_tools thinking adapter/)
+  assert.equal(option,null); assert.match(JSON.stringify(tree),/between_tools thinking adapter/)
   assert.equal(byId(tree,'review-model').props.value,'claude-haiku-5-5')
   assert.deepEqual(calls,['GET','GET']); h.unmount()
+})
+
+test('unverified backend-selectable fallbacks are hidden and cannot trigger analysis', async () => {
+  const data = catalog(); data.status = 'fallback'; data.discovery_complete = null
+  data.models = [{ ...data.models[0], availability: 'unverified' }]
+  const h = hookHarness(), calls = []
+  const module = await loadFrontend('components/ReviewAnalysis.tsx', async (_url, init) => { calls.push(init.method); return response(data) }, h.hooks)
+  const draw = () => { h.reset(); return module.default({ url: 'https://github.com/example/project/pull/1' }) }
+  draw(); await settle(); let tree = draw()
+  assert.equal(byId(tree,'review-model'),null); assert.match(JSON.stringify(tree),/No selectable, verified models/)
+  assert.equal(analyzeButton(tree).props.disabled,true)
+  analyzeButton(tree).props.onClick(); await settle(); assert.deepEqual(calls,['GET'])
+  h.unmount()
+})
+test('dropdown contains only eligible options and retains recommended ordering', async () => {
+  const data = catalog(); data.models[1].recommended = true
+  data.models.push({ ...data.models[0], id:'unverified-model', availability:'unverified' },
+    { ...data.models[0], id:'unavailable-model', availability:'unavailable', selectable:false },
+    { ...data.models[0], id:'incompatible-model', selectable:false, compatibility:'incompatible' })
+  const h = hookHarness()
+  const module = await loadFrontend('components/ReviewAnalysis.tsx', async () => response(data), h.hooks)
+  const draw = () => { h.reset(); return module.default({ url: 'https://github.com/example/project/pull/1' }) }
+  draw(); await settle(); const tree = draw(), selector = byId(tree,'review-model')
+  for (const id of ['unverified-model','unavailable-model','incompatible-model']) assert.equal(element(selector,n=>n.type==='option'&&n.props.value===id),null)
+  const groups = React.Children.toArray(selector.props.children)
+  assert.equal(groups[0].props.label,'Recommended for code review')
+  assert.equal(groups[0].props.children[0].props.value,'gpt-6.2-sol')
+  assert.equal(groups[1].props.children[0].props.value,'gpt-6-luna')
+  h.unmount()
+})
+test('provider change chooses an eligible model when the configured default is unavailable', async () => {
+  const data = catalog('gemini'); data.default_model = null
+  data.models[0].selectable = false; data.models[0].availability = 'unavailable'; data.models[1].recommended = true
+  const h = hookHarness(), calls = []
+  const module = await loadFrontend('components/ReviewAnalysis.tsx', async (url,init) => {
+    calls.push(init.method); return response(new URL(url).searchParams.get('provider')==='gemini'?data:catalog())
+  }, h.hooks)
+  const draw = () => { h.reset(); return module.default({ url: 'https://github.com/example/project/pull/1' }) }
+  draw(); await settle(); let tree = draw()
+  byId(tree,'review-model').props.onChange({ target:{ value:'gpt-6.2-sol' } });tree=draw()
+  byId(tree,'review-provider').props.onChange({ target:{ value:'gemini' } });draw();await settle();tree=draw()
+  assert.equal(byId(tree,'review-model').props.value,'gemini-3.8-flash')
+  assert.equal(element(byId(tree,'review-model'),n=>n.type==='option'&&n.props.value==='gemini-3.6-flash'),null)
+  assert.deepEqual(calls,['GET','GET']);h.unmount()
+})
+test('history and saved detail retain historical model IDs without loading catalogs', async () => {
+  const id='11111111-1111-4111-8111-111111111111'
+  const saved={id,pr_url:'https://github.com/example/project/pull/1',repository_owner:'example',repository_name:'project',pr_number:1,
+    provider:'OpenAI',model_identifier:'gpt-4.1',requested_model_identifier:null,summary:'Saved historical result',status:'completed',
+    input_tokens:null,output_tokens:null,files_analyzed:1,diff_characters_analyzed:20,is_partial:false,
+    created_at:'2026-11-13T01:00:00Z',finding_count:0,findings:[],reviewed_files:[],disclaimer:'Developer verification required.'}
+  for(const page of ['ReviewHistoryPage','ReviewDetailPage']) {
+    const h=hookHarness(),calls=[]
+    const module=await loadFrontend(`pages/${page}.tsx`,async (url,init)=>{
+      calls.push([url,init.method]);assert.ok(!url.includes('/api/models'));assert.equal(init.method,'GET')
+      return response(page==='ReviewHistoryPage'?{items:[saved],total:1,limit:10,offset:0}:saved)
+    },h.hooks,{'react-router':{useSearchParams:()=>[new URLSearchParams(),()=>{}],useParams:()=>({reviewId:id})}})
+    const draw=()=>{h.reset();return module.default()}
+    draw();await settle();await settle();const tree=draw()
+    const identity=element(tree,n=>typeof n.type==='function'&&n.props.actual==='gpt-4.1')
+    assert.ok(identity,`${page} should show its recorded historical model`)
+    assert.equal(identity.props.requested,null);assert.equal(calls.length,1);h.unmount()
+  }
+})
+test('comparison retains historical models and never discovers or analyzes on render', async () => {
+  const {readFile}=await import('node:fs/promises')
+  const data=JSON.parse(await readFile(new URL('../../docs/comparison-response.example.json',import.meta.url),'utf8'))
+  const saved=data.providers.find(item=>item.review!==null).review
+  saved.model_identifier='gpt-4.1';saved.requested_model_identifier=null
+  const module=await loadFrontend('pages/ComparisonPage.tsx',()=>assert.fail('Comparison rendering must not fetch models or generate'))
+  const html=renderFrontend(module.ComparisonContent,{state:{status:'ready',data}})
+  assert.match(html,/gpt-4\.1/);assert.match(html,/Not recorded/);assert.doesNotMatch(html,/<select/)
 })

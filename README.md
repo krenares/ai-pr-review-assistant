@@ -798,7 +798,7 @@ or trigger generation retries or continuation requests.
 GET /api/models?provider=openai (also claude or gemini) discovers all safely
 representable provider-listed IDs, then applies the documented visibility policy
 in backend/model_catalog_policy.py separately from analysis eligibility.
-The UI shows each visible ID with one of four labels: Supported for code review, Requires
+The catalog diagnostics show each visible ID with one of four labels: Supported for code review, Requires
 adapter, Incompatible, or Availability / compatibility unknown. Obsolete models and known non-review modalities are hidden; remaining disabled
 options have individual restriction reasons in expandable catalog details.
 Only supported options can be selected for analysis; server-side validation remains
@@ -922,7 +922,7 @@ Sources: [OpenAI model listing](https://developers.openai.com/api/reference/reso
 [Gemini thinking levels](https://aistudio.google.com/docs/thinking).
 
 Implementation verification: 270 backend tests passed (217 existing plus 53 new),
-88 frontend tests passed (69 existing plus 19 new), and TypeScript/production build
+93 frontend tests passed (69 existing plus 24 new), and TypeScript/production build
 passed. All provider metadata/generation interactions in verification were mocked.
 The four existing Semgrep integration regressions use local synthetic strings, not
 benchmark PRs. Automated tests use isolated databases. The local backup was separately
@@ -989,3 +989,14 @@ or benchmark configuration changed, and no provider generation request was made.
 References: [Anthropic Models API](https://platform.claude.com/docs/en/api/models/list),
 [API versioning](https://platform.claude.com/docs/en/api/versioning), and
 [thinking-mode restrictions](https://platform.claude.com/docs/en/build-with-claude/thinking-troubleshooting).
+
+Review dropdowns show only backend-selectable models with listed availability and
+supported review compatibility. Unverified fallback IDs and disabled/unavailable
+options remain in collapsed catalog diagnostics, not the dropdown. Recommended
+models come first, followed by other eligible options. A provider with no eligible
+models shows a clear message and disables analysis. Switching providers selects the
+eligible configured default, or the first eligible option, without initiating analysis;
+the exact displayed model is still sent explicitly on a manual click.
+AI Comparison is a read-only saved-review report with no model dropdown. History,
+saved details and comparison continue showing recorded model identities even when
+they are no longer selectable. Backend discovery, policy and validation are unchanged.
