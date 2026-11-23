@@ -34,7 +34,7 @@ class StaticPersistenceService:
         with self.sessions() as session:
             verify_database_target(session.connection())
             version = session.execute(text('SELECT version_num FROM alembic_version')).scalar_one_or_none()
-            if version != STATIC_REVISION:
+            if version not in {STATIC_REVISION, '0004_review_model_selection'}:
                 raise DatabaseError('Static-analysis migration approval and application are required.')
             for model in (StaticAnalysisRun, StaticFindingRecord, StaticAnalyzedFile):
                 session.execute(select(model).limit(0))

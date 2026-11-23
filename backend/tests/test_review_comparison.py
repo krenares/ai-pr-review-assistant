@@ -228,7 +228,7 @@ class ComparisonEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.json()['providers'][0]['review']['review_id'], str(review_id))
         self.assertEqual(response.json()['missing_providers'], ['Anthropic', 'Gemini'])
         self.assertEqual(response.json()['repository'], 'example/project')
-        self.assertEqual(len(statements), 3)  # Latest parents, findings, reviewed files.
+        self.assertEqual(len(statements), 4)  # Schema-capability SELECT, latest parents, findings, reviewed files.
         detail = await self.client.get('/api/reviews/' + str(review_id))
         self.assertEqual(detail.status_code, 200)
         self.assertEqual(detail.json()['provider'], 'OpenAI')

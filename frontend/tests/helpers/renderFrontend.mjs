@@ -12,7 +12,7 @@ const directory = fileURLToPath(new URL('../../src/', import.meta.url))
 
 // Actual source modules, mocked networking and existing Vite transformer; no new dependencies.
 export async function loadFrontend(filename, fetch = () => assert.fail('Unexpected network request'), hooks = null, overrides = {}) {
-  const context = vm.createContext({ fetch, AbortSignal, AbortController, URLSearchParams, URL, console })
+  const context = vm.createContext({ fetch, AbortSignal, AbortController, URLSearchParams, URL, console, window: { setTimeout, clearTimeout } })
   const cache = new Map()
   function moduleFor(file) {
     if (cache.has(file)) return cache.get(file)

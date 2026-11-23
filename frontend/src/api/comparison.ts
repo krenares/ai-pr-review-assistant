@@ -12,6 +12,7 @@ export interface ComparisonReview {
   review_id: string
   created_at: string
   model_identifier: string
+  requested_model_identifier?: string | null
   stored_provider: ComparisonProvider | 'Claude'
   status: 'completed'
   summary: string | null
@@ -62,6 +63,7 @@ function isReview(v: unknown): v is ComparisonReview {
   const u = v.usage, c = v.coverage
   return typeof v.review_id === 'string' && savedReviewPath(`/api/reviews/${v.review_id}`) !== null
     && typeof v.created_at === 'string' && Number.isFinite(Date.parse(v.created_at))
+    && (v.requested_model_identifier === undefined || v.requested_model_identifier === null || typeof v.requested_model_identifier === 'string')
     && typeof v.model_identifier === 'string' && ['OpenAI', 'Anthropic', 'Claude', 'Gemini'].includes(v.stored_provider as string)
     && v.status === 'completed' && (v.summary === null || typeof v.summary === 'string')
     && count(v.finding_count) && Array.isArray(v.findings) && v.findings.every(isFinding) && v.finding_count === v.findings.length

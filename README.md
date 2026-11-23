@@ -784,3 +784,208 @@ These checks demonstrate working integration and one defect-detection case, not 
 - `frontend/src/api/reviews.ts`: typed analysis request/response and error handling.
 - `frontend/src/components/ReviewAnalysis.tsx`: provider selector, explicit action, loading/error states, summary, findings, coverage, and token display shared by all three providers.
 - `frontend/src/components/PullRequestExplorer.tsx`: mounts the analysis action only after PR retrieval, preserving existing file/diff display.
+
+
+## Application model selection
+
+New Review now has dependent Provider and Review model selectors. Loading the
+catalog uses metadata GETs only; it never initiates an AI review. Analysis still
+requires a separate explicit button click, credentials and the existing provider
+live-analysis gate. All live-analysis defaults remain false. Prices vary by model;
+selection does not grant spending approval. Failures never switch providers/models
+or trigger generation retries or continuation requests.
+
+GET /api/models?provider=openai (also claude or gemini) discovers all safely
+representable provider-listed IDs, then applies the documented visibility policy
+in backend/model_catalog_policy.py separately from analysis eligibility.
+The UI shows each visible ID with one of four labels: Supported for code review, Requires
+adapter, Incompatible, or Availability / compatibility unknown. Obsolete models and known non-review modalities are hidden; remaining disabled
+options have individual restriction reasons in expandable catalog details.
+Only supported options can be selected for analysis; server-side validation remains
+mandatory. Catalog counts distinguish discovered IDs, hidden IDs and selectable options.
+
+Discovery uses fixed official model-list endpoints on api.openai.com,
+api.anthropic.com and generativelanguage.googleapis.com. OpenAI documents an
+unpaginated /models list; no imaginary cursor API is used. Claude follows after_id /
+has_more (inspecting active/deprecated/retired records before hiding obsolete entries); Gemini follows nextPageToken.
+All pages are followed until exhausted, subject to explicit safety ceilings: 100
+pages, 10,000 records, 1 MB per page, 10 MB total, and an 8-second overall deadline
+with a 5-second per-request timeout. Zero transport retries or redirects. Identical
+IDs are deduplicated; conflicting metadata fails closed for that page. Unsafe or
+malformed IDs are withheld and counted. Display IDs are bounded to 512 safe
+characters; execution IDs remain limited to 100 characters and exact profiles.
+
+Successful complete catalogs are cached for 300 seconds. Missing credentials,
+failures and partial catalogs use 30 seconds. Refreshing honors this server cache;
+credential/configuration changes invalidate it. No provider errors, response bodies,
+keys or arbitrary display metadata reach the frontend. Credentials stay in backend
+headers, never URLs. A listing does not prove generation permission, quota, billing,
+or successful structured output. Permission failures use sanitized messages.
+
+`discovery_complete`, `discovered_count`, `hidden_count`, `pages_fetched`, `policy_version` and `omitted_invalid_ids`
+make completeness observable. Later-page errors, cursor loops, malformed pages,
+limits or deadline exhaustion preserve prior eligible visible IDs with status `partial`.
+Missing models in a partial catalog have unknown availability. A complete empty list
+or missing default disables the absent default, never choosing another model.
+Previously confirmed default exclusions/unavailability survive transient discovery
+failures and partial catalogs for that credential/configuration in the running
+process; only explicit compatible metadata can clear a dynamic restriction. Static
+policy exclusions always apply, including after restarts and for legacy requests.
+Initial failure/missing credentials retains only the reviewed default, explicitly
+access-unverified; missing credentials disables analysis in the UI. Automated tests use mocked provider listings/generation. Separately authorized
+metadata-only discovery is recorded below; no generation was performed for this feature.
+
+Technical adapter profiles (reviewed 2026-11-23; visibility policy additionally
+excludes obsolete/superseded entries from new application reviews):
+
+| Provider | Reviewed model IDs | Required existing adapter behavior |
+|---|---|---|
+| OpenAI (7) | gpt-6-luna, gpt-6.1-sol, gpt-6.2-sol, gpt-6.2-astra, gpt-5.2, gpt-5-mini, gpt-4.1 | Responses structured JSON, store=false; LOW reasoning only for gpt-6-luna; otherwise omit reasoning/temperature overrides |
+| Anthropic (11) | claude-haiku-5-5, claude-sonnet-5, claude-opus-5, claude-opus-4-8, claude-opus-4-7, claude-opus-4-6, claude-sonnet-4-6, claude-opus-4-5, claude-opus-4-5-20251101, claude-haiku-4-5, claude-haiku-4-5-20251001 | Messages structured JSON with thinking disabled; no effort/temperature overrides |
+| Gemini (11) | gemini-3.6-flash, gemini-3.8-flash, gemini-3.5-flash-lite, gemini-4-carbon, gemini-4-argon, gemini-4-neon, gemini-4-hydrogen, gemini-3.1-pro-preview, gemini-3.1-flash-lite, gemini-3-flash-preview, gemini-3-pro-preview | generateContent, response_json_schema, LOW thinking, existing combined generation cap |
+
+These are compatibility profiles, not a claim that every account can access 29
+models. Actual selectable options are the intersection with advertised compatible
+metadata. Claude capability metadata, when supplied, must confirm structured output
+and disabled thinking; Gemini must advertise generateContent. Output capacity must
+meet the configured cap. Deprecated/retired/legacy or confirmed-shutdown models are hidden. A retirement
+schedule alone does not prove retirement; ambiguous lifecycle metadata stays visible
+but disabled, with an explanation. All profiles pass local mocked official-SDK serialization/parsing tests;
+these cannot establish actual provider generation access or completion within a cap.
+
+Claude Sonnet 4.5 is officially deprecated (including its alias) and is hidden
+even when listing metadata omits its lifecycle.
+
+Additional text candidates, snapshots and fine-tunes need exact reviewed profiles;
+unknown naming alone never enables generation. Claude Sonnet 5.5 needs between_tools
+rather than disabled thinking; Opus 5.5/Fable/Mythos require always-on/adaptive
+handling. Gemini 2.5 Flash-Lite and other active unreviewed variants remain adapter-required rather than
+inheriting settings from a similarly named model. Audio, image, embedding, realtime,
+video and moderation APIs are not code-review adapters. Expanding discovery does
+not modify benchmark-pinned services, evaluation models or evidence.
+
+POST /api/reviews/analyze accepts an optional model along with url and provider:
+
+    {"url":"https://github.com/owner/repo/pull/1","provider":"openai","model":"gpt-6.2-sol"}
+
+Explicit models are validated against that provider's catalog server-side before
+PR retrieval/generation. Unknown IDs and cross-provider IDs are rejected. Existing
+clients omitting model retain the reviewed server default and old analysis response
+shape, without introducing a metadata call. A fresh cached listing can still reject
+an unavailable legacy default. Explicit selections return requested_model and model
+(the actual provider-reported identifier). Known dated/version suffixes are allowed;
+a different returned model family fails safely without fallback. Existing token,
+diff/file, timeout, zero-retry, concurrency and cooldown controls are unchanged.
+
+### Requested and returned model persistence
+
+Migration 0004_review_model_selection adds only nullable
+reviews.requested_model_identifier. Existing model_identifier continues to hold the
+provider-reported model. Historical requested models stay null: no backfill or
+historical inference is performed. History, details, AI Comparison and Combined
+Quality Assessment distinguish requested from returned models; comparison still
+selects the latest completed review per provider, not a new per-model experiment.
+
+Migration 0004 was applied with explicit approval to the local development
+PostgreSQL 18 database on port 5433 after identity, schema and recovery-tested
+backup verification. All existing review/static records were preserved; historical
+requested-model values remain null. Fresh environments must follow the same
+approval and target/backup safety procedure. Review its SQL offline without credentials:
+
+    cd backend
+    .venv/bin/python -m alembic upgrade 0003_static_analysis:0004_review_model_selection --sql
+
+Before migration, history/comparison use a SELECT-only schema-capability check and
+continue reading old rows with requested identity unknown. New generation fails
+its database preflight before any AI call if the new column is missing. The
+migration was rendered offline and tested against a disposable SQLite database
+before its approved local PostgreSQL application. No existing stored review was
+rewritten, and no generation test was required.
+
+Backend verification:
+
+    PYTHON_DOTENV_DISABLED=1 PYTHONPATH=backend backend/.venv/bin/python -B -m unittest discover -s backend/tests -q
+
+Frontend: use the existing local Node 22 PATH instructions above, then npm test and
+npm run build (TypeScript check plus production bundle). Model-selection tests
+exercise actual form state and fetch modules with mocked metadata/generation.
+The evaluation directory, frozen provider services/schemas, rules and private
+benchmark evidence remain unchanged. The application-only schemas/wrapper keep
+benchmark behavior and executable-hash bindings isolated from this feature.
+
+Sources: [OpenAI model listing](https://developers.openai.com/api/reference/resources/models/methods/list),
+[OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs),
+[Claude models/capabilities](https://platform.claude.com/docs/en/api/models/list),
+[Claude thinking compatibility](https://platform.claude.com/docs/en/build-with-claude/thinking-troubleshooting),
+[Gemini model metadata](https://aistudio.google.com/api-reference/models),
+[Gemini structured output](https://aistudio.google.com/docs/structured-output),
+[Gemini thinking levels](https://aistudio.google.com/docs/thinking).
+
+Implementation verification: 270 backend tests passed (217 existing plus 53 new),
+88 frontend tests passed (69 existing plus 19 new), and TypeScript/production build
+passed. All provider metadata/generation interactions in verification were mocked.
+The four existing Semgrep integration regressions use local synthetic strings, not
+benchmark PRs. Automated tests use isolated databases. The local backup was separately
+restoration-verified; migration 0004 was then approved and applied locally with
+unchanged existing record hashes, readable history and no unexpected schema drift.
+
+Additional compatibility references (checked 2026-11-23):
+
+- [OpenAI GPT-4.1](https://developers.openai.com/api/docs/models/gpt-4.1), [GPT-5 mini](https://developers.openai.com/api/docs/models/gpt-5-mini), [GPT-5.2](https://developers.openai.com/api/docs/models/gpt-5.2), [GPT-6.2 Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra).
+- [Claude structured output](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) and [per-model thinking restrictions](https://platform.claude.com/docs/en/build-with-claude/thinking-troubleshooting), and [deprecation notices](https://platform.claude.com/docs/en/about-claude/model-deprecations).
+- [Gemini model pagination](https://aistudio.google.com/api-reference/models/list-models), [structured JSON](https://aistudio.google.com/docs/structured-output), and [thinking levels](https://aistudio.google.com/docs/thinking).
+
+Catalog visibility policy (`review-catalog-2026-11-23`):
+
+- Provider-deprecated, retired, legacy and confirmed-shutdown records are hidden.
+  Exact known aliases/snapshots are grouped with a reason and official source URL
+  in `model_catalog_policy.py`; new entries require documented review.
+- No numeric version cutoff, model-ID prefix, release-age calculation, or assumption
+  that every older model is obsolete. Active economical GPT-5 mini, Claude 4.x
+  entries and Gemini 2.5 Flash-Lite are not hidden solely because newer models exist.
+- Two explicit application-curation exclusions are distinct from provider retirement:
+  GPT-5.2 (the provider recommends its latest flagship) and Gemini 3 Flash Preview
+  (the provider names stable Gemini 3.6 Flash as its replacement).
+- Known audio/image/video/embedding/realtime/moderation outputs and incompatible
+  advertised generation methods are hidden. Text models accepting image input
+  remain eligible. Unrecognized IDs are disabled pending review, not called obsolete.
+- At most three executable recommendations per provider appear first, followed by
+  other supported models and a separate disabled/unverified group. Recommendations
+  are app workflow choices, not evidence of accuracy or guaranteed cost/access.
+- Existing configured defaults are never replaced automatically. Excluded defaults
+  produce a configuration error or no selectable default. Policy exclusions are
+  checked server-side even for manually crafted/legacy requests, without changing
+  historical requested/returned identities, evaluator models or benchmark evidence.
+
+Official lifecycle references checked 2026-11-23:
+[OpenAI API deprecations](https://developers.openai.com/api/docs/deprecations),
+[Claude lifecycle](https://platform.claude.com/docs/en/about-claude/model-deprecations),
+[Gemini lifecycle](https://aistudio.google.com/docs/deprecations), and
+[Gemini 1.5 shutdown notice](https://aistudio.google.com/docs/changelog#09-29-2025).
+Visibility is limited by listing permissions and metadata completeness. New unknown
+aliases require review; they are never silently mapped to another model. Listings
+and policy checks do not establish successful generation access or quota readiness.
+
+Anthropic model-listing contract correction (2026-11-23):
+
+The previous HTTPX listing serialized the lifecycle array as repeated bare
+`lifecycle=...` parameters, which Anthropic rejected with HTTP 400. The installed
+official Anthropic Python SDK 2.8.0 serializes arrays using bracketed names:
+`lifecycle[]=active&lifecycle[]=deprecated&lifecycle[]=retired`. Discovery now uses
+that wire format on every page, retaining `limit=100`, `after_id`, Bearer auth and
+`anthropic-version: 2026-10-21`. No API-version downgrade, automatic retry, or
+fallback generation was introduced. Mocked tests compare serialization and headers
+with the installed official SDK and verify later-page errors remain explicitly partial.
+
+Authorized metadata-only verification returned HTTP 200 in one complete page:
+14 discovered, 14 visible, 9 selectable, 5 disabled, zero hidden/invalid IDs.
+These are account-scoped observations, not a guarantee of generation access or quota.
+All current returned models remain visible. The disabled Fable 5/5.1/5.2 and Opus 5.5
+models need always-on/adaptive reasoning handling; Sonnet 5.5 needs `between_tools`.
+They are not made executable by changing only a model ID or advertised metadata:
+the existing frozen Messages adapter sends `thinking: disabled`. No reasoning adapter
+or benchmark configuration changed, and no provider generation request was made.
+
+References: [Anthropic Models API](https://platform.claude.com/docs/en/api/models/list),
+[API versioning](https://platform.claude.com/docs/en/api/versioning), and
+[thinking-mode restrictions](https://platform.claude.com/docs/en/build-with-claude/thinking-troubleshooting).

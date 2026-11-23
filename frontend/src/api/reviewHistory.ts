@@ -8,6 +8,7 @@ export interface ReviewSummary {
   pr_number: number
   provider: 'OpenAI' | 'Anthropic' | 'Claude' | 'Gemini'
   model_identifier: string
+  requested_model_identifier?: string | null
   summary: string | null
   status: 'pending' | 'completed' | 'failed'
   input_tokens: number | null
@@ -47,6 +48,7 @@ function isSummary(value: unknown): value is ReviewSummary {
   if (!record(value)) return false
   return typeof value.id === 'string' && uuid.test(value.id)
     && ['pr_url', 'repository_owner', 'repository_name', 'model_identifier'].every(key => typeof value[key] === 'string')
+    && (value.requested_model_identifier === undefined || nullableText(value.requested_model_identifier))
     && count(value.pr_number) && value.pr_number > 0
     && ['OpenAI', 'Anthropic', 'Claude', 'Gemini'].includes(value.provider as string)
     && ['pending', 'completed', 'failed'].includes(value.status as string)

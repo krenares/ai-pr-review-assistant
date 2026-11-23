@@ -1,3 +1,4 @@
+import ModelIdentity from './ModelIdentity'
 import { Link } from 'react-router'
 import { providerNames, providers, severities } from '../api/comparison'
 import type { ComparisonResponse, ComparisonReview } from '../api/comparison'
@@ -8,7 +9,7 @@ const metric = (value: number | null) => value?.toLocaleString() ?? 'Not stored'
 function SavedComparison({ review }: { review: ComparisonReview }) {
   return <>
     <span className="status-tag available">Saved review · {review.status}</span>
-    <p className="comparison-model"><code>{review.model_identifier}</code></p>
+    <p className="comparison-model"><ModelIdentity actual={review.model_identifier} requested={review.requested_model_identifier} /></p>
     <p className="input-help"><ReviewTimestamp value={review.created_at} /></p>
     <Link className="text-link" to={`/reviews/history/${review.review_id}`}>Open saved review</Link>
     <h4>Summary</h4><p className="analysis-summary">{review.summary || 'No summary saved.'}</p>

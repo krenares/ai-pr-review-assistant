@@ -39,6 +39,7 @@ class ReviewSummary(BaseModel):
     pr_number: int
     provider: Literal["OpenAI", "Anthropic", "Claude", "Gemini"]
     model_identifier: str
+    requested_model_identifier: str | None = None
     summary: str | None
     status: Literal["pending", "completed", "failed"]
     input_tokens: int | None

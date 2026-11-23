@@ -39,7 +39,7 @@ def comparison_review(review: Review) -> ComparisonReview:
         created_at = created_at.replace(tzinfo=timezone.utc)
     return ComparisonReview(
         review_id=review.id, created_at=created_at.astimezone(timezone.utc),
-        model_identifier=review.model_identifier, stored_provider=review.provider,
+        model_identifier=review.model_identifier, requested_model_identifier=review.requested_model_identifier, stored_provider=review.provider,
         summary=review.summary, finding_count=len(findings), finding_counts_by_severity=counts,
         findings=[StoredFinding.model_validate(item) for item in findings],
         usage=ComparisonUsage(

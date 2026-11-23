@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import case, func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy import case, func, select, text
+from sqlalchemy.orm import Session, selectinload, undefer
 
 from models import Finding, Review
 
@@ -14,6 +14,15 @@ class ReviewRepository:
     def __init__(self, session: Session):
         self.session = session
 
+    def model_identity_options(self):
+        # A read-only schema check supports pre-migration history without inventing requests.
+        if self.session.get_bind().dialect.name == 'sqlite':
+            query = "SELECT name FROM pragma_table_info('reviews') WHERE name = 'requested_model_identifier'"
+        else:
+            query = "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'reviews' AND column_name = 'requested_model_identifier'"
+        exists = self.session.execute(text(query)).scalar_one_or_none()
+        return [undefer(Review.requested_model_value)] if exists else []
+
     def add(self, review: Review) -> Review:
         self.session.add(review)
         self.session.flush()
@@ -21,7 +30,7 @@ class ReviewRepository:
 
     def get(self, review_id: UUID) -> Review | None:
         return self.session.scalar(
-            select(Review).where(Review.id == review_id).options(
+            select(Review).where(Review.id == review_id).options(*self.model_identity_options(),
                 selectinload(Review.findings), selectinload(Review.reviewed_files),
             )
         )
@@ -29,7 +38,7 @@ class ReviewRepository:
     def list(self, *, limit: int, offset: int) -> tuple[list[Review], int]:
         total = self.session.scalar(select(func.count()).select_from(Review))
         reviews = list(self.session.scalars(
-            select(Review).order_by(Review.created_at.desc(), Review.id.desc())
+            select(Review).options(*self.model_identity_options()).order_by(Review.created_at.desc(), Review.id.desc())
             .limit(limit).offset(offset)
         ))
         return reviews, total or 0
@@ -59,5 +68,5 @@ class ReviewRepository:
         ).subquery()
         return list(self.session.scalars(
             select(Review).join(ranked, Review.id == ranked.c.review_id).where(ranked.c.position == 1)
-            .options(selectinload(Review.findings), selectinload(Review.reviewed_files))
+            .options(*self.model_identity_options(), selectinload(Review.findings), selectinload(Review.reviewed_files))
         ))

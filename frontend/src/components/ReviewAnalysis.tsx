@@ -2,9 +2,20 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { AnalysisRequestError, analyzePullRequest } from '../api/reviews'
 import type { AnalysisResponse, ReviewProvider } from '../api/reviews'
+import { fetchModelCatalog } from '../api/models'
+import type { ModelCatalog } from '../api/models'
+import ModelIdentity from './ModelIdentity'
 
 export default function ReviewAnalysis({ url }: { url: string }) {
   const [provider, setProvider] = useState<ReviewProvider>('openai')
+  const [catalog, setCatalog] = useState<ModelCatalog | null>(null)
+  const [model, setModel] = useState('')
+  const [catalogLoading, setCatalogLoading] = useState(true)
+  const [catalogError, setCatalogError] = useState<string | null>(null)
+  const [catalogVersion, setCatalogVersion] = useState(0)
+  const currentCatalog = catalog?.provider === provider ? catalog : null
+  const statusLabels = { supported: 'Supported for code review', requires_adapter: 'Requires adapter', incompatible: 'Incompatible', unknown: 'Availability / compatibility unknown' }
+  const modelReady = Boolean(currentCatalog?.models.some(item => item.id === model && item.selectable))
   const providerName = provider === 'gemini' ? 'Google Gemini' : provider === 'claude' ? 'Claude' : 'OpenAI'
   const [review, setReview] = useState<AnalysisResponse | null>(null)
   const [savedPath, setSavedPath] = useState<string | null>(null)
@@ -18,15 +29,27 @@ export default function ReviewAnalysis({ url }: { url: string }) {
     return () => { mounted.current = false; controller.current?.abort() }
   }, [])
 
+  useEffect(() => {
+    const request = new AbortController()
+    let active = true
+    setCatalog(null); setModel(''); setCatalogLoading(true); setCatalogError(null)
+    void fetchModelCatalog(provider, request.signal).then(value => {
+      if (active) { setCatalog(value); setModel(value.default_model ?? '') }
+    }).catch(failure => {
+      if (active) setCatalogError(failure instanceof Error ? failure.message : 'Could not load models.')
+    }).finally(() => { if (active) setCatalogLoading(false) })
+    return () => { active = false; request.abort() }
+  }, [provider, catalogVersion])
+
   async function analyze() {
-    if (loading || review) return
+    if (loading || review || !modelReady || catalogLoading || currentCatalog?.status === 'missing_credentials') return
     const request = new AbortController()
     controller.current = request
     const timeout = window.setTimeout(() => request.abort(), 120_000)
     setLoading(true)
     setError(null)
     try {
-      const result = await analyzePullRequest(url, request.signal, provider)
+      const result = await analyzePullRequest(url, request.signal, provider, model)
       if (mounted.current) { setReview(result.review); setSavedPath(result.savedPath) }
     } catch (failure) {
       if (mounted.current) setError(failure instanceof AnalysisRequestError
@@ -43,11 +66,37 @@ export default function ReviewAnalysis({ url }: { url: string }) {
       <p className="input-help">Analyze selected public changed-code patches with one provider. The backend re-fetches the PR and applies server-side file and diff limits; changes may have updated since retrieval. API charges may apply. Requires approval and server-side enabling; never runs automatically.</p>
       <label className="provider-label" htmlFor="review-provider">AI provider</label>
       <select id="review-provider" className="provider-select" value={provider} disabled={loading || review !== null}
-        onChange={event => { setProvider(event.target.value as ReviewProvider); setError(null) }}>
+        onChange={event => { setProvider(event.target.value as ReviewProvider); setModel(''); setCatalog(null); setError(null) }}>
         <option value="openai">OpenAI</option><option value="claude">Claude (Anthropic)</option><option value="gemini">Google Gemini</option>
       </select>
+      <label className="provider-label" htmlFor="review-model">Review model</label>
+      <select id="review-model" className="provider-select model-select" value={model}
+        disabled={catalogLoading || loading || review !== null || !currentCatalog} aria-describedby="review-model-help"
+        onChange={event => { setModel(event.target.value); setError(null) }}>
+        <option value="">{catalogLoading ? 'Loading compatible models…' : 'Select a compatible model'}</option>
+        {[
+          { label: 'Recommended for code review', models: currentCatalog?.models.filter(item => item.recommended) ?? [] },
+          { label: 'Other supported models', models: currentCatalog?.models.filter(item => !item.recommended && item.selectable) ?? [] },
+          { label: 'Unavailable or compatibility unverified', models: currentCatalog?.models.filter(item => !item.recommended && !item.selectable) ?? [] },
+        ].filter(group => group.models.length > 0).map(group => <optgroup key={group.label} label={group.label}>
+          {group.models.map(item => <option key={item.id} value={item.id} disabled={!item.selectable}>
+            {item.id} — {statusLabels[item.compatibility]}{item.is_default ? ' (default)' : ''}{item.availability === 'unverified' ? ' — access unverified' : item.availability === 'unavailable' ? ' — unavailable' : ''}
+          </option>)}
+        </optgroup>)}
+      </select>
+      <p className="input-help" id="review-model-help">{catalogLoading ? 'Checking available compatible models; no review is being generated.' : currentCatalog?.message}
+        {' '}Prices vary by model. Selection never enables live analysis or starts a review.</p>
+      {currentCatalog && <details className="model-catalog-details">
+        <summary>Model catalog: {currentCatalog.discovered_count} discovered · {currentCatalog.hidden_count} hidden by policy · {currentCatalog.models.filter(item => item.selectable).length} selectable</summary>
+        <p className="input-help">{currentCatalog.discovery_complete === true ? 'Provider listing completed.' : 'Model availability is not fully verified.'} {currentCatalog.pages_fetched} page(s) retrieved. Obsolete models and incompatible modalities are hidden. Recommendations describe this app’s supported workflow, not benchmark superiority or confirmed account access.</p>
+        {currentCatalog.omitted_invalid_ids > 0 && <p className="pr-warning">{currentCatalog.omitted_invalid_ids} unsafe or malformed model identifier(s) were withheld.</p>}
+        <ul>{currentCatalog.models.map(item => <li key={item.id}><code>{item.id}</code> — {statusLabels[item.compatibility]} ({item.availability}). {item.reason}</li>)}</ul>
+      </details>}
+      {catalogError && <p className="pr-error" role="alert">{catalogError}</p>}
+      <button className="button-secondary" type="button" disabled={catalogLoading || loading || review !== null}
+        onClick={() => setCatalogVersion(value => value + 1)}>Reload model catalog</button>
       <button className="button-primary analysis-button" type="button" onClick={() => void analyze()}
-        disabled={loading || review !== null}>
+        disabled={loading || review !== null || catalogLoading || !modelReady || currentCatalog?.status === 'missing_credentials'}>
         {loading ? `Analyzing with ${providerName}…` : `Analyze with ${providerName}`}
       </button>
       {loading && <p role="status">Reviewing changed code. Please wait; repeated requests are limited.</p>}
@@ -58,7 +107,7 @@ export default function ReviewAnalysis({ url }: { url: string }) {
         <p className="analysis-disclaimer" role="status">{review.disclaimer}</p>
         <h4>Review summary</h4>
         <p className="analysis-summary">{review.summary}</p>
-        <p className="input-help">Provider: {providerName} · Model: <code>{review.model}</code> · {review.coverage.analyzed_files.length} of {review.coverage.total_files} files analyzed · {review.coverage.diff_characters.toLocaleString()} diff characters</p>
+        <p className="input-help">Provider: {providerName} · <ModelIdentity actual={review.model} requested={review.requested_model} /> · {review.coverage.analyzed_files.length} of {review.coverage.total_files} files analyzed · {review.coverage.diff_characters.toLocaleString()} diff characters</p>
         {review.usage && <p className="input-help">Tokens — input: {review.usage.input_tokens.toLocaleString()} · output: {review.usage.output_tokens.toLocaleString()} · total: {review.usage.total_tokens.toLocaleString()}</p>}
         <div className={review.coverage.partial ? 'pr-warning' : 'analysis-coverage'}>
           <strong>{review.coverage.partial ? 'Partial PR analysis' : 'Analysis scope'}</strong>

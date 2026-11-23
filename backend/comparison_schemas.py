@@ -61,6 +61,7 @@ class ComparisonReview(BaseModel):
     review_id: UUID
     created_at: datetime
     model_identifier: str
+    requested_model_identifier: str | None = None
     stored_provider: Literal['OpenAI', 'Anthropic', 'Claude', 'Gemini']
     status: Literal['completed'] = 'completed'
     summary: str | None

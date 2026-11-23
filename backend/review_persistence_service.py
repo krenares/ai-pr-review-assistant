@@ -45,19 +45,23 @@ class ReviewPersistenceService:
     def __init__(self, sessions: Callable[[], AbstractContextManager[Session]] = session_scope):
         self.sessions = sessions
 
-    def check_ready(self, provider: str = 'OpenAI') -> None:
+    def check_ready(self, provider: str = 'OpenAI', *, require_model_identity: bool = False) -> None:
         """Short preflight; no transaction or connection is held during AI calls."""
         with self.sessions() as session:
             verify_database_target(session.connection())
             revision = session.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
-            if revision not in {'0001_initial_schema', '0002_anthropic_provider', '0003_static_analysis'} or (provider == 'Anthropic' and revision not in {'0002_anthropic_provider', '0003_static_analysis'}):
+            if revision not in {'0001_initial_schema', '0002_anthropic_provider', '0003_static_analysis', '0004_review_model_selection'} or (provider == 'Anthropic' and revision not in {'0002_anthropic_provider', '0003_static_analysis', '0004_review_model_selection'}):
                 raise DatabaseError("The review database requires the expected migration.")
+            if require_model_identity:
+                session.execute(select(Review.requested_model_value).limit(0))
             for model in (Review, Finding, ReviewedFile):
                 session.execute(select(model).limit(0))
 
-    def save(self, pr_url: str, pr: PullRequestResponse, result: AnalysisResponse, *, provider: Literal['OpenAI', 'Anthropic', 'Gemini'] = 'OpenAI') -> UUID:
+    def save(self, pr_url: str, pr: PullRequestResponse, result: AnalysisResponse, *, provider: Literal['OpenAI', 'Anthropic', 'Gemini'] = 'OpenAI', requested_model_identifier: str | None = None) -> UUID:
         if provider not in {'OpenAI', 'Anthropic', 'Gemini'}:
             raise ValueError('Unsupported review provider.')
+        if requested_model_identifier is not None and (not requested_model_identifier.strip() or len(requested_model_identifier) > 100):
+            raise ValueError('Invalid requested model identity.')
         owner, repository = pr.repository.split("/", 1)
         # Store the identity actually retrieved server-side (including redirects/casing).
         canonical_url = f"https://github.com/{owner}/{repository}/pull/{pr.number}"
@@ -77,7 +81,7 @@ class ReviewPersistenceService:
             ))
         review = Review(
             pr_url=canonical_url, repository_owner=owner, repository_name=repository,
-            pr_number=pr.number, provider=provider, model_identifier=result.model,
+            pr_number=pr.number, provider=provider, model_identifier=result.model, requested_model_value=requested_model_identifier,
             summary=result.summary, status="completed",
             input_tokens=result.usage.input_tokens if result.usage else None,
             output_tokens=result.usage.output_tokens if result.usage else None,

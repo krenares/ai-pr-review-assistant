@@ -59,3 +59,6 @@ button:focus-visible { outline: 3px solid #197767; outline-offset: 4px; }
   .pr-input-row { flex-direction: column; }
   .pr-result { padding: 16px; }
 }
+
+.model-select { display: block; width: min(100%, 540px); margin: 8px 0; }
+.model-identity { overflow-wrap: anywhere; }

@@ -14,7 +14,10 @@ from openai_review_service import OpenAIReviewService, ReviewSettings
 from review_common import AnalysisError, AnalysisGuard, prepare_input
 from claude_review_service import ClaudeReviewService, ClaudeSettings
 from gemini_review_service import GeminiReviewService, GeminiSettings
-from review_schemas import AnalysisResponse, AnalyzeReviewRequest
+from review_schemas import AnalysisResponse
+from model_selection_schemas import SelectedReviewRequest, SelectedReviewResponse, ModelCatalogResponse, ProviderChoice
+from model_catalog import ModelCatalog, get_model_catalog, validate_model_choice
+from selected_review_adapter import selected_response
 from database import DatabaseError
 from persistence_schemas import ReviewPage, StoredReview
 from review_persistence_service import ReviewPersistenceService, get_review_store
@@ -101,40 +104,52 @@ def get_static_analysis(scan_id: UUID, store: StaticPersistenceService = Depends
     return result
 
 
-@app.post("/api/reviews/analyze", response_model=AnalysisResponse)
+@app.get('/api/models', response_model=ModelCatalogResponse)
+async def available_models(provider: ProviderChoice = Query(default='openai'),
+    catalog: ModelCatalog = Depends(get_model_catalog)) -> ModelCatalogResponse:
+    return await catalog.get(provider)
+
+
+@app.post("/api/reviews/analyze", response_model=SelectedReviewResponse, response_model_exclude_unset=True)
 async def analyze_pull_request(
-    request: AnalyzeReviewRequest,
+    request: SelectedReviewRequest,
     response: Response,
     store: ReviewPersistenceService = Depends(get_review_store),
+    catalog: ModelCatalog = Depends(get_model_catalog),
 ) -> AnalysisResponse:
     acquired = False
     analysis_completed = False
     provider_name = {'openai': 'OpenAI', 'claude': 'Claude', 'gemini': 'Gemini'}[request.provider]
     try:
+        if request.model is not None:
+            validate_model_choice(request.provider, request.model)
         settings = (GeminiSettings.from_environment() if request.provider == 'gemini' else
                     ClaudeSettings.from_environment() if request.provider == 'claude' else ReviewSettings.from_environment())
         settings.require_enabled()
+        selected_model = await catalog.resolve(request.provider, request.model, settings.model)
+        settings = settings.model_copy(update={'model': selected_model})
         github_settings = Settings.from_environment()
         analysis_guard.acquire()
         acquired = True
         pr = await GitHubService(github_settings).fetch(request.url)
         prepare_input(pr, settings)
         if request.provider == 'gemini':
-            await run_in_threadpool(store.check_ready, 'Gemini')
+            await run_in_threadpool(store.check_ready, 'Gemini', require_model_identity=True)
             result = await GeminiReviewService(settings).analyze(pr)
         elif request.provider == 'claude':
-            await run_in_threadpool(store.check_ready, 'Anthropic')
+            await run_in_threadpool(store.check_ready, 'Anthropic', require_model_identity=True)
             result = await ClaudeReviewService(settings).analyze(pr)
         else:
-            await run_in_threadpool(store.check_ready)
+            await run_in_threadpool(store.check_ready, require_model_identity=True)
             result = await OpenAIReviewService(settings).analyze(pr)
+        result = selected_response(result, selected_model, explicit=request.model is not None)
         analysis_completed = True
         if request.provider == 'gemini':
-            review_id = await run_in_threadpool(store.save, request.url, pr, result, provider='Gemini')
+            review_id = await run_in_threadpool(store.save, request.url, pr, result, provider='Gemini', requested_model_identifier=selected_model)
         elif request.provider == 'claude':
-            review_id = await run_in_threadpool(store.save, request.url, pr, result, provider='Anthropic')
+            review_id = await run_in_threadpool(store.save, request.url, pr, result, provider='Anthropic', requested_model_identifier=selected_model)
         else:
-            review_id = await run_in_threadpool(store.save, request.url, pr, result)
+            review_id = await run_in_threadpool(store.save, request.url, pr, result, requested_model_identifier=selected_model)
         response.headers["Location"] = f"/api/reviews/{review_id}"
         return result
     except DatabaseError:

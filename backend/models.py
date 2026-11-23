@@ -44,6 +44,14 @@ class Review(Base):
     pr_number: Mapped[int] = mapped_column(Integer)
     provider: Mapped[str] = mapped_column(String(20))
     model_identifier: Mapped[str] = mapped_column(String(100))
+    # Deferred so existing databases remain readable before the additive migration.
+    requested_model_value: Mapped[str | None] = mapped_column('requested_model_identifier', String(100), nullable=True, deferred=True)
+
+    @property
+    def requested_model_identifier(self) -> str | None:
+        # Never trigger a lazy SELECT for a column absent on historical schemas.
+        return self.__dict__.get('requested_model_value')
+
     summary: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending")
     input_tokens: Mapped[int | None] = mapped_column(Integer)
