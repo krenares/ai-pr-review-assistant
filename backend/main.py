@@ -31,6 +31,7 @@ from static_source import StaticError
 from static_schemas import StaticAnalysisResponse
 from static_persistence_schemas import SavedStaticAnalysisResponse, StaticRunPage, StoredStaticRun
 from static_persistence_service import StaticPersistenceService, get_static_store
+from quality_metrics import PullRequestMetricsResponse, change_metrics
 from quality_schemas import QualityAssessmentResponse
 from quality_service import QualityAssessmentService, get_quality_service
 
@@ -67,14 +68,15 @@ def dashboard_summary(service: DashboardService = Depends(get_dashboard_service)
         raise HTTPException(503, 'Saved dashboard data is unavailable. Check FastAPI and PostgreSQL, then try again.') from None
 
 
-@app.post("/api/pull-requests/fetch", response_model=PullRequestResponse)
-async def fetch_pull_request(request: FetchPullRequestRequest) -> PullRequestResponse:
+@app.post("/api/pull-requests/fetch", response_model=PullRequestMetricsResponse | PullRequestResponse)
+async def fetch_pull_request(request: FetchPullRequestRequest, include_metrics: bool = Query(default=False)) -> PullRequestResponse:
     try:
         settings = Settings.from_environment()
     except ValidationError:
         raise HTTPException(503, "Invalid GitHub timeout configuration on the server.") from None
     try:
-        return await GitHubService(settings).fetch(request.url)
+        pr = await GitHubService(settings).fetch(request.url)
+        return PullRequestMetricsResponse(**pr.model_dump(), change_metrics=change_metrics(pr=pr)) if include_metrics else pr
     except GitHubError as error:
         raise HTTPException(error.status_code, error.message) from None
 

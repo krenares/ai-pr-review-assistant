@@ -1,3 +1,4 @@
+import FindingSummary from './FindingSummary'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { AnalysisRequestError, analyzePullRequest } from '../api/reviews'
@@ -144,6 +145,7 @@ export default function ReviewAnalysis({ url }: { url: string }) {
         </div>
         <h4>AI-generated findings ({review.findings.length})</h4>
         {review.findings.length === 0 && <p>No significant issues were identified in the analyzed diffs. This does not establish that the PR is defect-free.</p>}
+        <FindingSummary findings={review.findings} partial={review.coverage.partial} />
         <ul className="analysis-findings">{review.findings.map((finding, index) => (
           <li key={index}>
             <details>

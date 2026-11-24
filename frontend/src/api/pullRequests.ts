@@ -1,3 +1,5 @@
+import { isChangeMetrics } from './qualityMetrics'
+import type { ChangeMetrics } from './qualityMetrics'
 import { apiBaseUrl } from './config'
 
 export interface ChangedFile {
@@ -10,6 +12,7 @@ export interface ChangedFile {
 }
 
 export interface PullRequest {
+  change_metrics?: ChangeMetrics
   repository: string
   number: number
   title: string
@@ -30,7 +33,7 @@ export interface PullRequest {
 export async function fetchPullRequest(url: string, signal: AbortSignal): Promise<PullRequest> {
   let response: Response
   try {
-    response = await fetch(`${apiBaseUrl}/api/pull-requests/fetch`, {
+    response = await fetch(`${apiBaseUrl}/api/pull-requests/fetch?include_metrics=true`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url }),
@@ -49,5 +52,9 @@ export async function fetchPullRequest(url: string, signal: AbortSignal): Promis
       ? 'Enter a valid https://github.com/owner/repository/pull/number URL without a query or fragment.'
       : 'Could not retrieve the pull request. Please try again.')
   }
-  return response.json() as Promise<PullRequest>
+  const value = await response.json() as PullRequest
+  if (value.change_metrics !== undefined && !isChangeMetrics(value.change_metrics)) {
+    throw new Error('The backend returned invalid change metrics.')
+  }
+  return value
 }

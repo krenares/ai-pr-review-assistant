@@ -1,3 +1,4 @@
+import FindingSummary from '../components/FindingSummary'
 import ModelIdentity from '../components/ModelIdentity'
 import { useCallback } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
@@ -37,6 +38,7 @@ export default function ReviewDetailPage() {
       <section className="panel saved-review-section" aria-labelledby="saved-findings-title">
         <h3 id="saved-findings-title">AI-generated findings ({state.data.findings.length})</h3>
         {state.data.findings.length === 0 && <p>No significant issues were identified in the analyzed changes. This does not establish that the PR is defect-free.</p>}
+        <FindingSummary findings={state.data.findings} partial={state.data.is_partial} />
         <ul className="analysis-findings">{state.data.findings.map(finding => <li key={finding.id}><details>
           <summary><span className={`severity severity--${finding.severity.toLowerCase()}`}>{finding.severity}</span><strong>{finding.title}</strong></summary>
           <p className="input-help"><code>{finding.file_path}</code> · {finding.category}{finding.line_number !== null && ` · Source line ${finding.line_number}`}</p>

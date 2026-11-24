@@ -1,3 +1,4 @@
+import QualityMetrics from './QualityMetrics'
 import { Link } from 'react-router'
 import type { QualityAssessment } from '../api/qualityAssessment'
 import { staticScanDisplay } from '../api/staticHistory'
@@ -12,9 +13,10 @@ export default function QualityAssessmentResults({ data }: { data: QualityAssess
     <aside className="analysis-disclaimer" aria-label="Assessment scope">
       <strong>Revision alignment is unknown.</strong> Historical AI review revisions were not stored. A static scan's known revision does not establish matching AI coverage.
       <details><summary>Selection and coverage limitations</summary><ul>{data.limitations.map((text, i) => <li key={i}>{text}</li>)}</ul>
-        <p>Unknown AI token breakdowns, costs and PR totals remain unavailable.</p></details>
+        <p>Historical AI token breakdowns, costs and PR churn totals remain unavailable; a static snapshot may retain its changed-file total.</p></details>
     </aside>
     <p className="input-help">{data.disclaimer} Similar findings or severity labels do not establish agreement or accuracy. No combined unique-defect count is calculated.</p>
+    {data.quality_metrics ? <QualityMetrics data={data.quality_metrics} /> : <p className="input-help">Quality metrics are unavailable from this saved-response version.</p>}
     <ComparisonResults data={data.ai} compact />
     <section className="saved-review-section" aria-labelledby="quality-static-title"><h3 id="quality-static-title">Saved static analysis</h3>
       {data.static_analysis.status === 'available' ? <StaticAnalysisResults result={staticScanDisplay(data.static_analysis.scan)} />

@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from comparison_schemas import ComparisonResponse
 from static_persistence_schemas import StoredStaticRun
+from quality_metrics import QualityMetrics
 
 
 class StaticAssessment(BaseModel):
@@ -20,6 +21,7 @@ class QualityAssessmentResponse(BaseModel):
     static_analysis: StaticAssessment
     revision_alignment: Literal['unknown'] = 'unknown'
     historical_ai_revision: None = None
+    quality_metrics: QualityMetrics | None = None
     limitations: list[str] = Field(default_factory=lambda: [
         'Historical AI review commit SHAs and input snapshots were not stored; their revisions are unknown.',
         'The selected static scan has its own head and baseline revisions; matching repository/PR does not establish matching revisions or coverage.',

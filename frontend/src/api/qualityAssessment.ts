@@ -1,3 +1,5 @@
+import { isQualityMetrics } from './qualityMetrics'
+import type { QualityMetrics } from './qualityMetrics'
 import { apiBaseUrl } from './config'
 import { comparisonQuery, isComparisonResponse } from './comparison'
 import type { ComparisonResponse } from './comparison'
@@ -14,6 +16,7 @@ export interface QualityAssessment {
   )
   revision_alignment: 'unknown'
   historical_ai_revision: null
+  quality_metrics?: QualityMetrics | null
   limitations: string[]
   disclaimer: string
 }
@@ -29,6 +32,7 @@ function valid(v: unknown, repository: string, number: number): v is QualityAsse
       && `${scan.scan.repository_owner}/${scan.scan.repository_name}`.toLowerCase() === repository && scan.scan.pr_number === number
   return staticValid && scan.selection === 'latest_completed'
     && v.status === (v.ai.available_providers.length > 0 || scan.status === 'available' ? 'available' : 'empty')
+    && (v.quality_metrics === undefined || v.quality_metrics === null || isQualityMetrics(v.quality_metrics))
     && v.revision_alignment === 'unknown' && v.historical_ai_revision === null
     && Array.isArray(v.limitations) && v.limitations.every(text => typeof text === 'string') && typeof v.disclaimer === 'string'
 }

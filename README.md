@@ -1040,3 +1040,46 @@ server configuration or a cooldown expires. Provider switching refreshes readine
 and a submitted review refreshes it afterward without automatically retrying the
 analysis. Existing execution-time server validation remains authoritative; readiness
 can become stale and never bypasses model validation, storage checks or cost limits.
+
+### Descriptive change metrics and review-priority context
+
+The Explorer opts into `POST /api/pull-requests/fetch?include_metrics=true`, which
+adds `change_metrics`. The default request preserves the original response shape.
+The opt-in fields use GitHub's
+validated `changed_files`, `additions`, `deletions`, and `changed_lines = additions
++ deletions`. The Explorer calls this **Changed lines (added + removed)**. This is
+line churn, not unique source lines, total LOC, complexity, or defect probability.
+Required missing GitHub totals fail existing upstream validation rather than become
+zero. Totals come from PR metadata even when patches are omitted or truncated;
+`patch_coverage` describes retrieved patch completeness separately. This contract
+does not capture a revision, so these live retrieval totals are not silently joined
+to historical review snapshots.
+
+Combined Assessment adds optional `quality_metrics` to its existing saved-only
+response. A selected static snapshot can supply its stored changed-file total and
+head revision. Historical additions, deletions and churn are not stored and remain
+null; AI files-analyzed counts are never substituted for total PR files. Opening
+the report performs no GitHub retrieval or new analysis.
+
+The versioned **reported-severity-v1** heuristic assigns review priority from the
+highest reported severity among available AI findings and normalized Semgrep head
+findings. It excludes baseline findings. Identical or overlapping reports do not
+increase priority; report counts remain per source, without deduplication or a
+combined unique-defect total. Critical/High/Medium/Low are the analyzers' reported
+labels, not independently validated risk. With no positive findings, missing or
+incomplete/unknown current-source coverage yields `unknown`; all available planned
+sources with reported scope and no findings yield `no_reported_findings`, never
+“safe.” Unclassified normalized severity also yields unknown. Positive reported
+severity can coexist with missing sources or limited coverage, shown prominently.
+Historical AI revision alignment remains unknown in every case.
+
+Expandable breakdowns keep each AI provider, Semgrep head and Semgrep baseline
+separate. AI categories use the existing four-category schema. Semgrep categories
+are not persisted and remain null rather than inferred from a rule name; original
+scanner severity and rule metadata remain in the existing detailed findings.
+Missing findings counts are null, completed zero findings are zero, and coverage
+limitations remain explicit. Live and saved AI review pages reuse a compact finding
+breakdown, counting reports including duplicates. There is no calibrated security
+score, predicted defect likelihood, agreement metric or measured accuracy claim.
+Existing comparison/history responses, model selection and execution safeguards
+remain intact. No schema migration or historical-record backfill is required.

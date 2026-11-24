@@ -62,7 +62,9 @@ export default function PullRequestExplorer() {
             <div><dt>Files changed</dt><dd>{result.changed_files}</dd></div>
             <div><dt>Additions</dt><dd className="pr-additions">+{result.additions}</dd></div>
             <div><dt>Deletions</dt><dd className="pr-deletions">−{result.deletions}</dd></div>
+            <div><dt>Changed lines (added + removed)</dt><dd>{result.change_metrics?.changed_lines?.toLocaleString() ?? 'Unavailable'}</dd></div>
           </dl>
+          {result.change_metrics && <p className="input-help">{result.change_metrics.note} Patch coverage: {result.change_metrics.patch_coverage}.</p>}
           <h4>Description</h4>
           <p className="pr-description">{result.description || 'No description provided.'}</p>
           <ReviewAnalysis key={`${result.repository}#${result.number}`}

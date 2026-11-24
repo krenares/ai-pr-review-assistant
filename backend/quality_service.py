@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from comparison_schemas import ComparisonQuery
 from database import session_scope
+from quality_metrics import quality_metrics
 from quality_schemas import QualityAssessmentResponse, StaticAssessment
 from review_comparison_service import comparison_response
 from review_repository import ReviewRepository
@@ -22,11 +23,13 @@ class QualityAssessmentService:
         with self.sessions() as session:
             reviews = ReviewRepository(session).latest_completed_for_pr(owner, repository, query.pr_number)
             scan = StaticAnalysisRepository(session).latest_completed_for_pr(owner, repository, query.pr_number)
+            ai = comparison_response(query.repository, query.pr_number, reviews)
+            saved_scan = stored_static_run(scan) if scan is not None else None
             return QualityAssessmentResponse(repository=query.repository, pr_number=query.pr_number,
                 status='available' if reviews or scan is not None else 'empty',
-                ai=comparison_response(query.repository, query.pr_number, reviews),
+                ai=ai, quality_metrics=quality_metrics(ai, saved_scan),
                 static_analysis=StaticAssessment(status='available' if scan is not None else 'missing',
-                    scan=stored_static_run(scan) if scan is not None else None))
+                    scan=saved_scan))
 
 
 def get_quality_service() -> QualityAssessmentService:
