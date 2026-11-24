@@ -1,0 +1,34 @@
+"""Default dry-run performs no network, DB access, env loading or ledger creation."""
+import argparse
+import asyncio
+import json
+from .core import Plan, Approval, Journal, PRODUCTION_PLAN, fingerprint, versions, digest, canonical, SafetyError
+
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--plan',required=True)
+    parser.add_argument('--authorization')
+    parser.add_argument('--execute',action='store_true')
+    parser.add_argument('--inspect',action='store_true')
+    args=parser.parse_args()
+    try:
+        p=Plan(args.plan)
+        if not args.execute:
+            j=Journal(p)
+            result={'mode':'dry-run','plan_path':str(p.path),'ledger_directory':str(p.directory/'execution'),'plan_sha256':p.hash,'guard_sha256':fingerprint(),'sdk_versions':versions(),
+                'pricing_sha256':digest(canonical(p.data['pricing']['models'])),'requests':16,'maximum_usd':'0.30',
+                'reserved_request_ceilings_usd':'0.262','provider_requests':0,'new_reservations':0,'enabled_flags':0}
+            if args.inspect:result['journal']=j.load() if j.claim.exists() else 'not_created'
+            print(json.dumps(result));return 0
+        if args.inspect or not args.authorization:raise SafetyError('Separate explicit authorization is required')
+        if p.path!=PRODUCTION_PLAN.resolve():raise SafetyError('Production campaign location is fixed')
+        approval=Approval(args.authorization,p)
+        from .runner import execute
+        from .runtime import Runtime
+        result=asyncio.run(execute(p,approval,Runtime))
+        print(json.dumps({'status':'completed','accounting':result}));return 0
+    except BaseException as error:
+        print(json.dumps({'status':'blocked','category':type(error).__name__,'message':'No retry or resume. Inspect private evidence; secret diagnostics are withheld.'}));return 1
+
+if __name__=='__main__':raise SystemExit(main())
