@@ -21,10 +21,13 @@ PRODUCTION_PLAN = ROOT.parent/'ai-pr-review-test-cases/.demo-private/demo-review
 PAIRS = {16:('openai','claude'),17:('gemini','openai'),18:('claude','gemini'),19:('openai','gemini'),20:('claude','openai'),21:('gemini','claude'),22:('openai','gemini'),23:('claude','gemini')}
 BACKEND_FILES = ['review_common.py','review_schemas.py','schemas.py','openai_review_service.py','claude_review_service.py','gemini_review_service.py','model_catalog.py','model_catalog_policy.py','model_selection_schemas.py','selected_review_adapter.py','review_persistence_service.py','review_repository.py','database.py','models.py']
 
-class SafetyError(RuntimeError): pass
+from .diagnostics import SafetyError
 
-def require(value, message='Safety check failed'):
-    if not value: raise SafetyError(message)
+def require(value, message='Safety check failed', *, code='SAFETY_CHECK_FAILED', stage=None):
+    if not value:
+        error=SafetyError(message, code=code)
+        if stage is not None:error.failure_stage=stage
+        raise error
 
 def canonical(value): return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode()
 def digest(value): return hashlib.sha256(value).hexdigest()
@@ -113,15 +116,16 @@ class Approval:
     def __init__(self,path,plan):
         self.path=Path(path);self.data=read_json(self.path);self.hash=digest(self.path.read_bytes());self.semantic_hash=digest(canonical(self.data));self.plan=plan;self.validate()
     def validate(self):
-        a=self.data;p=self.plan;p.unchanged();require(digest(self.path.read_bytes())==self.hash and digest(canonical(self.data))==self.semantic_hash,'Approval modified')
-        require(a['scope']=='execute_demo_campaign' and a['approved'] is True and a['operator_confirmed'] is True and a['budget_not_invoice_cap_ack'] is True)
-        require(a['plan_path']==str(p.path) and a['ledger_directory']==str(p.directory/'execution'),'Approval storage binding mismatch')
-        require(a['campaign_id']==CAMPAIGN and a['plan_sha256']==p.hash and a['guard_sha256']==fingerprint(),'Authorization binding mismatch')
-        require(a['maximum_usd']=='0.30' and a['max_requests']==16 and a['sdk_versions']==versions()==p.data['sdk_versions'])
-        require(a['pricing_sha256']==digest(canonical(p.data['pricing']['models'])))
+        a=self.data;p=self.plan;p.unchanged();require(digest(self.path.read_bytes())==self.hash and digest(canonical(self.data))==self.semantic_hash,'Approval modified',code='AUTHORIZATION_CHANGED')
+        require(a['scope']=='execute_demo_campaign' and a['approved'] is True and a['operator_confirmed'] is True and a['budget_not_invoice_cap_ack'] is True,code='AUTHORIZATION_FAILED')
+        require(a['plan_path']==str(p.path) and a['ledger_directory']==str(p.directory/'execution'),'Approval storage binding mismatch',code='AUTHORIZATION_BINDING')
+        require(a['campaign_id']==CAMPAIGN and a['plan_sha256']==p.hash and a['guard_sha256']==fingerprint(),'Authorization binding mismatch',code='AUTHORIZATION_BINDING')
+        require(a['maximum_usd']=='0.30' and a['max_requests']==16,code='AUTHORIZATION_LIMITS')
+        require(a['sdk_versions']==versions()==p.data['sdk_versions'],code='AUTHORIZATION_SDK')
+        require(a['pricing_sha256']==digest(canonical(p.data['pricing']['models'])),code='AUTHORIZATION_PRICING')
         created=timestamp(a['created_at']);expires=timestamp(a['expires_at']);checked=timestamp(a['pricing_checked_at'])
-        require(created<=now()<expires and expires-created<=timedelta(hours=4),'Expired/invalid approval')
-        require(timedelta(0)<=now()-checked<=timedelta(hours=24),'Stale pricing attestation')
+        require(created<=now()<expires and expires-created<=timedelta(hours=4),'Expired/invalid approval',code='AUTHORIZATION_EXPIRED')
+        require(timedelta(0)<=now()-checked<=timedelta(hours=24),'Stale pricing attestation',code='AUTHORIZATION_PRICING')
 
 class Journal:
     def __init__(self,plan):

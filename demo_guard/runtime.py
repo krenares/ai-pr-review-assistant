@@ -20,70 +20,80 @@ STORED={'openai':'OpenAI','claude':'Anthropic','gemini':'Gemini'}
 
 def native_usage(provider,body):
     u=body.get('usageMetadata' if provider=='gemini' else 'usage')
-    require(isinstance(u,dict),'Missing provider usage')
+    require(isinstance(u,dict),'Missing provider usage',code='USAGE_UNAVAILABLE')
     def n(key,required=False):
-        v=u.get(key);require(v is None and not required or type(v) is int and v>=0,'Invalid usage metadata');return v
+        v=u.get(key);require(v is None and not required or type(v) is int and v>=0,'Invalid usage metadata',code='USAGE_INVALID');return v
     if provider=='gemini':
         i=n('promptTokenCount',True);response=n('candidatesTokenCount',True);thinking=n('thoughtsTokenCount');o=response+(thinking or 0);total=n('totalTokenCount',True)
         cache=n('cachedContentTokenCount');creation=None
-        require(cache is None or cache<=i,'Inconsistent cached usage')
+        require(cache is None or cache<=i,'Inconsistent cached usage',code='USAGE_INCONSISTENT')
     elif provider=='claude':
         plain=n('input_tokens',True);cache=n('cache_read_input_tokens');creation=n('cache_creation_input_tokens');i=plain+(cache or 0)+(creation or 0)
         o=n('output_tokens',True);thinking=None;response=o;total=i+o
     else:
         i=n('input_tokens',True);o=n('output_tokens',True);total=n('total_tokens',True)
         thinking=(u.get('output_tokens_details') or {}).get('reasoning_tokens');cache=(u.get('input_tokens_details') or {}).get('cached_tokens');creation=None
-        require(thinking is None or type(thinking) is int and 0<=thinking<=o)
-        require(cache is None or type(cache) is int and 0<=cache<=i)
+        require(thinking is None or type(thinking) is int and 0<=thinking<=o,code='USAGE_INVALID')
+        require(cache is None or type(cache) is int and 0<=cache<=i,code='USAGE_INVALID')
         response=o-thinking if thinking is not None else None
-    require(total==i+o,'Inconsistent provider usage')
+    require(total==i+o,'Inconsistent provider usage',code='USAGE_INCONSISTENT')
     return dict(input_tokens=i,output_tokens=o,total_tokens=total,thinking_tokens=thinking,response_tokens=response,cached_input_tokens=cache,cache_creation_input_tokens=creation)
 
 
 def audited_transport(slot,payload,capture,delegate):
     import httpx2
     from review_common import INSTRUCTIONS,SENSITIVE_CONTENT
+    def check(value,message='Safety check failed',*,code='TRANSPORT_PROFILE',stage='outgoing_validation'):
+        if not value:
+            error=SafetyError(message,code=code);error.failure_stage=stage
+            raise error
     class Audited(httpx2.AsyncBaseTransport):
         def __init__(self):self.sent=False
         async def handle_async_request(self,request):
-            require(not self.sent,'Second provider request prohibited')
-            raw=await request.aread();require(len(raw)<=10000,'Wire request input bound exceeded')
+            check(not self.sent,'Second provider request prohibited',code='DUPLICATE_DISPATCH')
+            raw=await request.aread();check(len(raw)<=10000,'Wire request input bound exceeded',code='TRANSPORT_LIMIT')
             data=json.loads(raw);p=slot['provider'];model=slot['model']
-            require(request.method=='POST' and request.url.scheme=='https' and not request.url.query)
+            check(request.method=='POST' and request.url.scheme=='https' and not request.url.query,code='TRANSPORT_DESTINATION')
             hosts={'openai':'api.openai.com','claude':'api.anthropic.com','gemini':'generativelanguage.googleapis.com'}
-            require(request.url.host==hosts[p])
+            check(request.url.host==hosts[p],code='TRANSPORT_DESTINATION')
             if p=='openai':
-                require(request.url.path=='/v1/responses' and set(data)<={'input','instructions','max_output_tokens','model','reasoning','store','text'})
-                require(data.get('model')==model and data.get('max_output_tokens')==3000 and data.get('store') is False)
-                require(data.get('reasoning')==({'effort':'low'} if model=='gpt-6-luna' else None))
-                require(len(data['input'])==1 and data['input'][0]['role']=='user')
+                check(request.url.path=='/v1/responses' and set(data)<={'input','instructions','max_output_tokens','model','reasoning','store','text'})
+                check(data.get('model')==model,code='MODEL_IDENTITY')
+                check(data.get('max_output_tokens')==3000 and data.get('store') is False)
+                check(data.get('reasoning')==({'effort':'low'} if model=='gpt-6-luna' else None))
+                check(len(data['input'])==1 and data['input'][0]['role']=='user')
                 actual=data['input'][0]['content'];instruction=data['instructions'];schema=data.get('text',{}).get('format',{}).get('schema')
             elif p=='claude':
-                require(request.url.path=='/v1/messages' and set(data)<={'model','max_tokens','messages','system','thinking','output_config'})
-                require(data.get('model')==model and data.get('max_tokens')==3000 and data.get('thinking')=={'type':'disabled'})
-                require(len(data['messages'])==1 and data['messages'][0]['role']=='user')
+                check(request.url.path=='/v1/messages' and set(data)<={'model','max_tokens','messages','system','thinking','output_config'})
+                check(data.get('model')==model,code='MODEL_IDENTITY')
+                check(data.get('max_tokens')==3000 and data.get('thinking')=={'type':'disabled'})
+                check(len(data['messages'])==1 and data['messages'][0]['role']=='user')
                 actual=data['messages'][0]['content'];instruction=data['system'];schema=data.get('output_config',{}).get('format',{}).get('schema')
             else:
-                require(request.url.path=='/v1beta/models/'+model+':generateContent' and set(data)<={'contents','generationConfig','systemInstruction'})
-                c=data['generationConfig'];require(set(c)<={'maxOutputTokens','candidateCount','thinkingConfig','responseMimeType','responseJsonSchema'})
-                require(c['maxOutputTokens']==3000 and c['candidateCount']==1 and c['thinkingConfig'] in [{'thinkingLevel':'LOW'},{'thinking_level':'LOW'}] and c['responseMimeType']=='application/json')
-                require(len(data['contents'])==1 and len(data['contents'][0]['parts'])==1)
+                check(request.url.path=='/v1beta/models/'+model+':generateContent' and set(data)<={'contents','generationConfig','systemInstruction'})
+                c=data['generationConfig'];check(set(c)<={'maxOutputTokens','candidateCount','thinkingConfig','responseMimeType','responseJsonSchema'})
+                check(c['maxOutputTokens']==3000 and c['candidateCount']==1 and c['thinkingConfig'] in [{'thinkingLevel':'LOW'},{'thinking_level':'LOW'}] and c['responseMimeType']=='application/json')
+                check(len(data['contents'])==1 and len(data['contents'][0]['parts'])==1)
                 actual=data['contents'][0]['parts'][0]['text'];instruction=''.join(p['text'] for p in data['systemInstruction']['parts']);schema=c.get('responseJsonSchema')
-            require(actual==payload and digest(actual.encode())==slot['payload_sha256'] and instruction==INSTRUCTIONS,'Actual outgoing payload changed')
-            require(isinstance(schema,dict) and set(schema.get('properties',{}))=={'summary','findings'})
-            require(not SENSITIVE_CONTENT.search(actual),'Sensitive input blocked')
+            check(actual==payload and digest(actual.encode())==slot['payload_sha256'] and instruction==INSTRUCTIONS,'Actual outgoing payload changed',code='TRANSPORT_PAYLOAD')
+            check(isinstance(schema,dict) and set(schema.get('properties',{}))=={'summary','findings'})
+            check(not SENSITIVE_CONTENT.search(actual),'Sensitive input blocked',code='TRANSPORT_PAYLOAD')
             capture('outgoing',{'body_sha256':digest(raw),'payload_sha256':digest(actual.encode()),'wire_bytes':len(raw)})
             self.sent=True  # No second transport invocation, even following a connection failure.
             response=await delegate.handle_async_request(request)
-            body_raw=await response.aread();require(len(body_raw)<=2_000_000,'Provider response too large')
-            model_actual=None;usage=None
+            body_raw=await response.aread();check(len(body_raw)<=2_000_000,'Provider response too large',code='TRANSPORT_LIMIT',stage='provider_observation')
+            model_actual=None;usage=None;parse_failed=False;usage_failure='USAGE_UNAVAILABLE'
             try:
                 body=json.loads(body_raw);model_actual=body.get('modelVersion' if p=='gemini' else 'model')
                 if not isinstance(model_actual,str) or not re.fullmatch(r'[A-Za-z0-9._:-]{1,100}',model_actual) or SENSITIVE_CONTENT.search(model_actual):model_actual=None
                 usage=native_usage(p,body)
-            except (ValueError,TypeError,KeyError,SafetyError):pass
+            except SafetyError as error:usage_failure=error.code
+            except (ValueError,TypeError,KeyError):parse_failed=True
             capture('observed',{'http_status':response.status_code,'model':model_actual,'usage':usage})
-            require(response.status_code==200 and model_actual in slot['returned_model_allowlist'] and usage is not None,'Unexpected provider response')
+            check(response.status_code==200,'Unexpected provider status',code='PROVIDER_HTTP',stage='provider_observation')
+            check(not parse_failed,'Invalid response metadata',code='RESULT_SCHEMA',stage='provider_observation')
+            check(model_actual in slot['returned_model_allowlist'],'Unexpected returned model',code='MODEL_IDENTITY',stage='provider_observation')
+            check(usage is not None,'Usage unavailable',code=usage_failure,stage='provider_observation')
             return response
         async def aclose(self):await delegate.aclose()
     return Audited()
@@ -91,8 +101,8 @@ def audited_transport(slot,payload,capture,delegate):
 
 class Runtime:
     def __init__(self,plan):
-        require(plan.path==PRODUCTION_PLAN.resolve(),'Production campaign location is fixed; no copied-plan execution')
-        require(all(os.getenv(p+'_ANALYSIS_ENABLED','false').lower() in {'false','0','no','off'} for p in PREFIX.values()),'Inherited analysis flags must be disabled')
+        require(plan.path==PRODUCTION_PLAN.resolve(),'Production campaign location is fixed; no copied-plan execution',code='INPUT_BINDING',stage='initialization')
+        require(all(os.getenv(p+'_ANALYSIS_ENABLED','false').lower() in {'false','0','no','off'} for p in PREFIX.values()),'Inherited analysis flags must be disabled',code='PROVIDERS_NOT_DISABLED',stage='initialization')
         for prefix in PREFIX.values():os.environ.setdefault(prefix+'_ANALYSIS_ENABLED','false')
         sys.path.insert(0,str(ROOT/'backend'))
         from dotenv import load_dotenv
@@ -100,7 +110,7 @@ class Runtime:
         self.plan=plan;self.prepared={};self.settings={}
     async def ensure_disabled(self):
         import httpx
-        require(all(os.getenv(p+'_ANALYSIS_ENABLED','false').lower() in {'false','0','no','off'} for p in PREFIX.values()),'Production flags must stay disabled')
+        require(all(os.getenv(p+'_ANALYSIS_ENABLED','false').lower() in {'false','0','no','off'} for p in PREFIX.values()),'Production flags must stay disabled',code='PROVIDERS_NOT_DISABLED',stage='disabled_check')
         async with httpx.AsyncClient(timeout=10,trust_env=False,follow_redirects=False) as c:
             response=await c.get('http://127.0.0.1:8000/api/analysis-readiness');require(response.status_code==200)
             d=response.json();require(d['generation_verified'] is False and len(d['providers'])==3 and all(p['enabled'] is False and p['can_initiate'] is False for p in d['providers']))

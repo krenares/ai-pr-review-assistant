@@ -2,6 +2,7 @@
 import argparse
 import asyncio
 import json
+from .diagnostics import diagnostic
 from .core import Plan, Approval, Journal, PRODUCTION_PLAN, fingerprint, versions, digest, canonical, SafetyError
 
 
@@ -12,6 +13,7 @@ def main():
     parser.add_argument('--execute',action='store_true')
     parser.add_argument('--inspect',action='store_true')
     args=parser.parse_args()
+    stage='preflight'
     try:
         p=Plan(args.plan)
         if not args.execute:
@@ -23,12 +25,12 @@ def main():
             print(json.dumps(result));return 0
         if args.inspect or not args.authorization:raise SafetyError('Separate explicit authorization is required')
         if p.path!=PRODUCTION_PLAN.resolve():raise SafetyError('Production campaign location is fixed')
-        approval=Approval(args.authorization,p)
+        stage='authorization';approval=Approval(args.authorization,p)
         from .runner import execute
         from .runtime import Runtime
         result=asyncio.run(execute(p,approval,Runtime))
         print(json.dumps({'status':'completed','accounting':result}));return 0
     except BaseException as error:
-        print(json.dumps({'status':'blocked','category':type(error).__name__,'message':'No retry or resume. Inspect private evidence; secret diagnostics are withheld.'}));return 1
+        print(json.dumps({'status':'blocked',**diagnostic(error,getattr(error,'failure_stage',stage)),'message':'No retry or resume. Inspect private evidence; secret diagnostics are withheld.'}));return 1
 
 if __name__=='__main__':raise SystemExit(main())
