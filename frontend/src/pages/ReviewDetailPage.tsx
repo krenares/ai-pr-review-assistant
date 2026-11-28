@@ -1,3 +1,4 @@
+import FindingLocation, { SavedPartialNotice } from '../components/FindingLocation'
 import FindingSummary from '../components/FindingSummary'
 import ModelIdentity from '../components/ModelIdentity'
 import { useCallback } from 'react'
@@ -32,8 +33,7 @@ export default function ReviewDetailPage() {
           <div><dt>Input tokens</dt><dd>{state.data.input_tokens?.toLocaleString() ?? 'Not provided'}</dd></div>
           <div><dt>Output tokens</dt><dd>{state.data.output_tokens?.toLocaleString() ?? 'Not provided'}</dd></div>
         </dl>
-        {state.data.is_partial && <aside className="pr-warning"><strong>Partial PR analysis</strong>
-          <p>Some files or diff content were not analyzed. Saved coverage may not include all omitted filenames or original warnings.</p></aside>}
+        {state.data.is_partial && <SavedPartialNotice />}
       </article>
       <section className="panel saved-review-section" aria-labelledby="saved-findings-title">
         <h3 id="saved-findings-title">AI-generated findings ({state.data.findings.length})</h3>
@@ -41,7 +41,7 @@ export default function ReviewDetailPage() {
         <FindingSummary findings={state.data.findings} partial={state.data.is_partial} />
         <ul className="analysis-findings">{state.data.findings.map(finding => <li key={finding.id}><details>
           <summary><span className={`severity severity--${finding.severity.toLowerCase()}`}>{finding.severity}</span><strong>{finding.title}</strong></summary>
-          <p className="input-help"><code>{finding.file_path}</code> · {finding.category}{finding.line_number !== null && ` · Source line ${finding.line_number}`}</p>
+          <p className="input-help"><code>{finding.file_path}</code> · {finding.category} · <FindingLocation line={finding.line_number} kind="source" /></p>
           <h4>Why it matters</h4><p>{finding.explanation}</p>
           <h4>Recommended fix</h4><p>{finding.recommendation}</p>
         </details></li>)}</ul>

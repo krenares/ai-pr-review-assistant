@@ -296,3 +296,21 @@ adapter defect. Do not infer a valid result or retry to investigate it. The
 cross-provider synthetic tests in `tests/test_finding_locations.py` exercise these
 contracts through all three SDK adapters without provider requests. Existing
 halted campaign evidence and historical reviews must remain unchanged.
+
+### Ordinary application handling versus campaign acceptance
+
+The normal review API already retains schema-valid finding content after an
+unreliable patch position is replaced by explicit null. It returns the original
+location warning and Partial status, and normal persistence stores that status,
+provider/model identity and the finding without inventing a source line. Explicit
+null and valid removed-line positions are also permitted; neither alone proves
+incomplete input. Saved rows contain the Partial flag but not the original warning
+list or patch-side provenance, so the UI must not invent a reason for a missing
+source line or claim that files were omitted solely from that flag.
+
+The manually approved campaign contract is stricter: all Partial/warning results
+remain rejected. Presentation improvements and application persistence tests do
+not change `result_valid`, executable hashes, budgets or halted campaign state.
+No location-warning exception, automatic remapping, retry or recovery permission
+is introduced. Any future campaign policy change requires separate review and
+fresh authorization; historical attempts must never be reinterpreted as accepted.

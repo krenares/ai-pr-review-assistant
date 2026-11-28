@@ -1,3 +1,4 @@
+import FindingLocation, { SavedPartialNotice } from './FindingLocation'
 import ModelIdentity from './ModelIdentity'
 import { Link } from 'react-router'
 import { providerNames, providers, severities } from '../api/comparison'
@@ -20,7 +21,7 @@ function SavedComparison({ review }: { review: ComparisonReview }) {
     </div>)}</dl>
     <ul className="analysis-findings">{review.findings.map(f => <li key={f.id}><details>
       <summary><span className={`severity severity--${f.severity.toLowerCase()}`}>{f.severity}</span><strong>{f.title}</strong></summary>
-      <p className="input-help"><code>{f.file_path}</code> · {f.category}{f.line_number !== null && ` · Source line ${f.line_number}`}</p>
+      <p className="input-help"><code>{f.file_path}</code> · {f.category} · <FindingLocation line={f.line_number} kind="source" /></p>
       <h5>Why it matters</h5><p>{f.explanation}</p><h5>Recommended fix</h5><p>{f.recommendation}</p>
     </details></li>)}</ul>
     <h4>Token usage</h4>
@@ -33,7 +34,7 @@ function SavedComparison({ review }: { review: ComparisonReview }) {
     </dl>
     <h4>Analysis coverage</h4>
     <p>{review.coverage.files_analyzed} files analyzed · {review.coverage.diff_characters_analyzed.toLocaleString()} diff characters</p>
-    {review.coverage.is_partial && <aside className="pr-warning"><strong>Partial PR analysis</strong><p>Some files or diff content were not analyzed.</p></aside>}
+    {review.coverage.is_partial && <SavedPartialNotice />}
     <p className="input-help">Total PR files and coverage percentage are not stored. Saved records may not list every omitted file.</p>
     {review.coverage.file_details_status === 'not_recorded' ? <p>File coverage details not recorded.</p> : <details className="analysis-coverage">
       <summary>Reviewed and skipped files ({review.coverage.reviewed_files.length})</summary>

@@ -5,7 +5,9 @@ valid patch references; persistence must never invent a head source location.
 """
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import patch, Mock
+from contextlib import contextmanager
+from uuid import uuid4
 
 import httpx2
 
@@ -13,7 +15,7 @@ from claude_review_service import ClaudeReviewService, ClaudeSettings
 from gemini_review_service import GeminiReviewService, GeminiSettings
 from openai_review_service import OpenAIReviewService, ReviewSettings
 from review_common import AnalysisError, changed_line_positions
-from review_persistence_service import source_line_number
+from review_persistence_service import source_line_number, ReviewPersistenceService
 from test_openai_reviews import pull_request, provider_response, FINDING, PATCH
 from test_claude_reviews import response as claude_response
 from test_gemini_reviews import response as gemini_response
@@ -77,3 +79,37 @@ class FindingLocationContracts(unittest.IsolatedAsyncioTestCase):
             for position in (0, -1, {'line': 3}):
                 with self.subTest(provider=provider, position=position), self.assertRaises(AnalysisError):
                     await self.normalized(provider, position)
+
+    async def test_application_persists_location_uncertainty_without_losing_provenance(self):
+        for provider, stored_provider in (('openai', 'OpenAI'), ('claude', 'Anthropic'), ('gemini', 'Gemini')):
+            for position in (3, 2, None, 4, 999):
+                with self.subTest(provider=provider, position=position):
+                    result, _, slot, _ = await self.normalized(provider, position)
+                    expected = FINDING | {'diff_line': position if position in (2, 3, None) else None}
+                    self.assertEqual(result.findings[0].model_dump(), expected)
+                    saved = []
+                    session = Mock()
+                    def add(review):
+                        review.id = uuid4()
+                        saved.append(review)
+                    session.add.side_effect = add
+                    @contextmanager
+                    def sessions():
+                        yield session  # No real database or database writes.
+                    pr = pull_request()
+                    pr.repository = result.repository
+                    pr.number = result.number
+                    review_id = ReviewPersistenceService(sessions).save(
+                        'https://github.com/krenares/ai-pr-review-test-cases/pull/18', pr,
+                        result, provider=stored_provider, requested_model_identifier=slot['model'])
+                    review = saved[0]
+                    self.assertEqual(review_id, review.id)
+                    self.assertEqual(review.provider, stored_provider)
+                    self.assertEqual(review.model_identifier, slot['model'])
+                    self.assertEqual(review.requested_model_identifier, slot['model'])
+                    self.assertEqual(review.is_partial, position in (4, 999))
+                    self.assertEqual(review.findings[0].line_number, 1 if position == 3 else None)
+                    self.assertEqual(review.findings[0].title, FINDING['title'])
+                    self.assertEqual(review.findings[0].explanation, FINDING['explanation'])
+                    self.assertEqual(review.findings[0].recommendation, FINDING['recommended_fix'])
+                    session.commit.assert_called_once()

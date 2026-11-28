@@ -1,3 +1,4 @@
+import FindingLocation from './FindingLocation'
 import FindingSummary from './FindingSummary'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
@@ -138,6 +139,7 @@ export default function ReviewAnalysis({ url }: { url: string }) {
         <div className={review.coverage.partial ? 'pr-warning' : 'analysis-coverage'}>
           <strong>{review.coverage.partial ? 'Partial PR analysis' : 'Analysis scope'}</strong>
           <p>Only supplied diffs were reviewed; unchanged code and omitted context were not analyzed.</p>
+          {review.coverage.partial && <p>Partial status can reflect incomplete input or unreliable finding locations. Check the warnings below.</p>}
           <details><summary>View analyzed files</summary><ul>{review.coverage.analyzed_files.map((file) => <li key={file}><code>{file}</code></li>)}</ul></details>
           {review.coverage.files_not_retrieved > 0 && <p>{review.coverage.files_not_retrieved} file(s) could not be retrieved from GitHub.</p>}
           {review.coverage.skipped_files.length > 0 && <><h5>Skipped files</h5><ul>{review.coverage.skipped_files.map((file) => <li key={file.file_path}><code>{file.file_path}</code>: {file.reason}</li>)}</ul></>}
@@ -150,7 +152,7 @@ export default function ReviewAnalysis({ url }: { url: string }) {
           <li key={index}>
             <details>
               <summary><span className={`severity severity--${finding.severity.toLowerCase()}`}>{finding.severity}</span> <strong>{finding.title}</strong></summary>
-              <p className="input-help"><code>{finding.file_path}</code> · {finding.category}{finding.diff_line !== null && ` · Diff line ${finding.diff_line} (patch position, not source line)`}</p>
+              <p className="input-help"><code>{finding.file_path}</code> · {finding.category} · <FindingLocation line={finding.diff_line} kind="patch" /></p>
               <h5>Why it matters</h5><p>{finding.explanation}</p>
               <h5>Recommended fix</h5><p>{finding.recommended_fix}</p>
             </details>
