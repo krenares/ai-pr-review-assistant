@@ -275,3 +275,24 @@ GitHub auth/config variables and an explicit `github.com` host; AI keys, databas
 URLs and CLI debug settings are excluded. Normalized output is scanned both as
 serialized JSON and as raw field strings, so escaped quotes cannot conceal a
 credential-like literal from the existing sensitive-content rules.
+
+## Finding-location halt diagnosis
+
+Provider findings use one-based **patch positions**, counting the hunk header,
+not source-file line numbers. Both added and removed changed-line positions are
+valid; an explicit null position is valid when the provider cannot locate a
+finding reliably. A removed-line finding has no corresponding head source line,
+so persistence keeps that source location null rather than moving it to an added
+line. Header, context and out-of-range positions are removed by the provider
+normalizer with an explicit warning and partial status. The strict campaign guard
+rejects that warning as `FINDING_LOCATION`; this is not permission to drop the
+warning, guess a location or save a rejected campaign response.
+
+The halted Campaign 2 Claude request retained a provider observation and this
+failure code, but no raw/normalized finding payload. Its exact rejected numeric
+position therefore cannot be reconstructed from the saved evidence. The code
+alone does not establish a malformed schema, a removed-line rejection or an
+adapter defect. Do not infer a valid result or retry to investigate it. The
+cross-provider synthetic tests in `tests/test_finding_locations.py` exercise these
+contracts through all three SDK adapters without provider requests. Existing
+halted campaign evidence and historical reviews must remain unchanged.
