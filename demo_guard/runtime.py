@@ -51,6 +51,7 @@ def audited_transport(slot,payload,capture,delegate):
         def __init__(self):self.sent=False
         async def handle_async_request(self,request):
             check(not self.sent,'Second provider request prohibited',code='DUPLICATE_DISPATCH')
+            self.sent=True  # Atomic event-loop entry claim before ANY await; never reset.
             raw=await request.aread();check(len(raw)<=10000,'Wire request input bound exceeded',code='TRANSPORT_LIMIT')
             data=json.loads(raw);p=slot['provider'];model=slot['model']
             check(request.method=='POST' and request.url.scheme=='https' and not request.url.query,code='TRANSPORT_DESTINATION')
@@ -79,7 +80,6 @@ def audited_transport(slot,payload,capture,delegate):
             check(isinstance(schema,dict) and set(schema.get('properties',{}))=={'summary','findings'})
             check(not SENSITIVE_CONTENT.search(actual),'Sensitive input blocked',code='TRANSPORT_PAYLOAD')
             capture('outgoing',{'body_sha256':digest(raw),'payload_sha256':digest(actual.encode()),'wire_bytes':len(raw)})
-            self.sent=True  # No second transport invocation, even following a connection failure.
             response=await delegate.handle_async_request(request)
             body_raw=await response.aread();check(len(body_raw)<=2_000_000,'Provider response too large',code='TRANSPORT_LIMIT',stage='provider_observation')
             model_actual=None;usage=None;parse_failed=False;usage_failure='USAGE_UNAVAILABLE'
@@ -99,18 +99,55 @@ def audited_transport(slot,payload,capture,delegate):
     return Audited()
 
 
+def github_environment():
+    """Allowlist only OS/GitHub CLI settings, excluding AI/DB secrets and debug flags."""
+    allowed={'PATH','HOME','TMPDIR','LANG','LC_ALL','LC_CTYPE','GH_TOKEN','GITHUB_TOKEN',
+             'GH_CONFIG_DIR','SSL_CERT_FILE','SSL_CERT_DIR','CURL_CA_BUNDLE'}
+    env={k:v for k,v in os.environ.items() if k in allowed}
+    env.update(GH_PROMPT_DISABLED='1',GH_NO_UPDATE_NOTIFIER='1',NO_COLOR='1')
+    return env
+
+
+def assert_application_stopped():
+    """Known listeners must be absent; arbitrary clients need operator attestation.
+    This probes loopback only, does not stop services, and does not reserve ports.
+    Unknown network errors fail closed rather than imply an absent listener.
+    """
+    import errno
+    import socket
+    for family,host in [(socket.AF_INET,'127.0.0.1'),(socket.AF_INET6,'::1')]:
+        for port in (8000,5173):
+            try:
+                with socket.socket(family,socket.SOCK_STREAM) as probe:
+                    probe.settimeout(0.2);result=probe.connect_ex((host,port))
+            except OSError as error:
+                if family==socket.AF_INET6 and error.errno==errno.EAFNOSUPPORT:continue
+                raise SafetyError('Application isolation cannot be verified',code='OPERATOR_ISOLATION') from None
+            require(result==errno.ECONNREFUSED,'Normal API and Vite must be stopped',code='OPERATOR_ISOLATION',stage='disabled_check')
+
+
 class Runtime:
     def __init__(self,plan):
-        require(plan.path==PRODUCTION_PLAN.resolve(),'Production campaign location is fixed; no copied-plan execution',code='INPUT_BINDING',stage='initialization')
+        from .campaigns import spec_for
+        require(spec_for(plan.path) is not None,'Production campaign location is fixed; no copied-plan execution',code='INPUT_BINDING',stage='initialization')
         require(all(os.getenv(p+'_ANALYSIS_ENABLED','false').lower() in {'false','0','no','off'} for p in PREFIX.values()),'Inherited analysis flags must be disabled',code='PROVIDERS_NOT_DISABLED',stage='initialization')
         for prefix in PREFIX.values():os.environ.setdefault(prefix+'_ANALYSIS_ENABLED','false')
         sys.path.insert(0,str(ROOT/'backend'))
         from dotenv import load_dotenv
         load_dotenv(ROOT/'backend/.env',override=False)
         self.plan=plan;self.prepared={};self.settings={}
+    def assert_exclusive(self):
+        from .campaigns import spec_for
+        spec=spec_for(self.plan.path)
+        if spec and spec.predecessors:assert_application_stopped()
     async def ensure_disabled(self):
         import httpx
         require(all(os.getenv(p+'_ANALYSIS_ENABLED','false').lower() in {'false','0','no','off'} for p in PREFIX.values()),'Production flags must stay disabled',code='PROVIDERS_NOT_DISABLED',stage='disabled_check')
+        from .campaigns import spec_for
+        spec=spec_for(self.plan.path)
+        if spec and spec.predecessors:
+            self.assert_exclusive()
+            return  # No normal HTTP worker is allowed; local flags remain disabled.
         async with httpx.AsyncClient(timeout=10,trust_env=False,follow_redirects=False) as c:
             response=await c.get('http://127.0.0.1:8000/api/analysis-readiness');require(response.status_code==200)
             d=response.json();require(d['generation_verified'] is False and len(d['providers'])==3 and all(p['enabled'] is False and p['can_initiate'] is False for p in d['providers']))
@@ -146,7 +183,7 @@ class Runtime:
                 return s.scalar(select(Review.id).where(func.lower(Review.repository_owner)=='krenares',func.lower(Review.repository_name)=='ai-pr-review-test-cases',Review.pr_number==slot['pr_number'],Review.provider.in_(names)).limit(1)) is not None
         return await asyncio.to_thread(check)
     def gh(self,path):
-        r=subprocess.run(['gh','api','repos/'+REPO+'/'+path],capture_output=True,timeout=15)
+        r=subprocess.run(['gh','api','--hostname','github.com','repos/'+REPO+'/'+path],capture_output=True,timeout=15,env=github_environment())
         require(r.returncode==0 and len(r.stdout)<=2_000_000,'GitHub verification unavailable')
         return json.loads(r.stdout)
     def pointers(self,slot):

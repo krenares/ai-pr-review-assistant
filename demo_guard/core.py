@@ -87,6 +87,18 @@ class Plan:
         self.data=read_json(self.path);self.hash=digest(self.path.read_bytes());self.semantic_hash=digest(canonical(self.data))
         seal=self.path.with_suffix('.sha256');private(seal)
         require(seal.read_text().split()==[self.hash,self.path.name],'Plan seal mismatch')
+        from .campaigns import spec_for,validate_second
+        self.spec=spec_for(self.path)
+        self.campaign_id=self.data['campaign_id']
+        self.maximum=self.spec.maximum if self.spec else 16
+        self.ceiling=self.spec.ceiling if self.spec else '0.30'
+        self.holds=self.spec.holds if self.spec else '0.262'
+        if self.spec:
+            require(self.hash==self.spec.plan_sha256,code='CAMPAIGN_REGISTRY')
+            require(self.maximum==self.data['limits']['max_requests'] and self.ceiling==self.data['limits']['campaign_ceiling_usd'],code='CAMPAIGN_REGISTRY')
+            require(money(self.holds)==sum(money(v['per_request_reservation_ceiling_usd']) for v in self.data['requests']),code='CAMPAIGN_REGISTRY')
+        if self.spec and self.spec.predecessors:
+            validate_second(self);return
         d=self.data;require(d['campaign_id']==CAMPAIGN and d['schema_version']=='1.0')
         require(d['status']=='prepared_not_executable' and d['execution_authorized'] is False)
         self.limits=d['limits'];require(self.limits==dict(max_requests=16,requests_by_provider={'openai':5,'claude':5,'gemini':6},max_files=1,max_diff_characters=3000,max_output_tokens=3000,timeout_seconds=30,max_retries=0,fallbacks=0,continuations=0,concurrency=1,cooldown_seconds=15,campaign_ceiling_usd='0.30'),'Plan limits drift')
@@ -119,17 +131,26 @@ class Approval:
         a=self.data;p=self.plan;p.unchanged();require(digest(self.path.read_bytes())==self.hash and digest(canonical(self.data))==self.semantic_hash,'Approval modified',code='AUTHORIZATION_CHANGED')
         require(a['scope']=='execute_demo_campaign' and a['approved'] is True and a['operator_confirmed'] is True and a['budget_not_invoice_cap_ack'] is True,code='AUTHORIZATION_FAILED')
         require(a['plan_path']==str(p.path) and a['ledger_directory']==str(p.directory/'execution'),'Approval storage binding mismatch',code='AUTHORIZATION_BINDING')
-        require(a['campaign_id']==CAMPAIGN and a['plan_sha256']==p.hash and a['guard_sha256']==fingerprint(),'Authorization binding mismatch',code='AUTHORIZATION_BINDING')
-        require(a['maximum_usd']=='0.30' and a['max_requests']==16,code='AUTHORIZATION_LIMITS')
+        require(a['campaign_id']==p.campaign_id and a['plan_sha256']==p.hash and a['guard_sha256']==fingerprint(),'Authorization binding mismatch',code='AUTHORIZATION_BINDING')
+        require(a['maximum_usd']==p.ceiling and a['max_requests']==p.maximum,code='AUTHORIZATION_LIMITS')
         require(a['sdk_versions']==versions()==p.data['sdk_versions'],code='AUTHORIZATION_SDK')
         require(a['pricing_sha256']==digest(canonical(p.data['pricing']['models'])),code='AUTHORIZATION_PRICING')
+        if p.spec and p.spec.predecessors:
+            from .campaigns import Coordinator
+            require(self.path.resolve().parent==p.directory/'authorizations',code='AUTHORIZATION_BINDING')
+            private(p.directory/'authorizations',True)
+            require(a['exclusive_operator_confirmed'] is True and a['application_isolation']=='normal_services_stopped',code='OPERATOR_ISOLATION')
+            require(timedelta(0)<=now()-timestamp(a['exclusive_operator_checked_at'])<=timedelta(hours=4),code='OPERATOR_ISOLATION')
+            require(a['ordered_requests_sha256']==digest(canonical(p.slots)) and a['previous_campaigns_sha256']==Coordinator(p).snapshot(),code='AUTHORIZATION_BINDING')
         created=timestamp(a['created_at']);expires=timestamp(a['expires_at']);checked=timestamp(a['pricing_checked_at'])
         require(created<=now()<expires and expires-created<=timedelta(hours=4),'Expired/invalid approval',code='AUTHORIZATION_EXPIRED')
         require(timedelta(0)<=now()-checked<=timedelta(hours=24),'Stale pricing attestation',code='AUTHORIZATION_PRICING')
 
 class Journal:
     def __init__(self,plan):
-        self.plan=plan;self.home=plan.directory/'execution';self.claim=plan.directory/'execution-claim.json';self.events=[]
+        self.plan=plan;self.home=plan.directory/'execution';self.claim=plan.directory/'execution-claim.json';self.events=[];self.read_only_history=False
+    def writable(self):
+        require(not self.read_only_history and (not self.plan.spec or self.plan.spec.executable),code='CAMPAIGN_READ_ONLY')
     @contextmanager
     def locked(self):
         private(self.plan.directory,True)
@@ -141,6 +162,7 @@ class Journal:
             yield self
         finally:fcntl.flock(fd,fcntl.LOCK_UN);os.close(fd)
     def begin(self,approval):
+        self.writable()
         require(not self.claim.exists() and not self.home.exists(),'Campaign already claimed; no replay/resume')
         self.binding={'plan':self.plan.hash,'guard':fingerprint(),'approval':approval.hash}
         publish(self.claim,self.binding)  # Crash here permanently blocks replay.
@@ -148,10 +170,13 @@ class Journal:
         (self.home/'receipts').mkdir(mode=0o700);fsync_dir(self.home)
         self.append('start',None,self.binding)
     def load(self):
+        if self.plan.spec and not self.plan.spec.executable:
+            self.read_only_history=True
+            return self.check()
         self.binding=read_json(self.claim);require(self.binding['plan']==self.plan.hash and self.binding['guard']==fingerprint(),'Executable/plan drift')
         private(self.home,True);private(self.home/'receipts',True)
         require(all(p.name=='receipts' or re.fullmatch(r'\d{6}\.json',p.name) for p in self.home.iterdir()),'Interrupted/unexpected event file')
-        require(len(list(self.home.glob('*.json')))<=98,'Unexpected journal size')
+        require(len(list(self.home.glob('*.json')))<=6*self.plan.maximum+2,'Unexpected journal size')
         self.events=[];previous='0'*64
         for i,path in enumerate(sorted(self.home.glob('*.json')),1):
             event=read_json(path);require(set(event)=={'seq','previous','kind','slot','at','data','hash'});timestamp(event['at']);require(path.name==f'{i:06}.json' and event['seq']==i and event['previous']==previous)
@@ -159,17 +184,21 @@ class Journal:
             previous=event['hash'];self.events.append(event)
         return self.check()
     def check(self):
+        if self.read_only_history:
+            from .campaigns import history
+            state=history(self.plan.spec)
+            return {k:state[k] for k in ['stages','consumed_slots','unresolved_slots','held_usd','outgoing','halted','completed']}
         reserved={};stages={};halted=False;finished=False;outgoing=0;observed={};analyses={}
         require(self.events and self.events[0]['kind']=='start' and self.events[0]['data']==self.binding)
         for event in self.events[1:]:
             kind,key,data=event['kind'],event['slot'],event['data']
             require(not halted and not finished,'Events after terminal state')
             if kind=='reserve':
-                require(len(reserved)<16 and all(v=='completed' for v in stages.values()),'Concurrent/duplicate request')
+                require(len(reserved)<self.plan.maximum and all(v=='completed' for v in stages.values()),'Concurrent/duplicate request')
                 slot=self.plan.slots[len(reserved)];require(key==slot['request_id'] and data=={'request_hash':digest(canonical(slot)),'hold_usd':slot['per_request_reservation_ceiling_usd']})
                 require(key not in reserved);reserved[key]=money(data['hold_usd']);stages[key]='reserved'
             elif kind=='halt':halted=True
-            elif kind=='finish':require(len(stages)==16 and all(v=='completed' for v in stages.values()));finished=True
+            elif kind=='finish':require(len(stages)==self.plan.maximum and all(v=='completed' for v in stages.values()));finished=True
             else:
                 require(key in stages,'Unknown slot')
                 transitions={'dispatch':('reserved','dispatching'),'outgoing':('dispatching','outgoing'),'observed':('outgoing','observed'),'provider_result':('observed','validated'),'completed':('validated','completed')}
@@ -192,13 +221,14 @@ class Journal:
                     require(str(uuid.UUID(data['review_id']))==data['review_id'])
                     require(data['usage']==observed[key]['usage'] and data['conservative_usage_cost_usd']==result_valid(self.plan,slot,analyses[key],observed[key]))
                 stages[key]=transitions[kind][1]
-            require(sum(reserved.values())<=money('0.30') and outgoing<=16)
+            require(sum(reserved.values())<=money(self.plan.ceiling) and outgoing<=self.plan.maximum)
         receipts={p.stem:read_json(p) for p in (self.home/'receipts').iterdir()}
         require(set(receipts)==set(reserved),'Reservation receipt/journal mismatch')
         for k,value in receipts.items():
             require(value==next(e['data'] for e in self.events if e['kind']=='reserve' and e['slot']==k),'Consumed receipt tampered')
         return {'stages':stages,'consumed_slots':len(stages),'unresolved_slots':[k for k,v in stages.items() if v!='completed'],'held_usd':str(sum(reserved.values())),'outgoing':outgoing,'halted':halted,'completed':finished}
     def append(self,kind,key,data):
+        self.writable()
         self.plan.unchanged()
         require(read_json(self.claim)==self.binding,'Claim changed')
         require(all(read_json(self.home/f"{e['seq']:06}.json")==e for e in self.events),'Existing journal changed')
@@ -211,10 +241,11 @@ class Journal:
         publish(self.home/f"{event['seq']:06}.json",event);self.events.append(event)
         self.check()
     def reserve(self,slot):
+        self.writable()
         self.check()
         data={'request_hash':digest(canonical(slot)),'hold_usd':slot['per_request_reservation_ceiling_usd']}
         # Validate before publishing an immutable second consumption receipt.
-        state=self.check();require(len(state['stages'])<16 and self.plan.slots[len(state['stages'])]==slot)
+        state=self.check();require(len(state['stages'])<self.plan.maximum and self.plan.slots[len(state['stages'])]==slot)
         require(not state['halted'] and not state['completed'] and all(v=='completed' for v in state['stages'].values()))
         publish(self.home/'receipts'/(slot['request_id']+'.json'),data)
         self.append('reserve',slot['request_id'],data)

@@ -35,6 +35,7 @@ def analysis(slot):return dict(repository='krenares/ai-pr-review-test-cases',num
 
 class FakeRuntime:
     def __init__(self,plan):self.plan=plan;self.generated=[];self.saved=[];self.closed=False;self.duplicate=False;self.drift=False;self.persist_failure=False;self.verify_failure=False;self.wrong_model=False;self.bad_usage=False;self.crash=False;self.invalid_ready=False
+    def assert_exclusive(self):pass
     async def ensure_disabled(self):pass
     async def check_ready(self,slot):
         if self.invalid_ready:raise core.SafetyError('Configuration unavailable')

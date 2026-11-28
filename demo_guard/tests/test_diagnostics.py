@@ -35,6 +35,8 @@ class DiagnosticTests(unittest.IsolatedAsyncioTestCase):
             ('RESULT_SCHEMA', lambda a,o:a.update(extra=MARKER)),
             ('RESULT_SCHEMA', lambda a,o:a.update(findings='not-a-list')),
             ('RESULT_SENSITIVE', lambda a,o:a.update(summary="password = '"+MARKER+"'")),
+            ('RESULT_SENSITIVE', lambda a,o:a.update(summary='password = "'+MARKER+'"')),
+            ('RESULT_SENSITIVE', lambda a,o:a.update(findings=[{**finding,'file_path':'demos/toy.py','recommended_fix':'api_key = "'+MARKER+'"'}])),
             ('MODEL_IDENTITY', lambda a,o:o.update(model='unexpected-model')),
             ('MODEL_IDENTITY', lambda a,o:a.update(model='unexpected-model')),
             ('RESULT_IDENTITY', lambda a,o:a.update(number=99)),

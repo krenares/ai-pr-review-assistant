@@ -4,7 +4,8 @@ import sys
 import time
 from uuid import UUID
 from .core import Journal, SafetyError, ROOT, require, money, digest, canonical
-from .diagnostics import diagnostic
+from .diagnostics import diagnostic, quiet_execution
+from .campaigns import Coordinator
 
 
 def cost(plan,slot,usage):
@@ -37,7 +38,13 @@ def result_valid(plan,slot,analysis,observed):
     from review_common import SENSITIVE_CONTENT
     try:r=AnalysisResponse.model_validate(analysis)
     except Exception:raise SafetyError('Invalid structured result',code='RESULT_SCHEMA') from None
-    require(not SENSITIVE_CONTENT.search(r.model_dump_json()),'Sensitive output withheld',code='RESULT_SENSITIVE')
+    def sensitive(value):
+        # Scan unescaped fields too: JSON serialization escapes double quotes.
+        if isinstance(value,str):return bool(SENSITIVE_CONTENT.search(value))
+        if isinstance(value,dict):return any(sensitive(k) or sensitive(v) for k,v in value.items())
+        if isinstance(value,list):return any(sensitive(v) for v in value)
+        return False
+    require(not SENSITIVE_CONTENT.search(r.model_dump_json()) and not sensitive(r.model_dump()),'Sensitive output withheld',code='RESULT_SENSITIVE')
     require(r.model==slot['model'],'Unexpected normalized model',code='MODEL_IDENTITY')
     require(r.repository=='krenares/ai-pr-review-test-cases' and r.number==slot['pr_number'],'Result identity mismatch',code='RESULT_IDENTITY')
     require(not r.coverage.warnings,'Coverage warnings',code='FINDING_LOCATION' if 'An unreliable diff line reference was removed.' in r.coverage.warnings else 'COVERAGE_WARNINGS')
@@ -49,10 +56,12 @@ def result_valid(plan,slot,analysis,observed):
     return cost(plan,slot,observed['usage'])
 
 
+@quiet_execution
 async def execute(plan,approval,runtime_factory,*,sleep=asyncio.sleep,clock=time.monotonic):
     """Never called by dry-run. No restart/resume or alternative run ID exists."""
     journal=Journal(plan)
-    with journal.locked():
+    coordinator=Coordinator(plan)
+    with coordinator.locked(), journal.locked():
         require(not journal.claim.exists() and not journal.home.exists(),'Campaign already consumed/uncertain; no resume',code='CAMPAIGN_ALREADY_CONSUMED')
         approval.validate()
         runtime=runtime_factory(plan)
@@ -66,6 +75,7 @@ async def execute(plan,approval,runtime_factory,*,sleep=asyncio.sleep,clock=time
                 stage='readiness';await runtime.check_ready(slot)
                 stage='duplicate_check'
                 require(not await runtime.existing_review(slot),'Existing saved review prevents duplicate',code='DUPLICATE_REVIEW')
+                coordinator.verify(slot)
                 stage='input_preparation';prepared=await runtime.prepare(slot)
                 stage='input_validation';evidence(plan,slot,prepared)
                 stage='reservation';journal.reserve(slot)  # Full hold fsynced before dispatch.
@@ -78,12 +88,16 @@ async def execute(plan,approval,runtime_factory,*,sleep=asyncio.sleep,clock=time
                 require(not await runtime.existing_review(slot),'Duplicate appeared before dispatch',code='DUPLICATE_REVIEW')
                 stage='revision_check';await runtime.recheck(slot)
                 stage='authorization';approval.validate()
+                stage='duplicate_check';coordinator.verify(slot)
                 stage='journal';journal.append('dispatch',key,{})
                 def capture(kind,data):
                     nonlocal stage
                     previous_stage=stage
                     # Keep usage durable even if approval expires while in flight.
                     if kind=='outgoing':
+                        if plan.spec and plan.spec.predecessors:
+                            stage='disabled_check';runtime.assert_exclusive()
+                        stage='duplicate_check';coordinator.verify(slot)
                         stage='authorization';approval.validate()
                     stage='journal';journal.append(kind,key,data)
                     if kind=='observed':

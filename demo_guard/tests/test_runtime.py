@@ -145,3 +145,97 @@ class WireTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(SafetyError):Runtime(SimpleNamespace(path=PRODUCTION_PLAN.resolve()))
             loader.assert_not_called()
         self.assertTrue(dict(os.environ)==original,'Environment changed')
+
+    async def test_concurrent_yielding_transport_entries_dispatch_at_most_once(self):
+        import asyncio
+        payload='{}';model='gpt-6-luna'
+        slot=dict(provider='openai',model=model,payload_sha256=digest(payload.encode()),returned_model_allowlist=[model])
+        body=dict(model=model,max_output_tokens=3000,store=False,reasoning={'effort':'low'},input=[{'role':'user','content':payload}],instructions=INSTRUCTIONS,text={'format':{'schema':ModelReview.model_json_schema()}})
+        raw=json.dumps(body).encode();calls=[];events=[]
+        class Yielding(httpx2.AsyncByteStream):
+            async def __aiter__(self):
+                await asyncio.sleep(0)
+                yield raw
+        def respond(request):
+            calls.append(request)
+            return httpx2.Response(200,json=dict(model=model,usage=dict(input_tokens=20,output_tokens=10,total_tokens=30)))
+        transport=audited_transport(slot,payload,lambda k,d:events.append(k),httpx2.MockTransport(respond))
+        requests=[httpx2.Request('POST','https://api.openai.com/v1/responses',stream=Yielding()) for _ in range(2)]
+        results=await asyncio.gather(*(transport.handle_async_request(r) for r in requests),return_exceptions=True)
+        self.assertEqual(len(calls),1);self.assertEqual(events,['outgoing','observed'])
+        errors=[e for e in results if isinstance(e,SafetyError)]
+        self.assertEqual(len(errors),1);self.assertEqual(errors[0].code,'DUPLICATE_DISPATCH')
+
+    async def test_failed_validation_does_not_release_transport_entry(self):
+        slot=dict(provider='openai',model='gpt-6-luna',payload_sha256=digest(b'{}'),returned_model_allowlist=['gpt-6-luna'])
+        delegate=AsyncMock();transport=audited_transport(slot,'{}',lambda *_:None,delegate)
+        with self.assertRaises(Exception):await transport.handle_async_request(httpx2.Request('POST','https://example.invalid',content=b'not-json'))
+        with self.assertRaises(SafetyError) as error:await transport.handle_async_request(httpx2.Request('POST','https://example.invalid',json={}))
+        self.assertEqual(error.exception.code,'DUPLICATE_DISPATCH');delegate.handle_async_request.assert_not_awaited()
+
+    async def test_installed_claude_debug_logs_are_suppressed_and_threshold_restored(self):
+        import io,logging
+        from demo_guard.diagnostics import quiet_execution
+        from claude_review_service import ClaudeReviewService,ClaudeSettings
+        marker='SYNTHETIC_SOURCE_LOG_MARKER'
+        fake_key='synthetic-nonfunctional-log-test-value'
+        pr=pull_request().model_copy(deep=True);pr.files=pr.files[:1];pr.changed_files=1
+        pr.files[0].patch+='\n+ # '+marker
+        model='claude-haiku-5-5'
+        body=dict(id='msg_synthetic',type='message',role='assistant',model=model,content=[{'type':'text','text':json.dumps({'summary':'Synthetic review.','findings':[]})}],stop_reason='end_turn',usage=dict(input_tokens=20,output_tokens=10))
+        settings=ClaudeSettings(enabled=True,api_key=fake_key,model=model,max_files=1,max_diff_characters=3000,max_output_tokens=3000,timeout_seconds=30,max_retries=0)
+        stream=io.StringIO();logger=logging.getLogger('anthropic._base_client');handler=logging.StreamHandler(stream)
+        old=(logger.handlers[:],logger.level,logger.disabled,logger.propagate,logging.root.manager.disable)
+        try:
+            logger.handlers=[handler];logger.setLevel(logging.DEBUG);logger.disabled=False;logger.propagate=False
+            logging.disable(logging.NOTSET)
+            async def call():
+                return await ClaudeReviewService(settings,transport=httpx2.MockTransport(lambda _:httpx2.Response(200,json=body))).analyze(pr)
+            # Reproduce only with synthetic data and a mock transport, never a real key.
+            await call();self.assertTrue(marker in stream.getvalue(),'Expected synthetic SDK DEBUG reproduction')
+            stream.seek(0);stream.truncate(0)
+            await quiet_execution(call)()
+            self.assertNotIn(marker,stream.getvalue());self.assertNotIn(fake_key,stream.getvalue())
+            self.assertNotIn('Request options:',stream.getvalue());self.assertEqual(logging.root.manager.disable,logging.NOTSET)
+            logger.debug('safe-after-guard');self.assertIn('safe-after-guard',stream.getvalue())
+        finally:
+            logger.handlers,logger.level,logger.disabled,logger.propagate=old[:4];logging.disable(old[4])
+
+    async def test_log_suppression_restores_threshold_on_exception_and_cancel(self):
+        import asyncio,logging
+        from demo_guard.diagnostics import quiet_execution
+        original=logging.root.manager.disable
+        for exception in [RuntimeError('synthetic'),asyncio.CancelledError()]:
+            @quiet_execution
+            async def call():
+                self.assertGreaterEqual(logging.root.manager.disable,logging.CRITICAL)
+                raise exception
+            with self.assertRaises(type(exception)):await call()
+            self.assertEqual(logging.root.manager.disable,original)
+
+    def test_github_subprocess_has_minimal_environment_and_explicit_host(self):
+        from unittest.mock import patch
+        runtime=Runtime.__new__(Runtime)
+        env={'PATH':'/synthetic/bin','HOME':'/synthetic/home','GH_TOKEN':'synthetic-github-only',
+             'GH_HOST':'unexpected.invalid','GH_DEBUG':'api','OPENAI_API_KEY':'synthetic-openai',
+             'ANTHROPIC_API_KEY':'synthetic-claude','GEMINI_API_KEY':'synthetic-gemini','DATABASE_URL':'synthetic-db'}
+        with patch.dict(os.environ,env,clear=True),patch('demo_guard.runtime.subprocess.run',return_value=SimpleNamespace(returncode=0,stdout=b'{}')) as run:
+            self.assertEqual(runtime.gh('pulls/17'),{})
+            args,kwargs=run.call_args
+            self.assertEqual(args[0],['gh','api','--hostname','github.com','repos/krenares/ai-pr-review-test-cases/pulls/17'])
+            self.assertTrue({'PATH','HOME','GH_TOKEN'}<=set(kwargs['env']))
+            self.assertTrue({'OPENAI_API_KEY','ANTHROPIC_API_KEY','GEMINI_API_KEY','DATABASE_URL','GH_DEBUG','GH_HOST'}.isdisjoint(kwargs['env']))
+            self.assertEqual(kwargs['env']['GH_PROMPT_DISABLED'],'1')
+
+    def test_isolation_probe_requires_refused_ipv4_and_ipv6_api_and_vite_ports(self):
+        import errno
+        from unittest.mock import patch,MagicMock
+        from demo_guard.runtime import assert_application_stopped
+        probe=MagicMock();probe.__enter__.return_value=probe;probe.connect_ex.return_value=errno.ECONNREFUSED
+        with patch('socket.socket',return_value=probe):assert_application_stopped()
+        self.assertEqual([c.args[0] for c in probe.connect_ex.call_args_list],[('127.0.0.1',8000),('127.0.0.1',5173),('::1',8000),('::1',5173)])
+        for result in [0,errno.ETIMEDOUT,errno.EHOSTUNREACH]:
+            probe.connect_ex.return_value=result
+            with patch('socket.socket',return_value=probe),self.assertRaises(SafetyError) as error:assert_application_stopped()
+            self.assertEqual(error.exception.code,'OPERATOR_ISOLATION')
+        with patch('socket.socket',side_effect=OSError('synthetic network failure')),self.assertRaises(SafetyError):assert_application_stopped()

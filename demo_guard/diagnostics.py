@@ -1,6 +1,7 @@
 """Bounded diagnostic vocabulary. Never serialize exception messages or payloads."""
 
 CODES = frozenset("""
+CAMPAIGN_REGISTRY CAMPAIGN_HISTORY CAMPAIGN_READ_ONLY CAMPAIGN_LOCKED CROSS_CAMPAIGN_DUPLICATE OPERATOR_ISOLATION
 SAFETY_CHECK_FAILED AUTHORIZATION_FAILED AUTHORIZATION_BINDING AUTHORIZATION_EXPIRED
 AUTHORIZATION_CHANGED AUTHORIZATION_LIMITS AUTHORIZATION_PRICING AUTHORIZATION_SDK
 CAMPAIGN_ALREADY_CONSUMED PROVIDERS_NOT_DISABLED READINESS_FAILED DUPLICATE_REVIEW REVISION_CHECK_FAILED INPUT_PREPARATION_FAILED
@@ -46,3 +47,19 @@ def diagnostic(error, stage):
     category = type(error).__name__
     return {'category': category if category in CATEGORIES else 'UnexpectedError',
             'code': code, 'stage': stage}
+
+
+def quiet_execution(function):
+    """Keep SDK/HTTP debug payloads out of logs throughout the isolated runner.
+    Private journal and CLI diagnostics remain available. Restore the prior global
+    logging threshold on success, failure and cancellation; never log exceptions.
+    """
+    import logging
+    from functools import wraps
+    @wraps(function)
+    async def wrapped(*args, **kwargs):
+        previous=logging.root.manager.disable
+        logging.disable(max(previous,logging.CRITICAL))
+        try:return await function(*args, **kwargs)
+        finally:logging.disable(previous)
+    return wrapped
