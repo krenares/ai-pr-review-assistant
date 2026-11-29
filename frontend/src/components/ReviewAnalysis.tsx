@@ -1,3 +1,4 @@
+import FindingCard from './FindingCard'
 import FindingLocation from './FindingLocation'
 import FindingSummary from './FindingSummary'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -81,7 +82,7 @@ export default function ReviewAnalysis({ url }: { url: string }) {
   return (
     <section className="ai-analysis" aria-labelledby="ai-analysis-title">
       <h4 id="ai-analysis-title">AI code review</h4>
-      <p className="input-help">Analyze selected public changed-code patches with one provider. The backend re-fetches the PR and applies server-side file and diff limits; changes may have updated since retrieval. API charges may apply. Requires approval and server-side enabling; never runs automatically.</p>
+      <p className="input-help">Choose one provider and model. Reviews run only on request; API charges may apply.</p>
       <label className="provider-label" htmlFor="review-provider">AI provider</label>
       <select id="review-provider" className="provider-select" value={provider} disabled={loading || review !== null}
         onChange={event => { setProvider(event.target.value as ReviewProvider); setModel(''); setCatalog(null); setError(null) }}>
@@ -102,11 +103,10 @@ export default function ReviewAnalysis({ url }: { url: string }) {
       </select></> : <p className="input-help" role="status">{catalogLoading
         ? 'Loading compatible models…'
         : 'No selectable, verified models are currently available for this provider. Reload the catalog or choose another provider.'}</p>}
-      <p className="input-help" id="review-model-help">{catalogLoading ? 'Checking available compatible models; no review is being generated.' : currentCatalog?.message}
-        {' '}Prices vary by model. Selection never enables live analysis or starts a review.</p>
+      <p className="input-help" id="review-model-help">{catalogLoading ? 'Loading available models…' : 'Only supported, selectable models are shown.'}</p>
       {currentCatalog && <details className="model-catalog-details">
         <summary>Model catalog: {currentCatalog.discovered_count} discovered · {currentCatalog.hidden_count} hidden by policy · {currentCatalog.models.filter(item => item.selectable).length} selectable</summary>
-        <p className="input-help">{currentCatalog.discovery_complete === true ? 'Provider listing completed.' : 'Model availability is not fully verified.'} {currentCatalog.pages_fetched} page(s) retrieved. Obsolete models and incompatible modalities are hidden. Recommendations describe this app’s supported workflow, not benchmark superiority or confirmed account access.</p>
+        <p className="input-help">{currentCatalog.message}</p><p className="input-help">{currentCatalog.discovery_complete === true ? 'Provider listing completed.' : 'Model availability is not fully verified.'} {currentCatalog.pages_fetched} page(s) retrieved. Obsolete models and incompatible modalities are hidden. Recommendations describe this app’s supported workflow, not benchmark superiority or confirmed account access.</p>
         {currentCatalog.omitted_invalid_ids > 0 && <p className="pr-warning">{currentCatalog.omitted_invalid_ids} unsafe or malformed model identifier(s) were withheld.</p>}
         <ul>{currentCatalog.models.map(item => <li key={item.id}><code>{item.id}</code> — {statusLabels[item.compatibility]} ({item.availability}). {item.reason}</li>)}</ul>
       </details>}
@@ -114,11 +114,11 @@ export default function ReviewAnalysis({ url }: { url: string }) {
       <button className="button-secondary" type="button" disabled={catalogLoading || loading || review !== null}
         onClick={() => setCatalogVersion(value => value + 1)}>Reload model catalog</button>
       <div className="analysis-readiness" id="analysis-readiness" role={readiness.status === 'error' ? 'alert' : 'status'}>
-        <p><strong>Local analysis readiness: {readiness.status === 'loading' ? 'checking…' : readiness.status === 'error' ? 'unknown' : selectedReadiness?.status.replace('_', ' ') ?? 'unknown'}</strong></p>
+        <p><strong>Analysis availability: {readiness.status === 'loading' ? 'checking…' : readiness.status === 'error' ? 'unknown' : selectedReadiness?.status.replace('_', ' ') ?? 'unknown'}</strong></p>
         <p>{readiness.status === 'loading' ? 'Checking local safeguards; analysis is blocked until readiness is known.'
           : readiness.status === 'error' ? readiness.error.message
           : selectedReadiness ? readinessMessage(selectedReadiness) : 'Readiness is unknown. Refresh before analyzing.'}</p>
-        <p className="input-help">Model listings do not establish generation readiness. Authentication, billing, quota, model access, PR eligibility and review storage have not been verified by this check. The backend rechecks prerequisites when you submit.</p>
+        <details><summary>What this checks</summary><p className="input-help">Model listings do not establish generation readiness. Authentication, billing, quota, model access, PR eligibility and review storage have not been verified by this check. The backend rechecks prerequisites when you submit.</p></details>
         {!catalogLoading && (!modelReady || catalogError) && <p>Select a supported, available model from a successfully loaded catalog before analyzing.</p>}
       </div>
       <button className="button-secondary" type="button" disabled={loading || readiness.status === 'loading'} onClick={refreshReadiness}>Refresh readiness</button>
@@ -131,33 +131,24 @@ export default function ReviewAnalysis({ url }: { url: string }) {
         {error.skippedFiles.length > 0 && <ul>{error.skippedFiles.map((file) => <li key={file.file_path}><code>{file.file_path}</code>: {file.reason}</li>)}</ul>}
       </div>}
       {review && <div className="analysis-result">
-        <p className="analysis-disclaimer" role="status">{review.disclaimer}</p>
+        <details className="analysis-disclaimer"><summary>Review scope & limitations</summary><p>{review.disclaimer}</p></details>
+        <FindingSummary findings={review.findings} partial={review.coverage.partial} coverage={review.coverage.total_files > 0 && new Set(review.coverage.analyzed_files).size === review.coverage.total_files && review.coverage.skipped_files.length === 0 && review.coverage.files_not_retrieved === 0 && review.coverage.warnings.length === 0 ? 'complete' : 'unknown'} />
         <h4>Review summary</h4>
         <p className="analysis-summary">{review.summary}</p>
         <p className="input-help">Provider: {providerName} · <ModelIdentity actual={review.model} requested={review.requested_model} /> · {review.coverage.analyzed_files.length} of {review.coverage.total_files} files analyzed · {review.coverage.diff_characters.toLocaleString()} diff characters</p>
         {review.usage && <p className="input-help">Tokens — input: {review.usage.input_tokens.toLocaleString()} · output: {review.usage.output_tokens.toLocaleString()} · total: {review.usage.total_tokens.toLocaleString()}</p>}
-        <div className={review.coverage.partial ? 'pr-warning' : 'analysis-coverage'}>
-          <strong>{review.coverage.partial ? 'Partial PR analysis' : 'Analysis scope'}</strong>
+        <details className={review.coverage.partial ? 'pr-warning' : 'analysis-coverage'}>
+          <summary>{review.coverage.partial ? 'Partial PR analysis' : 'Analysis scope'}</summary>
           <p>Only supplied diffs were reviewed; unchanged code and omitted context were not analyzed.</p>
           {review.coverage.partial && <p>Partial status can reflect incomplete input or unreliable finding locations. Check the warnings below.</p>}
           <details><summary>View analyzed files</summary><ul>{review.coverage.analyzed_files.map((file) => <li key={file}><code>{file}</code></li>)}</ul></details>
           {review.coverage.files_not_retrieved > 0 && <p>{review.coverage.files_not_retrieved} file(s) could not be retrieved from GitHub.</p>}
           {review.coverage.skipped_files.length > 0 && <><h5>Skipped files</h5><ul>{review.coverage.skipped_files.map((file) => <li key={file.file_path}><code>{file.file_path}</code>: {file.reason}</li>)}</ul></>}
           {review.coverage.warnings.length > 0 && <ul>{review.coverage.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>}
-        </div>
+        </details>
         <h4>AI-generated findings ({review.findings.length})</h4>
         {review.findings.length === 0 && <p>No significant issues were identified in the analyzed diffs. This does not establish that the PR is defect-free.</p>}
-        <FindingSummary findings={review.findings} partial={review.coverage.partial} />
-        <ul className="analysis-findings">{review.findings.map((finding, index) => (
-          <li key={index}>
-            <details>
-              <summary><span className={`severity severity--${finding.severity.toLowerCase()}`}>{finding.severity}</span> <strong>{finding.title}</strong></summary>
-              <p className="input-help"><code>{finding.file_path}</code> · {finding.category} · <FindingLocation line={finding.diff_line} kind="patch" /></p>
-              <h5>Why it matters</h5><p>{finding.explanation}</p>
-              <h5>Recommended fix</h5><p>{finding.recommended_fix}</p>
-            </details>
-          </li>
-        ))}</ul>
+        <ul className="analysis-findings">{review.findings.map((finding, index) => <FindingCard key={index} severity={finding.severity} title={finding.title} path={finding.file_path} category={finding.category} location={<FindingLocation line={finding.diff_line} kind="patch" />} explanation={finding.explanation} fix={finding.recommended_fix} />)}</ul>
         <p>{savedPath ? <Link className="text-link" to={savedPath}>Open saved review →</Link>
           : <span className="input-help">A saved-review link was not provided. Check <Link to="/reviews/history">Review History</Link> before considering another analysis.</span>}</p>
       </div>}

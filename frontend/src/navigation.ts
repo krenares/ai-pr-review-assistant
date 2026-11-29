@@ -10,4 +10,4 @@ export const navigation: { to: string; title: string; icon: IconName }[] = [
   { to: '/settings', title: 'Settings', icon: 'settings' },
 ]
 
-export const applicationName = 'AI-Powered Pull Request Review & Software Quality Assistant'
+export const applicationName = 'PR Review Assistant'

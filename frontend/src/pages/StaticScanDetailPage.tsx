@@ -13,7 +13,7 @@ export default function StaticScanDetailPage() {
   return <section className="saved-review" aria-labelledby="saved-static-title">
     <div className="history-toolbar"><div className="page-introduction">
       <Link className="text-link" to={`/static-analysis/history${search.size ? `?${search}` : ''}`}>← Scan History</Link>
-      <h2 id="saved-static-title">Saved Static Scan</h2><p>This is a saved result. Opening or refreshing this page never starts a new scan.</p></div>
+      <h2 id="saved-static-title">Saved Static Scan</h2><p>Saved findings, revisions and coverage. No new scan.</p></div>
       <button className="button-secondary" onClick={refresh} disabled={state.status === 'loading'}>Refresh</button></div>
     {state.status === 'loading' && <div className="panel" role="status">Loading saved static scan…</div>}
     {state.status === 'error' && <div className="panel" role="alert"><h3>{!isStaticScanId(scanId) ? 'Invalid scan address' : state.error.status === 404 ? 'Scan not found' : 'Could not load saved scan'}</h3>

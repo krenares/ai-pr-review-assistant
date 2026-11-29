@@ -10,11 +10,11 @@ export type StaticAnalysisState = { status: 'idle' | 'loading' } | { status: 'er
 
 export function StaticAnalysisContent({ state }: { state: StaticAnalysisState }) {
   if (state.status === 'loading') return <div className="panel" role="status"><h3>Running static analysis…</h3>
-    <p>Retrieving complete files at pinned revisions, running local Semgrep rules, and saving the result. This can take up to two minutes.</p>
-    <p className="input-help">Live progress percentages are not available. No AI provider is being called. Please avoid duplicate scans.</p></div>
+    <p>Checking head and baseline files. This can take up to two minutes.</p>
+    <p className="input-help">No AI provider is called. Please avoid duplicate scans.</p></div>
   if (state.status === 'error') return <div className="panel pr-error" role="alert"><h3>Static analysis could not be displayed</h3><p>{state.message}</p></div>
   if (state.status === 'ready') return <StaticAnalysisResults result={state.result} />
-  return <div className="panel"><h3>Ready when you are</h3><p>Enter a public GitHub repository and PR number, then explicitly run a scan. No scan starts on page load.</p></div>
+  return <div className="panel"><h3>Ready when you are</h3><p>Choose a repository and PR to run a scan.</p></div>
 }
 
 export default function StaticAnalysisPage() {
@@ -49,7 +49,7 @@ export default function StaticAnalysisPage() {
   const loading = state.status === 'loading'
   return <section className="static-analysis-page" aria-labelledby="static-analysis-title">
     <div className="page-introduction"><h2 id="static-analysis-title">Static Analysis</h2>
-      <p>Run bounded local Semgrep checks on a public pull request, independently of AI reviews. Completed scan results are saved to PostgreSQL.</p>
+      <p>Check a public pull request with Semgrep. Revisit results in Scan History.</p>
       <Link className="text-link" to="/static-analysis/history">Scan History</Link></div>
     <form className="panel comparison-form" noValidate onSubmit={submit} aria-label="Run static analysis">
       <div><label htmlFor="static-repository">Repository (owner/repo)</label>
@@ -59,7 +59,7 @@ export default function StaticAnalysisPage() {
         <input id="static-number" value={number} onChange={e => setNumber(e.target.value)} required maxLength={32} inputMode="numeric"
           placeholder="e.g. 1" disabled={loading} aria-invalid={validation ? true : undefined} aria-describedby="static-input-help static-validation" /></div>
       <button type="submit" className="button-secondary" disabled={loading}>{loading ? 'Running…' : 'Run Static Analysis'}</button>
-      <p id="static-input-help" className="input-help">Public repositories only. This action retrieves source through GitHub and runs trusted local rules. It never initiates AI analysis.</p>
+      <p id="static-input-help" className="input-help">Public repositories · trusted local rules · no AI requests.</p>
       <div id="static-validation">{validation && <p className="pr-error" role="alert">{validation}</p>}</div>
     </form>
     <div aria-busy={loading}><StaticAnalysisContent state={state} /></div>

@@ -1165,3 +1165,25 @@ Inspect GitHub manually after any uncertain outcome. These are local-development
 controls, not multi-user authentication: keep FastAPI on loopback. Public hosting
 would require an authenticated authorization layer before enabling publication.
 No live comment publication was performed during implementation.
+
+### Workspace appearance and review-status labels
+
+The PR Review Assistant interface shares a responsive navigation shell, semantic
+color tokens, expandable finding cards and a System/Light/Dark appearance selector.
+The appearance preference is stored locally in the browser; it changes no server
+configuration. Operational connection diagnostics live under Settings.
+
+Review-status labels summarize the available evidence, not a risk score or merge
+approval. Complete, known-scope analysis with zero findings uses **No issues found**
+(green). High/Critical reports use **Action needed** (red), Medium uses **Review
+advised** (orange), and Low uses **Minor findings** (muted blue). Partial, missing,
+uncompleted or uncertain coverage takes precedence and remains **Incomplete /
+Unknown** (neutral); the original severity badges and report counts remain visible.
+A live AI result must have nonempty, fully analyzed input with no skips, omitted
+files or warnings to qualify as known-complete. Static head and baseline summaries
+are separate and require completed scans, recorded file coverage and no reported
+limitations. Historical AI records cannot prove full PR coverage, so zero saved
+findings do not receive a green summary. Combined evidence stays neutral because
+historical AI revisions cannot be aligned with the static snapshot. Counts include
+duplicate reports and are never combined into a unique-defect or accuracy score.
+Stored findings, severity classifications and evaluation methods are unchanged.

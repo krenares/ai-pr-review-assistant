@@ -132,7 +132,7 @@ test('static page renders labeled fields and an idle state without fetching', as
 test('loading and error messages are accessible and do not fabricate progress', async () => {
   const { StaticAnalysisContent } = await loadFrontend('pages/StaticAnalysisPage.tsx')
   const loading = renderFrontend(StaticAnalysisContent, { state: { status: 'loading' } })
-  assert.match(loading, /role="status"/); assert.match(loading, /Live progress percentages are not available/)
+  assert.match(loading, /role="status"/); assert.match(loading, /Checking head and baseline files/)
   assert.match(loading, /No AI provider/)
   const error = renderFrontend(StaticAnalysisContent, { state: { status: 'error', message: 'Safe error message.' } })
   assert.match(error, /role="alert"/); assert.match(error, /Safe error message/)

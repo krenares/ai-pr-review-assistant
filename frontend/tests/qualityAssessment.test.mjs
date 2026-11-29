@@ -157,5 +157,5 @@ test('comparison links to combined report and direct route renders without autom
   assert.match(renderFrontend(Comparison, {}), /href="\/quality-assessment"/)
   const { default: App } = await loadFrontend('App.tsx')
   const html = renderFrontend(App, {}, '/quality-assessment')
-  assert.match(html, /Combined Software Quality Assessment/); assert.match(html, /Choose a pull request/)
+  assert.match(html, /Combined Assessment/); assert.match(html, /Choose a pull request/)
 })

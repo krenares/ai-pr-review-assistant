@@ -149,7 +149,7 @@ test('severity distribution and expandable findings preserve explanation and fix
   const { default: Results } = await load('components/ComparisonResults.tsx')
   const html = render(Results, { data: validated })
   for (const text of ['Findings (1)', 'Synthetic finding', 'Synthetic evidence', 'Synthetic correction', 'Source line 3', 'calculator.py', 'Bug']) assert.ok(html.includes(text))
-  assert.match(html, /<details><summary>/); assert.match(html, /High<\/span><\/dt><dd>1/)
+  assert.match(html, /<details><summary>/); assert.match(html, /severity--high[^]*?High[^]*?<strong>1<\/strong>/)
 })
 
 test('partial and unknown coverage, skipped files, and absent costs are honest', async () => {
@@ -174,7 +174,7 @@ test('initial page renders labeled fields and explicit action without any fetch'
   const { default: Page } = await load('pages/ComparisonPage.tsx')
   const html = render(Page, {})
   assert.match(html, /for="comparison-repository"/); assert.match(html, /for="comparison-number"/)
-  assert.match(html, /Compare saved reviews/); assert.match(html, /never initiates AI analysis/)
+  assert.match(html, /Compare saved reviews/); assert.match(html, /Saved results only\. No new analysis/)
 })
 
 // Exercise actual form handlers and state transitions without a browser or DOM dependency.

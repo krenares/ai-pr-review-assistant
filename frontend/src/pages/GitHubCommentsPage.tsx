@@ -79,16 +79,16 @@ export default function GitHubCommentsPage() {
   }
   return <section className="saved-review github-comments" aria-labelledby="github-comments-title">
     <div className="page-introduction"><Link className="text-link" to={`/reviews/history/${reviewId}`}>← Saved review</Link><h2 id="github-comments-title">Prepare GitHub Comments</h2>
-      <p>Turn saved findings into editable suggestions. No AI review or static scan runs. Nothing is published automatically.</p></div>
+      <p>Edit saved findings into actionable comments. Preview and copy before sharing.</p></div>
     <div className="panel"><div className="comment-actions"><button id="comment-prepare-button" className="button-secondary" disabled={loading} onClick={() => void prepare()}>{loading ? attempted ? 'Publication in progress…' : 'Checking GitHub…' : draft ? 'Discard draft and prepare again' : 'Prepare GitHub Comments'}</button></div>
-      <p className="input-help">Preparation reads the current public PR. Edits stay in this browser until copied or explicitly published. Reloading discards unsaved edits.</p></div>
+      <p className="input-help">Reads the current PR. Edits stay in this browser; reloading discards them.</p></div>
     {loading && <p role="status">{attempted ? 'Publishing selected comments. Do not repeat this action.' : 'Verifying saved findings and the current GitHub target…'}</p>}
     {error && <div className="panel pr-error" role="alert">{error}</div>}
     {draft && <>
       <section className="panel" aria-labelledby="comment-target-title"><h3 id="comment-target-title">Target: {draft.repository} #{draft.pr_number}</h3>
         {draft.head_sha && <p>Current head commit: <code className="comment-sha">{draft.head_sha}</code></p>}
-        <aside className="pr-warning"><strong>Original review revision unknown</strong><p>Historical line numbers are not trusted publication targets. Verify each finding against the current change; otherwise use a general comment.</p></aside>
-        {draft.warnings.length > 0 && <ul>{draft.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
+        <aside className="analysis-coverage"><strong>Original review revision unknown</strong><p>Verify applicability to the current change. Use a general comment when the location is uncertain.</p></aside>
+        {draft.warnings.length > 0 && <details className="analysis-coverage"><summary>Preparation notes</summary><ul>{draft.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></details>}
         <p className="input-help">{draft.publication_reason ?? 'Publication is configured; permissions and duplicate checks still run before posting.'}</p>
         {draft.excluded_count > 0 && <p role="status">{draft.excluded_count} suggestion(s) were withheld because their contents could not be safely prepared.</p>}
       </section>

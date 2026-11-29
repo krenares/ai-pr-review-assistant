@@ -22,8 +22,8 @@ test('existing assessment route highlights its accessible sidebar link, includin
     assert.match(link, /aria-current="page"/)
     assert.match(link, /class="nav-item active"/)
     assert.doesNotMatch(link, /tabindex="-1"/i)
-    assert.match(html, /Combined Software Quality Assessment/)
-    assert.match(html, /Read-only\. This action never retrieves GitHub code/)
+    assert.match(html, /Combined Assessment/)
+    assert.match(html, /Saved results only\. No new reviews or scans/)
     assert.match(html, /aria-label="Main navigation"/)
   }
 })

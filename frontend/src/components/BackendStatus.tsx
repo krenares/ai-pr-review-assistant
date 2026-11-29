@@ -4,9 +4,9 @@ import { checkBackendHealth } from '../api/health'
 type ConnectionStatus = 'checking' | 'connected' | 'unavailable'
 
 const statusLabels: Record<ConnectionStatus, string> = {
-  checking: 'Checking backend connection…',
-  connected: 'Backend Connected',
-  unavailable: 'Backend Unavailable',
+  checking: 'Checking service…',
+  connected: 'Service available',
+  unavailable: 'Service unavailable',
 }
 
 export default function BackendStatus() {

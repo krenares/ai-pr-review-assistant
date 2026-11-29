@@ -15,7 +15,7 @@ export default function ReviewHistoryPage() {
   return <section className="review-history" aria-labelledby="history-title">
     <div className="history-toolbar">
       <div className="page-introduction"><p className="eyebrow">SAVED REVIEWS</p>
-        <h2 id="history-title">Review History</h2><p>Revisit saved recommendations. Reading history never starts a new AI analysis.</p></div>
+        <h2 id="history-title">Review History</h2><p>Revisit saved findings and recommendations.</p></div>
       <div className="history-actions"><button className="button-secondary" onClick={refresh} disabled={state.status === 'loading'}>Refresh</button>
         <Link className="button-primary" to="/reviews/new">New review</Link></div>
     </div>
@@ -25,7 +25,7 @@ export default function ReviewHistoryPage() {
     {state.status === 'ready' && <>
       {state.data.items.length === 0 ? (offset === 0
         ? <EmptyState icon="history" title="No saved reviews yet"
-          description="Completed AI analyses are saved here. Fetching a pull request alone does not create a review."
+          description="Your completed AI reviews will appear here."
           actionLabel="Explore a pull request" actionTo="/reviews/new" />
         : <div className="panel"><h3>No reviews on this page</h3><p>The available history may have changed.</p>
           <Link className="text-link" to="/reviews/history">Return to the first page</Link></div>)

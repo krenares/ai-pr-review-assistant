@@ -11,9 +11,9 @@ export type ComparisonState = { status: 'idle' | 'loading' } | { status: 'error'
 export function ComparisonContent({ state }: { state: ComparisonState }) {
   if (state.status === 'loading') return <div className="panel" role="status">Loading saved model reviews…</div>
   if (state.status === 'error') return <div className="panel pr-error" role="alert">{state.message}</div>
-  if (state.status === 'empty') return <div className="panel" role="status"><h3>No saved reviews</h3><p>{state.message}</p><p>Comparison reads completed reviews only. It never starts a new analysis.</p></div>
+  if (state.status === 'empty') return <div className="panel" role="status"><h3>No saved reviews</h3><p>{state.message}</p><p>Saved results only. No new analysis.</p></div>
   if (state.status === 'ready') return <ComparisonResults data={state.data} />
-  return <div className="panel"><h3>Choose a pull request</h3><p>Enter a repository and PR number to compare its saved reviews. No AI requests will be made.</p></div>
+  return <div className="panel"><h3>Choose a pull request</h3><p>Select a repository and PR to compare saved results.</p></div>
 }
 
 export default function ComparisonPage() {
@@ -45,7 +45,7 @@ export default function ComparisonPage() {
   const loading = state.status === 'loading'
   return <section aria-labelledby="comparison-title" className="comparison-page">
     <div className="page-introduction"><h2 id="comparison-title">AI Model Comparison</h2>
-      <p>Compare the latest completed, saved review from each provider for the same GitHub pull request.</p>
+      <p>Compare the latest saved findings from each provider.</p>
       <Link className="text-link" to={state.status === 'ready'
         ? `/quality-assessment?repository=${encodeURIComponent(state.data.repository)}&pr_number=${state.data.pr_number}`
         : '/quality-assessment'}>Combined Quality Assessment</Link></div>
@@ -57,7 +57,7 @@ export default function ComparisonPage() {
         <input id="comparison-number" value={number} onChange={e => setNumber(e.target.value)}
           inputMode="numeric" placeholder="1" maxLength={10} required disabled={loading} aria-describedby="comparison-help comparison-validation" aria-invalid={validation ? true : undefined} /></div>
       <button type="submit" className="button-secondary" disabled={loading}>{loading ? 'Loading…' : 'Compare saved reviews'}</button>
-      <p id="comparison-help" className="input-help">Read-only comparison. This action never initiates AI analysis.</p>
+      <p id="comparison-help" className="input-help">Saved results only. No new analysis.</p>
       <div id="comparison-validation">{validation && <p className="pr-error" role="alert">{validation}</p>}</div>
     </form>
     <div aria-busy={loading}><ComparisonContent state={state} /></div>

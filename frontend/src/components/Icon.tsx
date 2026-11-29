@@ -1,4 +1,7 @@
 const paths = {
+  check: 'M5 12l4 4L19 6',
+  alert: 'M12 3L2 21h20L12 3z M12 9v5 M12 17h.01',
+  info: 'M12 8h.01 M12 11v6 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
   dashboard: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   review: 'M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3 M14 3h7v7 M21 3l-10 10',
   history: 'M3 11a9 9 0 1 1 2 7 M3 4v7h7 M12 7v5l3 2',

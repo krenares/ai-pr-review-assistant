@@ -14,7 +14,7 @@ export default function StaticHistoryPage() {
   const { state, refresh } = useHistoryResource(`static-history:${offset}`, load)
   return <section aria-labelledby="static-history-title">
     <div className="history-toolbar"><div className="page-introduction"><h2 id="static-history-title">Static Analysis History</h2>
-      <p>Browse saved scan results. Reading or refreshing history never retrieves GitHub source or runs Semgrep.</p></div>
+      <p>Saved Semgrep scans, revisions and findings.</p></div>
       <div className="history-actions"><button className="button-secondary" onClick={refresh} disabled={state.status === 'loading'}>Refresh</button>
         <Link className="button-primary" to="/static-analysis">New static scan</Link></div></div>
     {state.status === 'loading' && <div className="panel" role="status">Loading saved static scans…</div>}

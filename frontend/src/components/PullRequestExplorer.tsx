@@ -35,7 +35,7 @@ export default function PullRequestExplorer() {
   return (
     <section className="pr-explorer" aria-labelledby="explorer-title">
       <h2 id="explorer-title">Pull Request Explorer</h2>
-      <p className="explorer-description">Explore the changes in a public GitHub pull request, then optionally request an OpenAI, Claude, or Google Gemini code review.</p>
+      <p className="explorer-description">Inspect the diff before starting a review.</p>
       <form onSubmit={handleSubmit}>
         <label htmlFor="pr-url">GitHub pull request URL</label>
         <div className="pr-input-row">
@@ -47,13 +47,13 @@ export default function PullRequestExplorer() {
             {loading ? 'Fetching…' : 'Fetch Pull Request'}
           </button>
         </div>
-        <p className="input-help" id="pr-url-help">Public repositories only. Use the main pull request URL without a query or fragment.</p>
+        <p className="input-help" id="pr-url-help">Public repositories only. Paste the main PR URL.</p>
       </form>
       {loading && <p role="status">Retrieving pull request details and changed files…</p>}
       {error && <p className="pr-error" role="alert">{error}</p>}
       {result && (
         <div className="pr-result">
-          <p className="input-help" role="status">Pull request retrieved successfully.</p>
+          <p className="input-help" role="status">Pull request loaded.</p>
           <p className="eyebrow pr-repository">{result.repository}</p>
           <h3 className="pr-title">#{result.number} · {result.title}</h3>
           <p className="pr-metadata">{result.state} · by {result.author}</p>
@@ -65,8 +65,7 @@ export default function PullRequestExplorer() {
             <div><dt>Changed lines (added + removed)</dt><dd>{result.change_metrics?.changed_lines?.toLocaleString() ?? 'Unavailable'}</dd></div>
           </dl>
           {result.change_metrics && <p className="input-help">{result.change_metrics.note} Patch coverage: {result.change_metrics.patch_coverage}.</p>}
-          <h4>Description</h4>
-          <p className="pr-description">{result.description || 'No description provided.'}</p>
+          <details className="analysis-coverage"><summary>PR description</summary><p className="pr-description">{result.description || 'No description provided.'}</p></details>
           <ReviewAnalysis key={`${result.repository}#${result.number}`}
             url={`https://github.com/${result.repository}/pull/${result.number}`} />
           {result.incomplete && (
