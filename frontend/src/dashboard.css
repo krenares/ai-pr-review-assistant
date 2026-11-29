@@ -165,11 +165,26 @@
   align-items:center;
 }
 
-.theme-control select {
-  min-height:36px;
-  padding:6px 9px;
-  font-size:12px;
+.theme-toggle {
+  display:inline-grid;
+  place-items:center;
+  width:36px;
+  height:36px;
+  flex-shrink:0;
+  border:1px solid var(--border);
+  border-radius:7px;
   background:var(--surface);
+  color:var(--text);
+}
+
+.theme-toggle:hover {
+  background:var(--surface-raised);
+  color:var(--accent-text);
+}
+
+.theme-toggle svg {
+  width:18px;
+  height:18px;
 }
 
 .mobile-menu-button {
@@ -1840,9 +1855,6 @@
   }
   .topbar-new {
     display:none;
-  }
-  .theme-control select {
-    max-width:100px;
   }
   .page-main {
     padding:18px 16px 32px;
