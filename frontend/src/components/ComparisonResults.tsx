@@ -13,6 +13,7 @@ function SavedComparison({ review }: { review: ComparisonReview }) {
     <p className="comparison-model"><ModelIdentity actual={review.model_identifier} requested={review.requested_model_identifier} /></p>
     <p className="input-help"><ReviewTimestamp value={review.created_at} /></p>
     <Link className="text-link" to={`/reviews/history/${review.review_id}`}>Open saved review</Link>
+    <p><Link className="text-link" to={`/reviews/history/${review.review_id}/github-comments`}>Prepare GitHub Comments</Link></p>
     <h4>Summary</h4><p className="analysis-summary">{review.summary || 'No summary saved.'}</p>
     <h4>Findings ({review.finding_count})</h4>
     {review.finding_count === 0 && <p>No significant issues identified in the analyzed changes. This does not establish that the PR is defect-free.</p>}

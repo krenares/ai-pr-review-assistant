@@ -49,3 +49,6 @@ service-account*.json
 ._*
 .AppleDouble
 .LSOverride
+
+# Private, append-only GitHub comment publication claims
+/backend/.local/github-comment-publications/

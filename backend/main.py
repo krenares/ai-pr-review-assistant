@@ -1,3 +1,4 @@
+from github_comment_routes import router as github_comment_router
 from pathlib import Path
 from typing import Annotated
 from uuid import UUID
@@ -38,13 +39,14 @@ from quality_service import QualityAssessmentService, get_quality_service
 load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
 
 app = FastAPI()
+app.include_router(github_comment_router)
 analysis_guard = AnalysisGuard()
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "X-GitHub-Comment-Confirmation"],
     expose_headers=["Location"],
 )
 

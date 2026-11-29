@@ -1083,3 +1083,85 @@ breakdown, counting reports including duplicates. There is no calibrated securit
 score, predicted defect likelihood, agreement metric or measured accuracy claim.
 Existing comparison/history responses, model selection and execution safeguards
 remain intact. No schema migration or historical-record backfill is required.
+
+### GitHub PR comment preparation (preview/copy by default)
+
+Open a saved AI review and choose **Prepare GitHub Comments**, or use that link on
+an AI provider card in Combined Assessment. On the comment page, explicitly load
+the saved findings and current public PR, then edit, select, copy or discard
+suggestions. Preparing and previewing only read GitHub; they never run AI, run a
+scanner, or write review records. Up to five selected comments can be previewed at
+once. Comment text is displayed literally, not rendered as executable HTML.
+
+Historical AI reviews do not store their analyzed commit or original patch. Thus
+all suggestions initially remain **general PR comments**, even when a historical
+source line was saved. No historical line is automatically promoted to an inline
+target. To make an inline suggestion, inspect a verified current changed line and
+explicitly confirm that the finding still applies. The preview shows the target
+repository, PR, current head SHA, path, line and side. Missing, truncated, malformed
+or unsafe line data stays general. Verified renames can supply current targets;
+removed lines use `LEFT`, added lines use `RIGHT`. Current GitHub review comments
+use `commit_id`, `line`, and `side`, not the deprecated `position` parameter.
+See [GitHub's review-comment contract](https://docs.github.com/en/rest/pulls/comments#create-a-review-comment-for-a-pull-request)
+and [general PR comments](https://docs.github.com/en/rest/issues/comments#create-an-issue-comment).
+
+The new endpoints are scoped to an existing saved review UUID:
+
+- `POST /api/reviews/{review_id}/github-comments/prepare`: read-only preparation;
+  returns an expiring draft, editable findings and verified current line choices.
+- `POST /api/reviews/{review_id}/github-comments/preview`: read-only revalidation;
+  accepts a draft ID and 1–5 selected finding IDs, edited bodies, optional location
+  IDs and explicit location confirmations. Returns exact bodies and a short-lived
+  publication challenge. Editing/discarding invalidates the frontend preview.
+- `POST /api/reviews/{review_id}/github-comments/publish`: **disabled by default**;
+  requires the exact preview, confirmation phrase, acknowledgement, capability
+  header and trusted local frontend origin. It posts individual comments only;
+  it never submits a review, approves a PR, or merges code.
+
+Drafts expire after 15 minutes; previews after five. They are held only in memory,
+so a backend restart invalidates them. Inputs are bounded to 20 findings, 6,000
+characters per editable body and 128 KB per request. Current diff retrieval uses
+existing GitHub limits (200 files, 20,000 patch characters per file, 200,000 total)
+and offers at most 1,000 changed-line choices. Unsafe source literals are withheld.
+The server never accepts arbitrary repository, SHA, path or line values from the
+publish request. It validates the current public target and both PR revisions,
+permissions, complete bounded duplicate-comment listings and exact locations again
+before publication. General comments include the inspected commit as context.
+
+Optional publication requires a **separate future configuration and explicit user
+confirmation**. Keep these defaults in `backend/.env.example` unchanged unless
+publication is intentionally authorized:
+
+```
+GITHUB_COMMENT_PUBLICATION_ENABLED=false
+GITHUB_COMMENT_TOKEN=
+GITHUB_COMMENT_TOKEN_WRITE_CONFIRMED=false
+GITHUB_COMMENT_REPOSITORIES=
+```
+
+Use a dedicated repository-scoped fine-grained token or supported GitHub App token
+with **Pull requests: write**; do not broaden the normal `GITHUB_TOKEN` or expose any
+token to React. The configured repository must be explicitly allowlisted. The
+operator must verify the token's write permission in GitHub's settings; token
+listing/read access does not prove that permission. This implementation also
+conservatively requires a verifiable repository write/maintain/admin role. An
+unverifiable role or inaccessible token fails closed. Preview/copy needs no write
+token and remains available while publication is disabled.
+
+Before any write, an owner-only, create-only claim is fsynced under the Git-ignored
+`backend/.local/github-comment-publications/`. A shared nonblocking lock serializes
+participating workers. Each saved finding is consumed across previews and restarts,
+including uncertain deliveries and unattempted selections in a halted batch; there
+are no automatic retries, refunds, recovery or replay endpoints. Tracking markers
+and exact-body checks detect app duplicates, not semantic equivalence of findings.
+Interrupted/invalid ledger files stop publication and require manual inspection.
+Claims contain hashes/identifiers, not credentials or raw comment bodies.
+
+GitHub has no atomic expected-head condition for general comment creation. Another
+actor may change the PR or post a comment between the last check and a write. The
+application checks again after acknowledgement and halts without retry if data
+becomes stale; it cannot retract or guarantee an atomic multi-comment operation.
+Inspect GitHub manually after any uncertain outcome. These are local-development
+controls, not multi-user authentication: keep FastAPI on loopback. Public hosting
+would require an authenticated authorization layer before enabling publication.
+No live comment publication was performed during implementation.

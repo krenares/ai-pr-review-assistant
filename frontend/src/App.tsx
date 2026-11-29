@@ -4,6 +4,7 @@ import DashboardPage from './pages/DashboardPage'
 import NewReviewPage from './pages/NewReviewPage'
 import ReviewHistoryPage from './pages/ReviewHistoryPage'
 import ReviewDetailPage from './pages/ReviewDetailPage'
+import GitHubCommentsPage from './pages/GitHubCommentsPage'
 import ComparisonPage from './pages/ComparisonPage'
 import SettingsPage from './pages/SettingsPage'
 import StaticAnalysisPage from './pages/StaticAnalysisPage'
@@ -21,6 +22,7 @@ export default function App() {
         <Route path="reviews/new" element={<NewReviewPage />} />
         <Route path="reviews/history" element={<ReviewHistoryPage />} />
         <Route path="reviews/history/:reviewId" element={<ReviewDetailPage />} />
+        <Route path="reviews/history/:reviewId/github-comments" element={<GitHubCommentsPage />} />
         <Route path="comparison" element={<ComparisonPage />} />
         <Route path="quality-assessment" element={<QualityAssessmentPage />} />
         <Route path="static-analysis" element={<StaticAnalysisPage />} />

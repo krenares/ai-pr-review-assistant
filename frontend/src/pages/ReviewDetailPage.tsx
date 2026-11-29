@@ -25,6 +25,7 @@ export default function ReviewDetailPage() {
         <div className="history-card-heading"><h3>{state.data.repository_owner}/{state.data.repository_name} #{state.data.pr_number}</h3>
           <span className={`status-tag review-status${state.data.status === 'completed' ? ' available' : ''}`}>{state.data.status}</span></div>
         <p className="analysis-disclaimer">{state.data.disclaimer}</p>
+        <p><Link className="button-secondary" to={`/reviews/history/${reviewId}/github-comments`}>Prepare GitHub Comments</Link></p>
         <h3>Review summary</h3><p className="analysis-summary">{state.data.summary || 'No summary saved.'}</p>
         <dl className="settings-list">
           <div><dt>Provider / model</dt><dd>{state.data.provider === 'Gemini' ? 'Google Gemini' : state.data.provider} · <ModelIdentity actual={state.data.model_identifier} requested={state.data.requested_model_identifier} /></dd></div>

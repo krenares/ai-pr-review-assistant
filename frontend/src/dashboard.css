@@ -240,3 +240,16 @@
   .dashboard-activity-toolbar > button { width: 100%; }
 }
 .dashboard-review-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+
+/* Saved findings to explicit, editable GitHub comment previews. */
+.github-comments label:not(.comment-check) { display: block; margin: .8rem 0 .35rem; font-weight: 600; }
+.github-comments textarea, .github-comments select, .github-comments input:not([type=checkbox]) { width: 100%; max-width: 100%; box-sizing: border-box; }
+.github-comments textarea { padding: .8rem; min-height: 7rem; resize: vertical; font: inherit; line-height: 1.5; border: 1px solid var(--border, #bbc9c6); border-radius: .5rem; background: white; color: inherit; }
+.comment-card { padding: 1rem 0; border-top: 1px solid var(--border, #d4dfdd); }
+.comment-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; margin-top: .8rem; }
+.comment-check { display: flex; gap: .6rem; align-items: flex-start; margin: .8rem 0; line-height: 1.5; }
+.comment-check input { flex: 0 0 auto; margin-top: .3rem; }
+.comment-sha { overflow-wrap: anywhere; }
+.comment-preview-body { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; background: #f2f6f5; border-radius: .5rem; font-size: .9rem; line-height: 1.6; }
+.github-comments button:focus-visible, .github-comments textarea:focus-visible, .github-comments select:focus-visible, .github-comments input:focus-visible { outline: 3px solid #397e6b; outline-offset: 3px; }
+@media (max-width: 640px) { .comment-actions { align-items: stretch; flex-direction: column; } .comment-actions button { width: 100%; } }
