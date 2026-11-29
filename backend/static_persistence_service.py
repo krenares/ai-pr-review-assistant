@@ -15,7 +15,7 @@ from static_persistence_schemas import StaticRunListItem, StaticRunPage, StaticR
 from static_repository import StaticAnalysisRepository
 from static_schemas import StaticAnalysisResponse
 
-STATIC_REVISION = '0003_static_analysis'
+STATIC_REVISION = '0006_require_ownership'  # Ownership must be enforced before saving scans.
 
 
 def stored_static_run(record: StaticAnalysisRun) -> StoredStaticRun:
@@ -34,12 +34,12 @@ class StaticPersistenceService:
         with self.sessions() as session:
             verify_database_target(session.connection())
             version = session.execute(text('SELECT version_num FROM alembic_version')).scalar_one_or_none()
-            if version not in {STATIC_REVISION, '0004_review_model_selection'}:
+            if version != STATIC_REVISION:
                 raise DatabaseError('Static-analysis migration approval and application are required.')
             for model in (StaticAnalysisRun, StaticFindingRecord, StaticAnalyzedFile):
                 session.execute(select(model).limit(0))
 
-    def save(self, pr_url: str, result: StaticAnalysisResponse) -> UUID:
+    def save(self, pr_url: str, result: StaticAnalysisResponse, *, user_id: UUID) -> UUID:
         owner, name, number = parse_pull_request_url(pr_url)
         if result.repository.lower() != f'{owner}/{name}'.lower() or result.pr_number != number:
             raise DatabaseError('Static-analysis identity did not match the requested pull request.')
@@ -61,7 +61,7 @@ class StaticPersistenceService:
             expected = result.head_sha if item.revision_side == 'head' else result.baseline_sha
             if item.analysis_revision != expected:
                 raise DatabaseError('Static file revision does not match its run.')
-        run = StaticAnalysisRun(
+        run = StaticAnalysisRun(user_id=user_id,
             pr_url=f'https://github.com/{owner}/{name}/pull/{number}', repository_owner=owner, repository_name=name,
             pr_number=number, head_repository=result.head_repository, head_sha=result.head_sha, base_sha=result.base_sha,
             baseline_sha=result.baseline_sha, baseline_status=result.baseline_status,
@@ -78,18 +78,18 @@ class StaticPersistenceService:
             session.commit()
         return run_id
 
-    def get(self, run_id: UUID) -> StoredStaticRun | None:
+    def get(self, run_id: UUID, *, user_id: UUID) -> StoredStaticRun | None:
         with self.sessions() as session:
-            record = StaticAnalysisRepository(session).get(run_id)
+            record = StaticAnalysisRepository(session).get(run_id, user_id=user_id)
             if record is None: return None
             return stored_static_run(record)
 
-    def list(self, *, limit: int = 20, offset: int = 0) -> StaticRunPage:
+    def list(self, *, user_id: UUID, limit: int = 20, offset: int = 0) -> StaticRunPage:
         if not 1 <= limit <= 100 or not 0 <= offset <= 100000:
             raise ValueError('Use limit 1–100 and offset 0–100000.')
         with self.sessions() as session:
             repository = StaticAnalysisRepository(session)
-            records, total = repository.list(limit=limit, offset=offset)
+            records, total = repository.list(user_id=user_id, limit=limit, offset=offset)
             counts = repository.finding_counts([r.id for r in records])
             return StaticRunPage(items=[StaticRunListItem(**StaticRunSummary.model_validate(r).model_dump(),
                 finding_count=counts.get((r.id, 'head'), 0), baseline_finding_count=counts.get((r.id, 'baseline'), 0))

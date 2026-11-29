@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, patch
 import httpx
 import main
 from review_common import AnalysisGuard
+from auth_support import sign_in
 
 
 class ReadinessTests(IsolatedAsyncioTestCase):
@@ -15,6 +16,7 @@ class ReadinessTests(IsolatedAsyncioTestCase):
         self.guard = AnalysisGuard()
         self.guard_patch = patch.object(main, 'analysis_guard', self.guard)
         self.guard_patch.start(); self.addCleanup(self.guard_patch.stop)
+        sign_in(self)
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url='http://test')
         self.addAsyncCleanup(self.client.aclose)
 

@@ -14,13 +14,14 @@ from sqlalchemy.orm import Session
 
 import database
 from models import Base, Finding, Review, ReviewedFile
+from auth_support import OWNER, seed_user
 
 
 SYNTHETIC_URL = "postgresql://pr_review_app:synthetic-only@127.0.0.1:5433/pr_review_assistant"
 
 
 def review(**overrides):
-    values = dict(pr_url="https://github.com/example/synthetic/pull/1",
+    values = dict(user_id=OWNER, pr_url="https://github.com/example/synthetic/pull/1",
                   repository_owner="example", repository_name="synthetic", pr_number=1,
                   provider="OpenAI", model_identifier="synthetic-model",
                   summary="Synthetic test review", status="completed")
@@ -113,6 +114,7 @@ class ModelTests(unittest.TestCase):
         def enable_foreign_keys(dbapi_connection, _):
             dbapi_connection.execute("PRAGMA foreign_keys=ON")
         Base.metadata.create_all(self.engine)
+        seed_user(self.engine)
         self.session = Session(self.engine)
         self.addCleanup(self.engine.dispose)
         self.addCleanup(self.session.close)

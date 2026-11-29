@@ -1,4 +1,5 @@
 import { apiBaseUrl } from './config'
+import { apiFetch } from './http'
 import { HistoryRequestError, isReviewListItem } from './reviewHistory'
 import type { ReviewListItem } from './reviewHistory'
 
@@ -16,7 +17,7 @@ const providers = ['OpenAI', 'Anthropic', 'Gemini']
 
 export async function fetchDashboard(signal: AbortSignal): Promise<DashboardSummary> {
   try {
-    const response = await fetch(`${apiBaseUrl}/api/dashboard`, {
+    const response = await apiFetch(`${apiBaseUrl}/api/dashboard`, {
       method: 'GET', headers: { Accept: 'application/json' }, redirect: 'error',
       signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
     })

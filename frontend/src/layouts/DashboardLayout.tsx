@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import ThemeControl from '../components/ThemeControl'
+import UserMenu from '../components/UserMenu'
+import { useAuth } from '../auth/AuthContext'
 import Icon from '../components/Icon'
 import { applicationName, navigation } from '../navigation'
 
@@ -8,11 +10,13 @@ export default function DashboardLayout() {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
+  const { isAdmin } = useAuth()
   const heading = useRef<HTMLHeadingElement>(null)
   const pageTitle = location.pathname.endsWith('/github-comments') ? 'GitHub Comments' : location.pathname.startsWith('/reviews/history/') ? 'Saved Review'
     : location.pathname.replace(/\/$/, '') === '/quality-assessment' ? 'Combined Assessment'
     : location.pathname.replace(/\/$/, '') === '/static-analysis/history' ? 'Static Analysis History'
     : location.pathname.startsWith('/static-analysis/history/') ? 'Saved Static Scan'
+    : location.pathname.replace(/\/$/, '') === '/account' ? 'Account'
     : navigation.find((item) => item.to === location.pathname.replace(/\/$/, ''))?.title ?? 'Page not found'
 
   useEffect(() => {
@@ -25,7 +29,9 @@ export default function DashboardLayout() {
   const menuVisible = mobileOpen
   const path = location.pathname.replace(/\/$/, '') || '/'
   const section = navigation.find(item => path === item.to || path.startsWith(`${item.to}/`))
-  const groups = [...new Set(navigation.map(item => item.group))]
+  // Admin-only links are hidden for members; the API enforces the same rules independently.
+  const items = navigation.filter(item => !item.adminOnly || isAdmin)
+  const groups = [...new Set(items.map(item => item.group))]
 
   return (
     <div className={`dashboard-shell${collapsed ? ' sidebar-collapsed' : ''}${menuVisible ? ' mobile-nav-open' : ''}`}>
@@ -38,7 +44,7 @@ export default function DashboardLayout() {
         <nav id="app-navigation" aria-label="Main navigation">
           {groups.map(group => <div className="nav-group" key={group}>
             {group !== 'Overview' && <p className="nav-label sidebar-label">{group}</p>}
-            {navigation.filter(item => item.group === group).map((item) => (
+            {items.filter(item => item.group === group).map((item) => (
               <NavLink to={item.to} end={!['/reviews/history', '/static-analysis', '/quality-assessment'].includes(item.to)} key={item.to} aria-label={item.title} title={collapsed ? item.title : undefined}
                 onClick={() => setMobileOpen(false)}
                 className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}>
@@ -63,10 +69,11 @@ export default function DashboardLayout() {
           <Icon name="menu" />
         </button>
         <div className="topbar-titles">
-          <p className="application-name">{section?.group === 'Overview' || !section ? applicationName : section.group}</p>
+          <p className="application-name">{path === '/account' ? 'Workspace' : section?.group === 'Overview' || !section ? applicationName : section.group}</p>
           <h1 ref={heading} tabIndex={-1}>{pageTitle}</h1>
         </div>
-        <div className="topbar-actions"><ThemeControl />{path !== '/reviews/new' && <Link className="button-primary topbar-new" to="/reviews/new"><Icon name="plus" />New review</Link>}</div>
+        <div className="topbar-actions">{isAdmin && path !== '/reviews/new' && <Link className="button-primary topbar-new" to="/reviews/new"><Icon name="plus" />New review</Link>}
+          <ThemeControl /><UserMenu /></div>
       </header>
 
       <main id="main" className="page-main" tabIndex={-1}>

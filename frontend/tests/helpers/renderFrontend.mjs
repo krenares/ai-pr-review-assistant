@@ -10,8 +10,23 @@ import { MemoryRouter } from 'react-router'
 
 const directory = fileURLToPath(new URL('../../src/', import.meta.url))
 
+/** Synthetic signed-in session for page tests. Tests written before authentication describe the
+ * administrator experience, so this is the default; pass { 'src:auth/AuthContext.tsx': null } to
+ * load the real provider, or signedInAuth('user') for a member. */
+export function signedInAuth(role = 'admin', overrides = {}) {
+  const user = { id: '00000000-0000-4000-8000-0000000000a1', email: 'synthetic@example.com', display_name: 'Synthetic User',
+    role, status: 'active', created_at: '2026-01-01T00:00:00Z' }
+  const value = { state: { status: 'authenticated', user }, user, isAdmin: role === 'admin',
+    login: async () => {}, logout: async () => {}, refresh() {}, setUser() {}, ...overrides }
+  const pass = ({ children }) => children
+  return { useAuth: () => value, AuthProvider: pass, RequireAuth: pass, RequireAdmin: pass, PublicOnly: pass }
+}
+
 // Actual source modules, mocked networking and existing Vite transformer; no new dependencies.
 export async function loadFrontend(filename, fetch = () => assert.fail('Unexpected network request'), hooks = null, overrides = {}, globals = {}) {
+  overrides = { 'src:auth/AuthContext.tsx': signedInAuth(), ...overrides }
+  const sourceOverrides = Object.fromEntries(Object.entries(overrides).filter(([key, value]) => key.startsWith('src:') && value)
+    .map(([key, value]) => [path.join(directory, key.slice(4)), value]))
   const context = vm.createContext({ fetch, AbortSignal, AbortController, URLSearchParams, URL, console, window: { setTimeout, clearTimeout }, ...globals })
   const cache = new Map()
   function moduleFor(file) {
@@ -19,6 +34,12 @@ export async function loadFrontend(filename, fetch = () => assert.fail('Unexpect
     const pending = (async () => {
       if (!file.startsWith('/')) {
         const exports = { ...await import(file), ...overrides[file], ...(file === 'react' && hooks ? hooks : {}) }
+        return new vm.SyntheticModule(Object.keys(exports), function () {
+          for (const key of Object.keys(exports)) this.setExport(key, exports[key])
+        }, { context, identifier: file })
+      }
+      if (sourceOverrides[file]) {
+        const exports = sourceOverrides[file]
         return new vm.SyntheticModule(Object.keys(exports), function () {
           for (const key of Object.keys(exports)) this.setExport(key, exports[key])
         }, { context, identifier: file })

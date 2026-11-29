@@ -23,6 +23,8 @@ from review_common import AnalysisError, AnalysisGuard, INSTRUCTIONS, prepare_in
 from review_schemas import ModelReview
 from review_persistence_service import ReviewPersistenceService
 from test_review_persistence import storage_fixture, pull_request, result, URL
+from auth_support import sign_in
+from auth_support import Owned
 
 
 FINDING = dict(file_path='app.py',severity='High',category='Bug',title='Synthetic finding',
@@ -265,7 +267,7 @@ class GeminiPersistenceTests(unittest.TestCase):
             @contextmanager
             def sessions():
                 with Session(bind=connection,join_transaction_mode='rollback_only') as session:yield session
-            store=ReviewPersistenceService(sessions)
+            store=Owned(ReviewPersistenceService(sessions))
             try:
                 for findings in (True,False):
                     review=result(findings=findings).model_copy(update={'model':'gemini-3.6-flash-001'})
@@ -302,6 +304,7 @@ class GeminiEndpointTests(unittest.IsolatedAsyncioTestCase):
             patch('main.ClaudeReviewService.analyze',new_callable=AsyncMock),patch('main.OpenAIReviewService.analyze',new_callable=AsyncMock)]
         self.fetch,self.gemini,self.claude,self.openai=[manager.start() for manager in self.managers]
         for manager in self.managers:self.addCleanup(manager.stop)
+        sign_in(self)
         self.client=httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app),base_url='http://test')
 
     async def asyncTearDown(self):await self.client.aclose()

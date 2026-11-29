@@ -16,6 +16,7 @@ from openai_review_service import (
     ReviewSettings, prepare_input,
 )
 from schemas import ChangedFile, PullRequestResponse
+from auth_support import sign_in
 
 URL = "https://github.com/example/project/pull/42"
 PATCH = "@@ -1,2 +1,2 @@\n-old()\n+new()\n context"
@@ -240,6 +241,7 @@ class AnalyzeEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.store = Mock()
         self.store.save.return_value = '00000000-0000-0000-0000-000000000001'
         main.app.dependency_overrides[main.get_review_store] = lambda: self.store
+        sign_in(self)
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url='http://test')
 
     async def asyncTearDown(self):

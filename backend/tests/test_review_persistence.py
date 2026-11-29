@@ -19,6 +19,8 @@ from review_persistence_service import ReviewPersistenceService, source_line_num
 from review_repository import ReviewRepository
 from review_schemas import AnalysisResponse, ReviewCoverage, ReviewFinding, SkippedFile, TokenUsage
 from schemas import ChangedFile, PullRequestResponse
+from auth_support import sign_in
+from auth_support import OWNER, Owned, seed_user
 
 
 URL = 'https://github.com/example/project/pull/42'
@@ -58,7 +60,8 @@ def storage_fixture(test):
     Base.metadata.create_all(engine)
     with engine.begin() as connection:
         connection.execute(text('CREATE TABLE alembic_version (version_num VARCHAR(32) PRIMARY KEY)'))
-        connection.execute(text("INSERT INTO alembic_version VALUES ('0001_initial_schema')"))
+        connection.execute(text("INSERT INTO alembic_version VALUES ('0006_require_ownership')"))
+    seed_user(engine)
     test.addCleanup(engine.dispose)
     engine_patch = patch('database.get_engine', return_value=engine)
     engine_patch.start()
@@ -67,7 +70,7 @@ def storage_fixture(test):
     target_patch = patch('review_persistence_service.verify_database_target')
     target_patch.start()
     test.addCleanup(target_patch.stop)
-    return engine, ReviewPersistenceService()
+    return engine, Owned(ReviewPersistenceService())
 
 
 class PersistenceTests(unittest.TestCase):
@@ -160,7 +163,7 @@ class PersistenceTests(unittest.TestCase):
 
     def test_repository_does_not_commit(self):
         with Session(self.engine) as session:
-            record = Review(pr_url=URL, repository_owner='example', repository_name='project',
+            record = Review(user_id=OWNER, pr_url=URL, repository_owner='example', repository_name='project',
                             pr_number=42, provider='OpenAI', model_identifier='synthetic-model')
             ReviewRepository(session).add(record)
             self.assertIsNotNone(record.id)
@@ -211,6 +214,7 @@ class PersistenceEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.analyze = patch('main.OpenAIReviewService.analyze', new_callable=AsyncMock, return_value=result())
         self.analyze_mock = self.analyze.start()
         self.addCleanup(self.analyze.stop)
+        sign_in(self)
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url='http://test')
 
     async def asyncTearDown(self):

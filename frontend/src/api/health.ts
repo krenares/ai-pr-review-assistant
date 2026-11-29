@@ -1,7 +1,8 @@
 import { apiBaseUrl } from './config'
+import { apiFetch } from './http'
 
 export async function checkBackendHealth(signal: AbortSignal): Promise<boolean> {
-  const response = await fetch(`${apiBaseUrl}/health`, {
+  const response = await apiFetch(`${apiBaseUrl}/health`, {
     signal,
     cache: 'no-store',
   })

@@ -15,6 +15,7 @@ from github_service import Settings
 from static_analyzer import AnalyzerResult, SemgrepAnalyzer, VERSION, WORKSPACES, scanner_environment, run_scanner
 from static_service import StaticAnalysisService, static_guard
 from static_source import SourceSnapshot, StaticError, StaticSourceService, safe_path
+from auth_support import sign_in
 
 HEAD, BASE, MERGE = 'a'*40, 'b'*40, 'c'*40
 HEAD_TREE, BASE_TREE = 'd'*40, 'e'*40
@@ -367,6 +368,7 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         app.dependency_overrides[get_static_store] = lambda: Mock()
         self.addCleanup(app.dependency_overrides.clear)
         service=AsyncMock();service.analyze.side_effect=StaticError(503,'Scanner unavailable.')
+        sign_in(self)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url='http://test') as client:
             with patch('main.get_static_service',return_value=service):
                 self.assertEqual((await client.get('/health')).status_code,200)

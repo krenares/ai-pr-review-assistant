@@ -4,9 +4,11 @@ import { fetchStaticHistory } from '../api/staticHistory'
 import EmptyState from '../components/EmptyState'
 import ReviewTimestamp from '../components/ReviewTimestamp'
 import PageHeader from '../components/PageHeader'
+import { useAuth } from '../auth/AuthContext'
 import useHistoryResource from '../hooks/useHistoryResource'
 
 export default function StaticHistoryPage() {
+  const { isAdmin } = useAuth()
   const [search, setSearch] = useSearchParams()
   const rawOffset = search.get('offset') ?? '0'
   const parsed = Number(rawOffset)
@@ -17,7 +19,7 @@ export default function StaticHistoryPage() {
     <PageHeader id="static-history-title" title="Static Analysis History" back={{ to: '/static-analysis', label: 'Static Analysis' }}
       description="Saved Semgrep scans, revisions and findings.">
       <button className="button-secondary" onClick={refresh} disabled={state.status === 'loading'}>Refresh</button>
-      <Link className="button-primary" to="/static-analysis">New static scan</Link>
+      {isAdmin && <Link className="button-primary" to="/static-analysis">New static scan</Link>}
     </PageHeader>
     {state.status === 'loading' && <div className="panel" role="status">Loading saved static scans…</div>}
     {state.status === 'error' && <div className="panel" role="alert"><h3>Could not load scan history</h3><p>{state.error.message}</p>
@@ -25,7 +27,7 @@ export default function StaticHistoryPage() {
     {state.status === 'ready' && <>
       {state.data.items.length === 0 ? (offset === 0 ? <EmptyState icon="history" title="No saved static scans yet"
         description="Saved scans will appear here after an explicitly requested static analysis completes. No scan starts from this page."
-        actionLabel="New static scan" actionTo="/static-analysis" />
+        actionLabel={isAdmin ? 'New static scan' : undefined} actionTo={isAdmin ? '/static-analysis' : undefined} />
         : <div className="panel"><h3>No scans on this page</h3><p>The available history may have changed.</p><Link to="/static-analysis/history">Return to the first page</Link></div>)
         : <><p className="list-summary" role="status">Showing {offset + 1}–{offset + state.data.items.length} of {state.data.total} saved scans · newest first</p>
           <ol className="list-panel">{state.data.items.map(scan => <li className="list-row" key={scan.id}>

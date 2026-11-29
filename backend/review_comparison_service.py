@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from datetime import timezone
+from uuid import UUID
 
 from sqlalchemy.orm import Session
 
@@ -75,10 +76,10 @@ class ReviewComparisonService:
     def __init__(self, sessions: Callable[[], AbstractContextManager[Session]] = session_scope):
         self.sessions = sessions
 
-    def compare(self, query: ComparisonQuery) -> ComparisonResponse:
+    def compare(self, query: ComparisonQuery, *, user_id: UUID) -> ComparisonResponse:
         owner, repository = query.repository.split('/')
         with self.sessions() as session:
-            reviews = ReviewRepository(session).latest_completed_for_pr(owner, repository, query.pr_number)
+            reviews = ReviewRepository(session).latest_completed_for_pr(owner, repository, query.pr_number, user_id=user_id)
             if not reviews:
                 raise ComparisonNotFoundError()
             return comparison_response(query.repository, query.pr_number, reviews)

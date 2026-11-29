@@ -1,6 +1,7 @@
 import { isChangeMetrics } from './qualityMetrics'
 import type { ChangeMetrics } from './qualityMetrics'
 import { apiBaseUrl } from './config'
+import { apiFetch } from './http'
 
 export interface ChangedFile {
   filename: string
@@ -33,7 +34,7 @@ export interface PullRequest {
 export async function fetchPullRequest(url: string, signal: AbortSignal): Promise<PullRequest> {
   let response: Response
   try {
-    response = await fetch(`${apiBaseUrl}/api/pull-requests/fetch?include_metrics=true`, {
+    response = await apiFetch(`${apiBaseUrl}/api/pull-requests/fetch?include_metrics=true`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url }),

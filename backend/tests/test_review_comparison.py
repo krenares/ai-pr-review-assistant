@@ -17,6 +17,8 @@ import main
 from models import Finding, Review, ReviewedFile
 from review_comparison_service import ComparisonNotFoundError, ReviewComparisonService
 from test_review_persistence import storage_fixture
+from auth_support import sign_in
+from auth_support import OWNER, Owned, seed_user
 
 WHEN = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
 
@@ -25,7 +27,7 @@ def seed(engine, *, provider='OpenAI', owner='Example', repository='Project', nu
          identifier=1, created_at=WHEN, status='completed', findings=(), files=(),
          input_tokens=None, output_tokens=None, files_analyzed=0, diff_characters=0,
          partial=False, model='synthetic-model'):
-    row = Review(
+    row = Review(user_id=OWNER,
         id=UUID(int=identifier), pr_url=f'https://github.com/{owner}/{repository}/pull/{number}',
         repository_owner=owner, repository_name=repository, pr_number=number,
         provider=provider, model_identifier=model, status=status, summary='Synthetic review.',
@@ -48,7 +50,7 @@ def seed(engine, *, provider='OpenAI', owner='Example', repository='Project', nu
 class ComparisonServiceTests(unittest.TestCase):
     def setUp(self):
         self.engine, _ = storage_fixture(self)
-        self.service = ReviewComparisonService()
+        self.service = Owned(ReviewComparisonService())
         self.query = ComparisonQuery(repository='example/project', pr_number=1)
 
     def test_all_three_providers_have_stable_order_and_distinct_models(self):
@@ -208,6 +210,7 @@ class ComparisonEndpointTests(unittest.IsolatedAsyncioTestCase):
             mock = self.stack.enter_context(patch(target, new_callable=AsyncMock,
                                                  side_effect=AssertionError('Upstream calls forbidden')))
             self.addCleanup(mock.assert_not_awaited)
+        sign_in(self)
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url='http://test')
 
     async def asyncTearDown(self):

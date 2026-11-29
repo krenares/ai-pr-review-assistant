@@ -1,6 +1,7 @@
 import { isQualityMetrics } from './qualityMetrics'
 import type { QualityMetrics } from './qualityMetrics'
 import { apiBaseUrl } from './config'
+import { apiFetch } from './http'
 import { comparisonQuery, isComparisonResponse } from './comparison'
 import type { ComparisonResponse } from './comparison'
 import { isStoredStaticRun } from './staticHistory'
@@ -41,7 +42,7 @@ export async function fetchQualityAssessment(repository: string, prNumber: strin
   const query = comparisonQuery(repository, prNumber)
   try {
     const params = new URLSearchParams({ repository: query.repository, pr_number: String(query.pr_number) })
-    const response = await fetch(`${apiBaseUrl}/api/quality-assessment?${params}`, {
+    const response = await apiFetch(`${apiBaseUrl}/api/quality-assessment?${params}`, {
       method: 'GET', headers: { Accept: 'application/json' }, redirect: 'error',
       signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
     })

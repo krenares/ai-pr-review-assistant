@@ -35,9 +35,12 @@ class Review(Base):
         CheckConstraint("status != 'completed' OR (summary IS NOT NULL AND length(trim(summary)) > 0)", name="completed_summary"),
         Index("ix_reviews_repository_pr", "repository_owner", "repository_name", "pr_number"),
         Index("ix_reviews_created_at", "created_at"),
+        Index("ix_reviews_user_created", "user_id", "created_at", "id"),
     )
 
     id: Mapped[UUID] = uuid_column()
+    # Every review belongs to exactly one account; users are deactivated, never deleted.
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     pr_url: Mapped[str] = mapped_column(String(2048))
     repository_owner: Mapped[str] = mapped_column(String(100))
     repository_name: Mapped[str] = mapped_column(String(100))
@@ -101,3 +104,7 @@ class ReviewedFile(Base):
     analyzed: Mapped[bool] = mapped_column(Boolean)
     skip_reason: Mapped[str | None] = mapped_column(Text)
     review: Mapped[Review] = relationship(back_populates="reviewed_files")
+
+
+# Register account tables on the shared metadata so ownership foreign keys resolve.
+import auth_models  # noqa: E402,F401

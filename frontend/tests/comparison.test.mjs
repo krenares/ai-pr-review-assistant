@@ -8,6 +8,7 @@ import { transformWithOxc } from 'vite'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
+import { signedInAuth } from './helpers/renderFrontend.mjs'
 
 const directory = fileURLToPath(new URL('../src/', import.meta.url))
 const fixture = JSON.parse(await readFile(new URL('../../docs/comparison-response.example.json', import.meta.url), 'utf8'))
@@ -23,6 +24,12 @@ async function load(filename, fetch = () => assert.fail('Unexpected network requ
     let module
     if (!file.startsWith('/')) {
       const exports = { ...await import(file), ...(file === 'react' && hooks ? hooks : {}) }
+      module = new vm.SyntheticModule(Object.keys(exports), function () {
+        for (const key of Object.keys(exports)) this.setExport(key, exports[key])
+      }, { context, identifier: file })
+    } else if (file.endsWith('/auth/AuthContext.tsx')) {
+      // Pre-authentication comparison tests describe the signed-in administrator view.
+      const exports = signedInAuth()
       module = new vm.SyntheticModule(Object.keys(exports), function () {
         for (const key of Object.keys(exports)) this.setExport(key, exports[key])
       }, { context, identifier: file })

@@ -100,11 +100,13 @@ class FindingLocationContracts(unittest.IsolatedAsyncioTestCase):
                     pr = pull_request()
                     pr.repository = result.repository
                     pr.number = result.number
+                    owner = uuid4()  # Saving now requires an owning account (synthetic here).
                     review_id = ReviewPersistenceService(sessions).save(
                         'https://github.com/krenares/ai-pr-review-test-cases/pull/18', pr,
-                        result, provider=stored_provider, requested_model_identifier=slot['model'])
+                        result, user_id=owner, provider=stored_provider, requested_model_identifier=slot['model'])
                     review = saved[0]
                     self.assertEqual(review_id, review.id)
+                    self.assertEqual(review.user_id, owner)
                     self.assertEqual(review.provider, stored_provider)
                     self.assertEqual(review.model_identifier, slot['model'])
                     self.assertEqual(review.requested_model_identifier, slot['model'])

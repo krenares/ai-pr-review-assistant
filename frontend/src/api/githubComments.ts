@@ -1,4 +1,5 @@
 import { apiBaseUrl } from './config'
+import { apiFetch } from './http'
 export interface CommentLocation { id: string; path: string; line: number; side: 'LEFT' | 'RIGHT'; text: string }
 export interface CommentCandidate { finding_id: string; body: string; file_path: string; historical_line: number | null; eligible_location_ids: string[] }
 export interface PreparedComments { draft_id: string | null; repository: string; pr_number: number; review_id: string; head_sha: string | null; base_sha: string | null; original_revision: 'unknown'; entries: CommentCandidate[]; locations: CommentLocation[]; warnings: string[]; excluded_count: number; publication_enabled: boolean; publication_reason: string | null; expires_at: string | null }
@@ -27,7 +28,7 @@ function preview(v: unknown): v is CommentPreview {
 async function post(id: string, action: string, data: unknown, signal: AbortSignal, token?: string): Promise<unknown> {
   if (!uuid.test(id)) throw new CommentRequestError('Invalid saved review ID.')
   try {
-    const response = await fetch(`${apiBaseUrl}/api/reviews/${id}/github-comments/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { 'X-GitHub-Comment-Confirmation': token } : {}) }, body: JSON.stringify(data), signal, redirect: 'error', credentials: 'omit' })
+    const response = await apiFetch(`${apiBaseUrl}/api/reviews/${id}/github-comments/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { 'X-GitHub-Comment-Confirmation': token } : {}) }, body: JSON.stringify(data), signal, redirect: 'error', credentials: 'omit' })
     if (!response.ok) {
       let message = 'Comment request failed. No automatic retry was made.'
       try { const error = await response.json(); if (typeof error.detail === 'string' && error.detail.length <= 500) message = error.detail } catch { /* never display raw response bodies */ }

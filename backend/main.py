@@ -1,4 +1,8 @@
 from github_comment_routes import router as github_comment_router
+from auth_routes import (
+    OriginCheckMiddleware, account_router, admin_router, allowed_origins, auth_router, current_principal, require_admin,
+)
+from auth_service import Principal
 from pathlib import Path
 from typing import Annotated
 from uuid import UUID
@@ -39,14 +43,20 @@ from quality_service import QualityAssessmentService, get_quality_service
 load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
 
 app = FastAPI()
+app.include_router(auth_router)
+app.include_router(account_router)
+app.include_router(admin_router)
 app.include_router(github_comment_router)
 analysis_guard = AnalysisGuard()
 
+# Added first so it runs inside CORS: unexpected browser origins never reach a handler.
+app.add_middleware(OriginCheckMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=allowed_origins(),
+    allow_credentials=True,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "X-GitHub-Comment-Confirmation"],
+    allow_headers=["Content-Type", "X-GitHub-Comment-Confirmation", "X-CSRF-Token"],
     expose_headers=["Location"],
 )
 
@@ -57,21 +67,23 @@ async def health() -> dict[str, str]:
 
 
 @app.get('/api/analysis-readiness', response_model=AnalysisReadiness)
-def get_analysis_readiness(response: Response) -> AnalysisReadiness:
+def get_analysis_readiness(response: Response, admin: Principal = Depends(require_admin)) -> AnalysisReadiness:
     response.headers['Cache-Control'] = 'no-store'
     return analysis_readiness(analysis_guard)
 
 
 @app.get('/api/dashboard', response_model=DashboardSummary)
-def dashboard_summary(service: DashboardService = Depends(get_dashboard_service)) -> DashboardSummary:
+def dashboard_summary(service: DashboardService = Depends(get_dashboard_service),
+                      principal: Principal = Depends(current_principal)) -> DashboardSummary:
     try:
-        return service.summary()
+        return service.summary(user_id=principal.id)
     except (DatabaseError, ValidationError):
         raise HTTPException(503, 'Saved dashboard data is unavailable. Check FastAPI and PostgreSQL, then try again.') from None
 
 
 @app.post("/api/pull-requests/fetch", response_model=PullRequestMetricsResponse | PullRequestResponse)
-async def fetch_pull_request(request: FetchPullRequestRequest, include_metrics: bool = Query(default=False)) -> PullRequestResponse:
+async def fetch_pull_request(request: FetchPullRequestRequest, include_metrics: bool = Query(default=False),
+                             admin: Principal = Depends(require_admin)) -> PullRequestResponse:
     try:
         settings = Settings.from_environment()
     except ValidationError:
@@ -85,13 +97,14 @@ async def fetch_pull_request(request: FetchPullRequestRequest, include_metrics: 
 
 @app.post('/api/static-analyses', response_model=SavedStaticAnalysisResponse)
 async def analyze_static(request: FetchPullRequestRequest, response: Response,
-    store: StaticPersistenceService = Depends(get_static_store)) -> StaticAnalysisResponse:
+    store: StaticPersistenceService = Depends(get_static_store),
+    admin: Principal = Depends(require_admin)) -> StaticAnalysisResponse:
     scanned = False
     try:
         await run_in_threadpool(store.check_ready)
         result = await get_static_service().analyze(request.url)
         scanned = True
-        scan_id = await run_in_threadpool(store.save, request.url, result)
+        scan_id = await run_in_threadpool(lambda: store.save(request.url, result, user_id=admin.id))
         response.headers['Location'] = f'/api/static-analyses/{scan_id}'
         return result.model_copy(update={'scan_id': scan_id})
     except DatabaseError:
@@ -107,17 +120,19 @@ async def analyze_static(request: FetchPullRequestRequest, response: Response,
 @app.get('/api/static-analyses', response_model=StaticRunPage)
 def list_static_analyses(limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0, le=100000),
-    store: StaticPersistenceService = Depends(get_static_store)) -> StaticRunPage:
+    store: StaticPersistenceService = Depends(get_static_store),
+    principal: Principal = Depends(current_principal)) -> StaticRunPage:
     try:
-        return store.list(limit=limit, offset=offset)
+        return store.list(user_id=principal.id, limit=limit, offset=offset)
     except (DatabaseError, ValidationError):
         raise HTTPException(503, 'Static-analysis storage is unavailable.') from None
 
 
 @app.get('/api/static-analyses/{scan_id}', response_model=StoredStaticRun)
-def get_static_analysis(scan_id: UUID, store: StaticPersistenceService = Depends(get_static_store)) -> StoredStaticRun:
+def get_static_analysis(scan_id: UUID, store: StaticPersistenceService = Depends(get_static_store),
+                        principal: Principal = Depends(current_principal)) -> StoredStaticRun:
     try:
-        result = store.get(scan_id)
+        result = store.get(scan_id, user_id=principal.id)
     except (DatabaseError, ValidationError):
         raise HTTPException(503, 'Static-analysis storage is unavailable.') from None
     if result is None:
@@ -127,7 +142,7 @@ def get_static_analysis(scan_id: UUID, store: StaticPersistenceService = Depends
 
 @app.get('/api/models', response_model=ModelCatalogResponse)
 async def available_models(provider: ProviderChoice = Query(default='openai'),
-    catalog: ModelCatalog = Depends(get_model_catalog)) -> ModelCatalogResponse:
+    catalog: ModelCatalog = Depends(get_model_catalog), admin: Principal = Depends(require_admin)) -> ModelCatalogResponse:
     return await catalog.get(provider)
 
 
@@ -137,6 +152,7 @@ async def analyze_pull_request(
     response: Response,
     store: ReviewPersistenceService = Depends(get_review_store),
     catalog: ModelCatalog = Depends(get_model_catalog),
+    admin: Principal = Depends(require_admin),
 ) -> AnalysisResponse:
     acquired = False
     analysis_completed = False
@@ -166,11 +182,11 @@ async def analyze_pull_request(
         result = selected_response(result, selected_model, explicit=request.model is not None)
         analysis_completed = True
         if request.provider == 'gemini':
-            review_id = await run_in_threadpool(store.save, request.url, pr, result, provider='Gemini', requested_model_identifier=selected_model)
+            review_id = await run_in_threadpool(lambda: store.save(request.url, pr, result, user_id=admin.id, provider='Gemini', requested_model_identifier=selected_model))
         elif request.provider == 'claude':
-            review_id = await run_in_threadpool(store.save, request.url, pr, result, provider='Anthropic', requested_model_identifier=selected_model)
+            review_id = await run_in_threadpool(lambda: store.save(request.url, pr, result, user_id=admin.id, provider='Anthropic', requested_model_identifier=selected_model))
         else:
-            review_id = await run_in_threadpool(store.save, request.url, pr, result, requested_model_identifier=selected_model)
+            review_id = await run_in_threadpool(lambda: store.save(request.url, pr, result, user_id=admin.id, requested_model_identifier=selected_model))
         response.headers["Location"] = f"/api/reviews/{review_id}"
         return result
     except DatabaseError:
@@ -200,9 +216,10 @@ def list_reviews(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0, le=100000),
     store: ReviewPersistenceService = Depends(get_review_store),
+    principal: Principal = Depends(current_principal),
 ) -> ReviewPage:
     try:
-        return store.list(limit=limit, offset=offset)
+        return store.list(user_id=principal.id, limit=limit, offset=offset)
     except DatabaseError:
         raise HTTPException(503, "Review storage is unavailable.") from None
 
@@ -211,9 +228,10 @@ def list_reviews(
 def compare_reviews(
     query: Annotated[ComparisonQuery, Query()],
     service: ReviewComparisonService = Depends(get_review_comparison_service),
+    principal: Principal = Depends(current_principal),
 ) -> ComparisonResponse:
     try:
-        return service.compare(query)
+        return service.compare(query, user_id=principal.id)
     except ComparisonNotFoundError:
         raise HTTPException(404, 'No completed saved reviews were found for this pull request.') from None
     except DatabaseError:
@@ -222,9 +240,10 @@ def compare_reviews(
 
 @app.get('/api/quality-assessment', response_model=QualityAssessmentResponse)
 def quality_assessment(query: Annotated[ComparisonQuery, Query()],
-    service: QualityAssessmentService = Depends(get_quality_service)) -> QualityAssessmentResponse:
+    service: QualityAssessmentService = Depends(get_quality_service),
+    principal: Principal = Depends(current_principal)) -> QualityAssessmentResponse:
     try:
-        return service.assess(query)
+        return service.assess(query, user_id=principal.id)
     except (DatabaseError, ValidationError):
         raise HTTPException(503, 'Saved quality assessment is unavailable. Check local database availability.') from None
 
@@ -233,9 +252,10 @@ def quality_assessment(query: Annotated[ComparisonQuery, Query()],
 def get_review(
     review_id: UUID,
     store: ReviewPersistenceService = Depends(get_review_store),
+    principal: Principal = Depends(current_principal),
 ) -> StoredReview:
     try:
-        review = store.get(review_id)
+        review = store.get(review_id, user_id=principal.id)
     except DatabaseError:
         raise HTTPException(503, "Review storage is unavailable.") from None
     if review is None:

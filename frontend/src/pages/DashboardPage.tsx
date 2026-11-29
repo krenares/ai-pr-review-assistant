@@ -7,6 +7,7 @@ import { fetchDashboard } from '../api/dashboard'
 import type { DashboardSummary } from '../api/dashboard'
 import type { HistoryRequestError } from '../api/reviewHistory'
 import useHistoryResource from '../hooks/useHistoryResource'
+import { useAuth } from '../auth/AuthContext'
 import PageHeader from '../components/PageHeader'
 
 const providerNames = { OpenAI: 'OpenAI', Anthropic: 'Claude (Anthropic)', Gemini: 'Google Gemini' }
@@ -14,6 +15,7 @@ type DashboardState = { status: 'loading' } | { status: 'error'; error: HistoryR
   | { status: 'ready'; data: DashboardSummary }
 
 export function DashboardOverview({ state, onRetry }: { state: DashboardState; onRetry: () => void }) {
+  const { isAdmin } = useAuth()
   if (state.status === 'loading') return <section className="panel dashboard-state" role="status">
     <h2>Loading saved review activity…</h2><p>Reading your saved review totals and recent activity.</p>
   </section>
@@ -41,8 +43,8 @@ export function DashboardOverview({ state, onRetry }: { state: DashboardState; o
         <div className="panel-heading"><h2 id="dashboard-recent-title">Recent reviews</h2><Link className="text-link" to="/reviews/history">View all →</Link></div>
         {data.recent_reviews.length === 0 ? <div className="dashboard-empty">
           <Icon name="history" /><h3>No saved reviews yet</h3>
-          <p>Start with a pull request to create your first saved review.</p>
-          <Link className="button-secondary" to="/reviews/new">Start a new review</Link>
+          {isAdmin ? <><p>Start with a pull request to create your first saved review.</p>
+            <Link className="button-secondary" to="/reviews/new">Start a new review</Link></> : <p>Reviews saved to your account will appear here.</p>}
         </div> : <ol className="dashboard-recent-list">{data.recent_reviews.map(review => <li key={review.id}>
           <div className="dashboard-recent-heading"><h3><Link to={`/reviews/history/${review.id}`}>
             {review.repository_owner}/{review.repository_name} <span>#{review.pr_number}</span></Link></h3>
@@ -68,13 +70,14 @@ export function DashboardOverview({ state, onRetry }: { state: DashboardState; o
 }
 
 const workflows = [
-  { to: '/reviews/new', title: 'New Review', icon: 'review', text: 'Inspect a pull request and run an AI review.' },
+  { to: '/reviews/new', title: 'New Review', icon: 'review', text: 'Inspect a pull request and run an AI review.', adminOnly: true },
   { to: '/comparison', title: 'AI Comparison', icon: 'comparison', text: 'Compare saved findings across providers.' },
   { to: '/static-analysis', title: 'Static Analysis', icon: 'code', text: 'Run Semgrep rules on head and baseline.' },
   { to: '/quality-assessment', title: 'Combined Assessment', icon: 'layers', text: 'See AI and static findings side by side.' },
 ] as const
 
 export default function DashboardPage() {
+  const { isAdmin } = useAuth()
   const load = useCallback((signal: AbortSignal) => fetchDashboard(signal), [])
   const { state, refresh } = useHistoryResource('dashboard', load)
   return <>
@@ -85,7 +88,8 @@ export default function DashboardPage() {
     <section className="dashboard-capabilities" aria-labelledby="dashboard-capabilities-title">
       <h2 id="dashboard-capabilities-title" className="section-title">Workflows</h2>
       <div className="dashboard-workflow-grid">
-        {workflows.map(item => <Link className="panel workflow-card" to={item.to} key={item.to}>
+        {workflows.filter(item => isAdmin || !('adminOnly' in item)).map(item => !isAdmin && item.to === '/static-analysis'
+          ? { ...item, to: '/static-analysis/history', title: 'Scan History', text: 'Revisit your saved Semgrep scans.' } : item).map(item => <Link className="panel workflow-card" to={item.to} key={item.to}>
           <span className="metric-icon"><Icon name={item.icon} /></span>
           <span><strong>{item.title}</strong><span className="muted">{item.text}</span></span>
         </Link>)}

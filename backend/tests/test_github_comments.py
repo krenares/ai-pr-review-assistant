@@ -15,6 +15,7 @@ from github_comment_gateway import CommentGitHub, CommentError, changed_location
 from github_comments import CommentService, PublicationSettings, PublicationLedger, PreviewInput, PublishInput, marker, get_comment_service
 from review_persistence_service import get_review_store
 from persistence_schemas import StoredReview
+from auth_support import sign_in
 
 ID='00000000-0000-0000-0000-000000000001'
 FIND='00000000-0000-0000-0000-000000000002'
@@ -168,6 +169,7 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
    api,state,_=service(tmp);store=Mock();store.get.return_value=review()
    main.app.dependency_overrides[get_comment_service]=lambda:api;main.app.dependency_overrides[get_review_store]=lambda:store
    try:
+    sign_in(self)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app),base_url='http://test') as client:
      prefix=f'/api/reviews/{ID}/github-comments'
      r=await client.post(prefix+'/prepare',json={});self.assertEqual(r.status_code,200);draft=r.json()

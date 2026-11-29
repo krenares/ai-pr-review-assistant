@@ -18,18 +18,20 @@ class StaticAnalysisRepository:
         self.session.flush()
         return run
 
-    def get(self, run_id: UUID) -> StaticAnalysisRun | None:
-        return self.session.scalar(select(StaticAnalysisRun).where(StaticAnalysisRun.id == run_id)
+    # Every read is scoped to one owner; there is intentionally no unscoped variant.
+    def get(self, run_id: UUID, *, user_id: UUID) -> StaticAnalysisRun | None:
+        return self.session.scalar(select(StaticAnalysisRun).where(StaticAnalysisRun.id == run_id, StaticAnalysisRun.user_id == user_id)
             .options(selectinload(StaticAnalysisRun.findings), selectinload(StaticAnalysisRun.files)))
 
-    def list(self, *, limit: int, offset: int) -> tuple[list[StaticAnalysisRun], int]:
-        count = self.session.scalar(select(func.count()).select_from(StaticAnalysisRun)) or 0
-        records = list(self.session.scalars(select(StaticAnalysisRun)
+    def list(self, *, user_id: UUID, limit: int, offset: int) -> tuple[list[StaticAnalysisRun], int]:
+        count = self.session.scalar(select(func.count()).select_from(StaticAnalysisRun).where(StaticAnalysisRun.user_id == user_id)) or 0
+        records = list(self.session.scalars(select(StaticAnalysisRun).where(StaticAnalysisRun.user_id == user_id)
             .order_by(StaticAnalysisRun.created_at.desc(), StaticAnalysisRun.id.desc()).limit(limit).offset(offset)))
         return records, count
 
-    def latest_completed_for_pr(self, owner: str, repository: str, pr_number: int) -> StaticAnalysisRun | None:
+    def latest_completed_for_pr(self, owner: str, repository: str, pr_number: int, *, user_id: UUID) -> StaticAnalysisRun | None:
         return self.session.scalar(select(StaticAnalysisRun).where(
+            StaticAnalysisRun.user_id == user_id,
             func.lower(StaticAnalysisRun.repository_owner) == owner.lower(),
             func.lower(StaticAnalysisRun.repository_name) == repository.lower(),
             StaticAnalysisRun.pr_number == pr_number, StaticAnalysisRun.status == 'completed',

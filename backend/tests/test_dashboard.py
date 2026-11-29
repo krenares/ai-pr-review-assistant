@@ -15,14 +15,17 @@ from test_review_persistence import storage_fixture
 from test_review_comparison import seed, WHEN
 from test_static_persistence import scan_result
 from static_persistence_service import StaticPersistenceService
+from auth_support import sign_in
+from auth_support import OWNER, Owned, seed_user
 
 
 class DashboardTests(IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.engine, _ = storage_fixture(self)
-        self.service = DashboardService()
+        self.service = Owned(DashboardService())
         main.app.dependency_overrides[get_dashboard_service] = lambda: self.service
         self.addCleanup(main.app.dependency_overrides.clear)
+        sign_in(self)
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url='http://test')
         self.addAsyncCleanup(self.client.aclose)
 
@@ -78,7 +81,7 @@ class DashboardTests(IsolatedAsyncioTestCase):
         self.assertNotIn('available_models', data)
 
     async def test_static_analysis_findings_are_excluded(self):
-        StaticPersistenceService().save('https://github.com/example/synthetic/pull/1', scan_result())
+        Owned(StaticPersistenceService()).save('https://github.com/example/synthetic/pull/1', scan_result())
         seed(self.engine, identifier=1, findings=('High',))
         data = (await self.client.get('/api/dashboard')).json()
         self.assertEqual(data['total_saved_reviews'], 1)

@@ -8,10 +8,12 @@ import { fetchSavedReview } from '../api/reviewHistory'
 import ReviewTimestamp from '../components/ReviewTimestamp'
 import useHistoryResource from '../hooks/useHistoryResource'
 import PageHeader from '../components/PageHeader'
+import { useAuth } from '../auth/AuthContext'
 import { sortBySeverity } from '../components/ReviewStatus'
 
 export default function ReviewDetailPage() {
   const { reviewId = '' } = useParams()
+  const { isAdmin } = useAuth()
   const [search] = useSearchParams()
   const load = useCallback((signal: AbortSignal) => fetchSavedReview(reviewId, signal), [reviewId])
   const { state, refresh } = useHistoryResource(`review:${reviewId}`, load)
@@ -28,7 +30,7 @@ export default function ReviewDetailPage() {
           <div className="card-heading"><div><h3>{state.data.repository_owner}/{state.data.repository_name} #{state.data.pr_number}</h3>
             <p className="muted card-subtitle">{state.data.provider === 'Gemini' ? 'Google Gemini' : state.data.provider} · <ReviewTimestamp value={state.data.created_at} /></p></div>
             <div className="card-heading-actions"><span className={`status-tag review-status${state.data.status === 'completed' ? ' status-tag--success' : ' status-tag--warning'}`}>{state.data.status}</span>
-              <Link className="button-primary" to={`/reviews/history/${reviewId}/github-comments`}>Prepare GitHub Comments</Link></div></div>
+              {isAdmin && <Link className="button-primary" to={`/reviews/history/${reviewId}/github-comments`}>Prepare GitHub Comments</Link>}</div></div>
           <FindingSummary findings={state.data.findings} partial={state.data.is_partial} completed={state.data.status === 'completed'} />
           {state.data.is_partial && <SavedPartialNotice />}
           <h4 className="subheading">Summary</h4><p className="analysis-summary">{state.data.summary || 'No summary saved.'}</p>

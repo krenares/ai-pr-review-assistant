@@ -1,4 +1,5 @@
 import { apiBaseUrl } from './config'
+import { apiFetch } from './http'
 import { HistoryRequestError } from './reviewHistory'
 import type { ReviewProvider } from './reviews'
 
@@ -21,7 +22,7 @@ const providers = ['openai', 'claude', 'gemini']
 const statuses = ['ready', 'disabled', 'missing_credentials', 'unavailable', 'busy', 'cooldown']
 export async function fetchAnalysisReadiness(signal: AbortSignal): Promise<AnalysisReadiness> {
   try {
-    const response = await fetch(`${apiBaseUrl}/api/analysis-readiness`, {
+    const response = await apiFetch(`${apiBaseUrl}/api/analysis-readiness`, {
       method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store', redirect: 'error',
       signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
     })

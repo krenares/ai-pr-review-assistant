@@ -4,6 +4,7 @@ import { applicationName } from '../navigation'
 import PageHeader from '../components/PageHeader'
 
 function displayApiBaseUrl(value: string): string {
+  if (value === '') return 'Same origin (/api)'
   try {
     const url = new URL(value)
     // Only display public connection information, excluding embedded credentials.

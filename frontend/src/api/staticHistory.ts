@@ -1,4 +1,5 @@
 import { apiBaseUrl } from './config'
+import { apiFetch } from './http'
 import { HistoryRequestError } from './reviewHistory'
 import type { RevisionSide, StaticDisplayFile, StaticDisplayFinding, StaticDisplayResult } from './staticAnalysis'
 
@@ -68,7 +69,7 @@ function file(v: unknown, run: StaticRunSummary): v is StoredStaticFile {
 
 async function read(path: string, signal: AbortSignal): Promise<unknown> {
   try {
-    const response = await fetch(`${apiBaseUrl}${path}`, { method: 'GET', headers: { Accept: 'application/json' },
+    const response = await apiFetch(`${apiBaseUrl}${path}`, { method: 'GET', headers: { Accept: 'application/json' },
       redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]) })
     if (!response.ok) throw new HistoryRequestError(response.status === 404 ? 'This saved static scan could not be found.'
       : 'Saved static scans are unavailable. Check that FastAPI and PostgreSQL are running, then try again.', response.status)

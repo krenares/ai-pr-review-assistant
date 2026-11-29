@@ -5,11 +5,13 @@ import ModelIdentity from './ModelIdentity'
 import { Link } from 'react-router'
 import { providerNames, providers } from '../api/comparison'
 import type { ComparisonResponse, ComparisonReview } from '../api/comparison'
+import { useAuth } from '../auth/AuthContext'
 import ReviewTimestamp from './ReviewTimestamp'
 
 const metric = (value: number | null) => value?.toLocaleString() ?? 'Not stored'
 
 function SavedComparison({ review }: { review: ComparisonReview }) {
+  const { isAdmin } = useAuth()
   return <>
     <div className="comparison-card-meta">
       <p className="comparison-model"><ModelIdentity actual={review.model_identifier} requested={review.requested_model_identifier} /></p>
@@ -40,7 +42,7 @@ function SavedComparison({ review }: { review: ComparisonReview }) {
     </details>
     <div className="card-actions">
       <Link className="button-secondary" to={`/reviews/history/${review.review_id}`}>Open saved review</Link>
-      <Link className="text-link" to={`/reviews/history/${review.review_id}/github-comments`}>Prepare GitHub Comments</Link>
+      {isAdmin && <Link className="text-link" to={`/reviews/history/${review.review_id}/github-comments`}>Prepare GitHub Comments</Link>}
     </div>
   </>
 }

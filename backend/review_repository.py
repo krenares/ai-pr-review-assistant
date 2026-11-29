@@ -29,17 +29,18 @@ class ReviewRepository:
         self.session.flush()
         return review
 
-    def get(self, review_id: UUID) -> Review | None:
+    # Every read is scoped to one owner; there is intentionally no unscoped variant.
+    def get(self, review_id: UUID, *, user_id: UUID) -> Review | None:
         return self.session.scalar(
-            select(Review).where(Review.id == review_id).options(*self.model_identity_options(),
+            select(Review).where(Review.id == review_id, Review.user_id == user_id).options(*self.model_identity_options(),
                 selectinload(Review.findings), selectinload(Review.reviewed_files),
             )
         )
 
-    def list(self, *, limit: int, offset: int) -> tuple[list[Review], int]:
-        total = self.session.scalar(select(func.count()).select_from(Review))
+    def list(self, *, user_id: UUID, limit: int, offset: int) -> tuple[list[Review], int]:
+        total = self.session.scalar(select(func.count()).select_from(Review).where(Review.user_id == user_id))
         reviews = list(self.session.scalars(
-            select(Review).options(*self.model_identity_options()).order_by(Review.created_at.desc(), Review.id.desc())
+            select(Review).where(Review.user_id == user_id).options(*self.model_identity_options()).order_by(Review.created_at.desc(), Review.id.desc())
             .limit(limit).offset(offset)
         ))
         return reviews, total or 0
@@ -53,14 +54,15 @@ class ReviewRepository:
         ).all())
         return {review_id: counts.get(review_id, 0) for review_id in review_ids}
 
-    def latest_completed_for_pr(self, owner: str, repository: str, pr_number: int) -> list[Review]:
-        """At most three parents; filter identity before ranking canonical providers."""
+    def latest_completed_for_pr(self, owner: str, repository: str, pr_number: int, *, user_id: UUID) -> list[Review]:
+        """At most three parents; filter owner and identity before ranking canonical providers."""
         provider = case((Review.provider == 'Claude', 'Anthropic'), else_=Review.provider)
         ranked = select(
             Review.id.label('review_id'),
             func.row_number().over(partition_by=provider,
                                    order_by=(Review.created_at.desc(), Review.id.desc())).label('position'),
         ).where(
+            Review.user_id == user_id,
             func.lower(Review.repository_owner) == owner.lower(),
             func.lower(Review.repository_name) == repository.lower(),
             Review.pr_number == pr_number,
@@ -72,13 +74,14 @@ class ReviewRepository:
             .options(*self.model_identity_options(), selectinload(Review.findings), selectinload(Review.reviewed_files))
         ))
 
-    def dashboard_totals(self) -> tuple[int, int, dict[str, int]]:
+    def dashboard_totals(self, *, user_id: UUID) -> tuple[int, int, dict[str, int]]:
         """All saved statuses/runs; group child findings first to avoid join inflation."""
         provider = case((Review.provider == 'Claude', 'Anthropic'), else_=Review.provider)
         finding_counts = select(Finding.review_id, func.count().label('count')).group_by(Finding.review_id).subquery()
         rows = self.session.execute(select(provider, func.count(Review.id),
             func.coalesce(func.sum(finding_counts.c.count), 0)).select_from(Review)
-            .outerjoin(finding_counts, Review.id == finding_counts.c.review_id).group_by(provider)).all()
+            .outerjoin(finding_counts, Review.id == finding_counts.c.review_id).where(Review.user_id == user_id)
+            .group_by(provider)).all()
         providers = {'OpenAI': 0, 'Anthropic': 0, 'Gemini': 0}
         total_reviews = total_findings = 0
         for name, reviews, findings in rows:

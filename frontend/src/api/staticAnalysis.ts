@@ -1,4 +1,5 @@
 import { apiBaseUrl } from './config'
+import { apiFetch } from './http'
 import { comparisonQuery } from './comparison'
 
 export type RevisionSide = 'head' | 'baseline'
@@ -129,7 +130,7 @@ const serverErrors: Record<number, string> = {
 export async function runStaticAnalysis(repository: string, prNumber: string, signal: AbortSignal): Promise<StaticAnalysisResult> {
   const query = staticAnalysisInput(repository, prNumber)
   try {
-    const response = await fetch(`${apiBaseUrl}/api/static-analyses`, {
+    const response = await apiFetch(`${apiBaseUrl}/api/static-analyses`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ url: `https://github.com/${query.repository}/pull/${query.pr_number}` }),
       signal: AbortSignal.any([signal, AbortSignal.timeout(135_000)]), redirect: 'error',

@@ -13,6 +13,7 @@ from github_service import (
 )
 from main import app
 from schemas import FetchPullRequestRequest, parse_pull_request_url
+from auth_support import sign_in
 
 URL = "https://github.com/example/project/pull/42"
 METADATA = {
@@ -210,6 +211,7 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
 
 class EndpointTests(unittest.TestCase):
     def setUp(self):
+        sign_in(self, app)
         self.client = TestClient(app)
 
     def test_health_unchanged(self):

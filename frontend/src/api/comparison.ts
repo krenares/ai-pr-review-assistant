@@ -1,4 +1,5 @@
 import { apiBaseUrl } from './config'
+import { apiFetch } from './http'
 import { isFile, isFinding, savedReviewPath } from './reviewHistory'
 import type { StoredFile, StoredFinding } from './reviewHistory'
 
@@ -95,7 +96,7 @@ export async function fetchComparison(repository: string, number: string, signal
   const query = comparisonQuery(repository, number)
   try {
     const params = new URLSearchParams({ repository: query.repository, pr_number: String(query.pr_number) })
-    const response = await fetch(`${apiBaseUrl}/api/reviews/comparison?${params}`, {
+    const response = await apiFetch(`${apiBaseUrl}/api/reviews/comparison?${params}`, {
       method: 'GET', headers: { Accept: 'application/json' }, redirect: 'error',
       signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
     })

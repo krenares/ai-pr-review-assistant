@@ -27,6 +27,8 @@ from static_models import StaticAnalysisRun, StaticAnalyzedFile, StaticFindingRe
 from static_persistence_service import StaticPersistenceService, get_static_store
 from static_repository import StaticAnalysisRepository
 from static_schemas import StaticAnalysisResponse, StaticFileCoverage, StaticFinding
+from auth_support import sign_in
+from auth_support import OWNER, Owned, seed_user
 
 URL = 'https://github.com/example/synthetic/pull/1'
 HEAD, BASE = 'a'*40, 'b'*40
@@ -61,13 +63,14 @@ def storage(test):
     Base.metadata.create_all(engine)
     with engine.begin() as connection:
         connection.execute(text('CREATE TABLE alembic_version (version_num VARCHAR(32) PRIMARY KEY)'))
-        connection.execute(text("INSERT INTO alembic_version VALUES ('0003_static_analysis')"))
+        connection.execute(text("INSERT INTO alembic_version VALUES ('0006_require_ownership')"))
+    seed_user(engine)
     test.addCleanup(engine.dispose)
     for target in ('database.get_engine',):
         mocked=patch(target,return_value=engine);mocked.start();test.addCleanup(mocked.stop)
     for target in ('static_persistence_service.verify_database_target','review_persistence_service.verify_database_target'):
         mocked=patch(target);mocked.start();test.addCleanup(mocked.stop)
-    return engine, StaticPersistenceService()
+    return engine, Owned(StaticPersistenceService())
 
 
 class StaticStorageTests(unittest.TestCase):
@@ -198,7 +201,7 @@ class StaticStorageTests(unittest.TestCase):
     def test_ai_readiness_accepts_additive_revision_and_ai_records_untouched(self):
         for provider in ('OpenAI','Anthropic','Gemini'):ReviewPersistenceService().check_ready(provider)
         with Session(self.engine) as session:
-            review=Review(pr_url=URL,repository_owner='example',repository_name='synthetic',pr_number=1,
+            review=Review(user_id=OWNER,pr_url=URL,repository_owner='example',repository_name='synthetic',pr_number=1,
                 provider='OpenAI',model_identifier='synthetic',summary='Original AI summary',status='completed')
             session.add(review);session.commit();review_id=review.id
         self.store.save(URL,scan_result())
@@ -208,7 +211,7 @@ class StaticStorageTests(unittest.TestCase):
     def test_repository_flushes_but_does_not_commit(self):
         with patch.object(Session,'commit',side_effect=AssertionError('Repository must not commit')):
             with Session(self.engine) as session:
-                run=StaticAnalysisRun(pr_url=URL,repository_owner='example',repository_name='synthetic',pr_number=1,
+                run=StaticAnalysisRun(user_id=OWNER,pr_url=URL,repository_owner='example',repository_name='synthetic',pr_number=1,
                     head_repository='fork/synthetic',head_sha=HEAD,base_sha=BASE,baseline_status='unavailable',
                     engine='Semgrep CE',engine_version=VERSION,rules_version='synthetic',rules_sha256='c'*64,
                     status='completed',changed_files=0,files_not_retrieved=0,warnings=[],disclaimer='Synthetic')
@@ -239,7 +242,8 @@ class StaticMigrationTests(unittest.TestCase):
             inspector=inspect(connection)
             self.assertEqual(set(inspector.get_table_names()),{'static_analysis_runs','static_findings','static_analyzed_files'})
             for model in (StaticAnalysisRun,StaticFindingRecord,StaticAnalyzedFile):
-                self.assertEqual({c['name'] for c in inspector.get_columns(model.__tablename__)},set(model.__table__.columns.keys()))
+                # Ownership is added later by 0005_auth_and_ownership (covered in test_auth_migrations).
+                self.assertEqual({c['name'] for c in inspector.get_columns(model.__tablename__)},set(model.__table__.columns.keys())-{'user_id'})
             self.assertEqual(inspector.get_foreign_keys('static_findings')[0]['options']['ondelete'],'CASCADE')
             self.assertEqual(len(inspector.get_indexes('static_analysis_runs')),2)
             with Operations.context(context):module.downgrade()
@@ -254,6 +258,7 @@ class StaticHistoryAPITests(unittest.IsolatedAsyncioTestCase):
 
     async def test_post_persists_stable_id_and_get_does_not_rescan(self):
         analyzer=AsyncMock();analyzer.analyze.return_value=scan_result(findings=False)
+        sign_in(self)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app),base_url='http://test') as client:
             with patch('main.get_static_service',return_value=analyzer):
                 response=await client.post('/api/static-analyses',json={'url':URL})
@@ -269,6 +274,7 @@ class StaticHistoryAPITests(unittest.IsolatedAsyncioTestCase):
 
     async def test_pending_migration_stops_before_github_or_scanner(self):
         with self.engine.begin() as connection:connection.execute(text("UPDATE alembic_version SET version_num='0002_anthropic_provider'"))
+        sign_in(self)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app),base_url='http://test') as client:
             with patch('main.get_static_service',side_effect=AssertionError('Must not start scan')):
                 response=await client.post('/api/static-analyses',json={'url':URL})
@@ -277,6 +283,7 @@ class StaticHistoryAPITests(unittest.IsolatedAsyncioTestCase):
 
     async def test_storage_failure_after_scan_is_safe_and_does_not_retry(self):
         analyzer=AsyncMock();analyzer.analyze.return_value=scan_result()
+        sign_in(self)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app),base_url='http://test') as client:
             with patch('main.get_static_service',return_value=analyzer),patch.object(self.store,'save',side_effect=database.DatabaseError('private database details')):
                 response=await client.post('/api/static-analyses',json={'url':URL})
@@ -287,6 +294,7 @@ class StaticHistoryAPITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.store.list().total,0)
 
     async def test_empty_pagination_validation_missing_id_and_safe_errors(self):
+        sign_in(self)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app),base_url='http://test') as client:
             self.assertEqual((await client.get('/api/static-analyses')).json()['items'],[])
             self.assertEqual((await client.get('/api/static-analyses/'+str(uuid4()))).status_code,404)
@@ -303,6 +311,7 @@ class StaticHistoryAPITests(unittest.IsolatedAsyncioTestCase):
         statements=[]
         @event.listens_for(self.engine,'before_cursor_execute')
         def capture(_,__,statement,*args):statements.append(statement)
+        sign_in(self)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app),base_url='http://test') as client:
             with patch('main.get_static_service',side_effect=AssertionError('No analysis allowed')):
                 self.assertEqual((await client.get('/api/static-analyses')).status_code,200)

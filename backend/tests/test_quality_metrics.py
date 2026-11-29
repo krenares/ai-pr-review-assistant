@@ -12,6 +12,8 @@ from test_review_comparison import seed
 from test_quality_assessment import seed_static
 from test_static_persistence import storage
 from github_service import GitHubPullRequest
+from auth_support import sign_in
+from auth_support import OWNER, Owned, seed_user
 
 class ChangeMetricTests(unittest.TestCase):
     def test_metadata_totals_survive_missing_truncated_and_omitted_patches(self):
@@ -44,7 +46,7 @@ class ChangeMetricTests(unittest.TestCase):
 
 class SavedMetricTests(unittest.TestCase):
     def setUp(self):
-        self.engine,_=storage(self);self.service=QualityAssessmentService()
+        self.engine,_=storage(self);self.service=Owned(QualityAssessmentService())
         self.query=ComparisonQuery(repository='example/project',pr_number=1)
     def result(self):return self.service.assess(self.query).quality_metrics
 
@@ -111,6 +113,7 @@ class MetricEndpointTests(unittest.IsolatedAsyncioTestCase):
     async def test_fetch_adds_metrics_without_changing_existing_fields(self):
         pr=pull_request()
         with patch('main.GitHubService.fetch',new_callable=AsyncMock,return_value=pr),patch('main.Settings.from_environment'):
+            sign_in(self)
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app),base_url='http://test') as client:
                 r=await client.post('/api/pull-requests/fetch?include_metrics=true',json={'url':'https://github.com/example/project/pull/42'})
         self.assertEqual(r.status_code,200)

@@ -5,11 +5,13 @@ import { fetchReviewHistory } from '../api/reviewHistory'
 import EmptyState from '../components/EmptyState'
 import ReviewTimestamp from '../components/ReviewTimestamp'
 import useHistoryResource from '../hooks/useHistoryResource'
+import { useAuth } from '../auth/AuthContext'
 import PageHeader from '../components/PageHeader'
 
 const providerLabel = (provider: string) => provider === 'Gemini' ? 'Google Gemini' : provider === 'Anthropic' || provider === 'Claude' ? 'Claude (Anthropic)' : provider
 
 export default function ReviewHistoryPage() {
+  const { isAdmin } = useAuth()
   const [search, setSearch] = useSearchParams()
   const parsed = Number(search.get('offset') || '0')
   const offset = Number.isSafeInteger(parsed) && parsed >= 0 && parsed <= 100000 ? parsed : 0
@@ -25,8 +27,8 @@ export default function ReviewHistoryPage() {
     {state.status === 'ready' && <>
       {state.data.items.length === 0 ? (offset === 0
         ? <EmptyState icon="history" title="No saved reviews yet"
-          description="Your completed AI reviews will appear here."
-          actionLabel="Explore a pull request" actionTo="/reviews/new" />
+          description={isAdmin ? 'Your completed AI reviews will appear here.' : 'Reviews saved to your account will appear here.'}
+          actionLabel={isAdmin ? 'Explore a pull request' : undefined} actionTo={isAdmin ? '/reviews/new' : undefined} />
         : <div className="panel"><h3>No reviews on this page</h3><p>The available history may have changed.</p>
           <Link className="text-link" to="/reviews/history">Return to the first page</Link></div>)
         : <><p className="list-summary" role="status">Showing {offset + 1}–{offset + state.data.items.length} of {state.data.total} saved reviews · newest first</p>

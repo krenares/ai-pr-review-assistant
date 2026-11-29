@@ -1,4 +1,5 @@
 import { apiBaseUrl } from './config'
+import { apiFetch } from './http'
 import type { ReviewProvider } from './reviews'
 
 export interface ModelOption {
@@ -29,7 +30,7 @@ const record = (v: unknown): v is Record<string, unknown> => typeof v === 'objec
 const modelId = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9._:/-]{1,512}$/.test(v)
 export async function fetchModelCatalog(provider: ReviewProvider, signal: AbortSignal): Promise<ModelCatalog> {
   try {
-    const response = await fetch(apiBaseUrl + '/api/models?provider=' + provider, {
+    const response = await apiFetch(apiBaseUrl + '/api/models?provider=' + provider, {
       method: 'GET', headers: { Accept: 'application/json' }, redirect: 'error',
       signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
     })

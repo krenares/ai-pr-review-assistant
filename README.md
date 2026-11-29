@@ -2,6 +2,10 @@
 
 A master's capstone project exploring how AI-assisted pull request reviews and static analysis can help developers improve code quality. The planned assistant will retrieve pull request information from GitHub, analyze proposed code changes, and present actionable review feedback through a web interface.
 
+## Authentication and private review history
+
+Accounts use PostgreSQL-backed server sessions (Argon2id passwords, HttpOnly cookies, CSRF tokens, persistent sign-in throttling). Registration requires administrator approval; AI reviews, static scans, GitHub fetching and comments are administrator-only; every saved review and scan is private to its owner. Migrations `0005`/`0006` and the one-time `python -m auth_cli bootstrap-admin` transfer are tested on isolated databases but **not yet applied** to the local database: until the approved cutover, the API fails closed and sign-in reports that the migration is pending. See [authentication design and cutover runbook](docs/authentication.md).
+
 ## Combined Software Quality Assessment (Step 13.4)
 
 Open **Combined Quality Assessment** from AI Comparison, or visit `/quality-assessment`. Enter `owner/repo` and a positive PR number, then select **Load Saved Assessment**. A successful AI Comparison can prefill this form, but it still waits for an explicit action. The page makes only `GET /api/quality-assessment?repository=owner/repo&pr_number=1`; it never retrieves GitHub code, runs Semgrep, calls an AI provider or saves a report.

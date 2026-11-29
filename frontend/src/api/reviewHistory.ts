@@ -1,4 +1,5 @@
 import { apiBaseUrl } from './config'
+import { apiFetch } from './http'
 
 export interface ReviewSummary {
   id: string
@@ -77,7 +78,7 @@ export class HistoryRequestError extends Error {
 
 async function read(path: string, signal: AbortSignal): Promise<unknown> {
   try {
-    const response = await fetch(`${apiBaseUrl}${path}`, {
+    const response = await apiFetch(`${apiBaseUrl}${path}`, {
       method: 'GET', headers: { Accept: 'application/json' },
       signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]), redirect: 'error',
     })

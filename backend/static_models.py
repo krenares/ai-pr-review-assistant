@@ -24,8 +24,10 @@ class StaticAnalysisRun(Base):
         CheckConstraint('length(trim(pr_url)) > 0 AND length(trim(repository_owner)) > 0 AND length(trim(repository_name)) > 0 AND length(trim(head_repository)) > 0 AND length(trim(engine)) > 0 AND length(trim(engine_version)) > 0 AND length(trim(rules_version)) > 0', name='identity'),
         Index('ix_static_runs_repository_pr', 'repository_owner', 'repository_name', 'pr_number'),
         Index('ix_static_runs_created_id', 'created_at', 'id'),
+        Index('ix_static_runs_user_created', 'user_id', 'created_at', 'id'),
     )
     id: Mapped[UUID] = uuid_column()
+    user_id: Mapped[UUID] = mapped_column(ForeignKey('users.id', ondelete='RESTRICT'))
     pr_url: Mapped[str] = mapped_column(String(2048))
     repository_owner: Mapped[str] = mapped_column(String(100))
     repository_name: Mapped[str] = mapped_column(String(100))

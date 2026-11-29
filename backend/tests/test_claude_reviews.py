@@ -24,6 +24,8 @@ from models import Finding, Review, ReviewedFile
 from review_common import AnalysisError, AnalysisGuard, INSTRUCTIONS, prepare_input
 from review_persistence_service import ReviewPersistenceService
 from test_review_persistence import storage_fixture, pull_request, result, URL
+from auth_support import sign_in
+from auth_support import Owned
 
 
 FINDING = dict(file_path='app.py', severity='High', category='Bug', title='Synthetic defect',
@@ -171,7 +173,7 @@ class ClaudePersistenceTests(unittest.TestCase):
             def sessions():
                 with Session(bind=connection,join_transaction_mode='rollback_only') as session:
                     yield session
-            store=ReviewPersistenceService(sessions)
+            store=Owned(ReviewPersistenceService(sessions))
             try:
                 for findings in (True,False):
                     review=result(findings=findings).model_copy(update={'model':'claude-haiku-5-5'})
@@ -195,14 +197,13 @@ class ClaudePersistenceTests(unittest.TestCase):
             self.store.save(URL,pull_request(),invalid,provider='Anthropic')
         self.assertEqual(self.store.list().total,0)
 
-    def test_migration_is_required_only_for_claude(self):
-        self.store.check_ready()
-        with self.assertRaises(DatabaseError):
-            self.store.check_ready('Anthropic')
-        with self.engine.begin() as connection:
-            connection.execute(text("UPDATE alembic_version SET version_num='0002_anthropic_provider'"))
-        self.store.check_ready('Anthropic')
-        self.store.check_ready()
+    def test_ownership_migration_is_required_for_every_provider(self):
+        for provider in ('OpenAI','Anthropic','Gemini'):self.store.check_ready(provider)
+        for version in ('0001_initial_schema','0002_anthropic_provider','0004_review_model_selection','0005_auth_and_ownership'):
+            with self.engine.begin() as connection:
+                connection.execute(text('UPDATE alembic_version SET version_num=:v'),{'v':version})
+            for provider in ('OpenAI','Anthropic'):
+                with self.assertRaises(DatabaseError):self.store.check_ready(provider)
 
     def test_migration_sql_preserves_existing_provider_values(self):
         buffer=StringIO()
@@ -218,8 +219,6 @@ class ClaudePersistenceTests(unittest.TestCase):
 class ClaudeEndpointTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.engine,self.store=storage_fixture(self)
-        with self.engine.begin() as connection:
-            connection.execute(text("UPDATE alembic_version SET version_num='0002_anthropic_provider'"))
         main.app.dependency_overrides[main.get_review_store]=lambda:self.store
         self.addCleanup(main.app.dependency_overrides.pop,main.get_review_store,None)
         for manager in (patch.dict(os.environ,{'ANTHROPIC_ANALYSIS_ENABLED':'true','ANTHROPIC_API_KEY':'mock-only-never-real','OPENAI_ANALYSIS_ENABLED':'true','OPENAI_API_KEY':'mock-only-never-real'}),
@@ -235,6 +234,7 @@ class ClaudeEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.openai=patch('main.OpenAIReviewService.analyze',new_callable=AsyncMock,return_value=result())
         self.openai_mock=self.openai.start()
         self.addCleanup(self.openai.stop)
+        sign_in(self)
         self.client=httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app),base_url='http://test')
 
     async def asyncTearDown(self):

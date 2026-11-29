@@ -17,12 +17,14 @@ from quality_service import QualityAssessmentService
 from static_models import StaticAnalysisRun, StaticAnalyzedFile, StaticFindingRecord
 from test_review_comparison import seed, WHEN
 from test_static_persistence import storage, scan_result
+from auth_support import sign_in
+from auth_support import OWNER, Owned, seed_user
 
 
 def seed_static(engine, *, identifier=100, owner='Example', repository='Project', number=1,
                 created_at=WHEN, status='completed', findings=True):
     result = scan_result(findings=findings)
-    row = StaticAnalysisRun(id=UUID(int=identifier), pr_url=f'https://github.com/{owner}/{repository}/pull/{number}',
+    row = StaticAnalysisRun(user_id=OWNER, id=UUID(int=identifier), pr_url=f'https://github.com/{owner}/{repository}/pull/{number}',
         repository_owner=owner, repository_name=repository, pr_number=number, head_repository=result.head_repository,
         head_sha=result.head_sha, base_sha=result.base_sha, baseline_sha=result.baseline_sha, baseline_status=result.baseline_status,
         engine=result.engine, engine_version=result.engine_version, rules_version=result.rules_version, rules_sha256=result.rules_sha256,
@@ -38,7 +40,7 @@ def seed_static(engine, *, identifier=100, owner='Example', repository='Project'
 class QualityServiceTests(unittest.TestCase):
     def setUp(self):
         self.engine, _ = storage(self)
-        self.service = QualityAssessmentService()
+        self.service = Owned(QualityAssessmentService())
         self.query = ComparisonQuery(repository='example/project', pr_number=1)
 
     def test_all_sources_preserve_order_identifiers_metadata_and_provenance(self):
@@ -139,6 +141,7 @@ class QualityAPITests(unittest.IsolatedAsyncioTestCase):
             forbidden = [stack.enter_context(patch(target, new_callable=AsyncMock, side_effect=AssertionError('No upstream calls')))
                 for target in ('main.GitHubService.fetch', 'main.OpenAIReviewService.analyze', 'main.ClaudeReviewService.analyze',
                     'main.GeminiReviewService.analyze', 'static_service.StaticAnalysisService.analyze')]
+            sign_in(self)
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url='http://test') as client:
                 response = await client.get('/api/quality-assessment?repository=Example%2FProject&pr_number=1')
                 self.assertEqual(response.status_code, 200)
@@ -148,6 +151,7 @@ class QualityAPITests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(s.lstrip().upper().startswith('SELECT') for s in statements))
 
     async def test_empty_response_is_success_and_parameters_validate_before_database_access(self):
+        sign_in(self)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url='http://test') as client:
             response = await client.get('/api/quality-assessment?repository=example/project&pr_number=1')
             self.assertEqual(response.status_code, 200); self.assertEqual(response.json()['status'], 'empty')
@@ -159,6 +163,7 @@ class QualityAPITests(unittest.IsolatedAsyncioTestCase):
     async def test_database_failure_is_sanitized_and_never_masked_as_missing(self):
         for target in ('quality_service.ReviewRepository.latest_completed_for_pr', 'quality_service.StaticAnalysisRepository.latest_completed_for_pr'):
             with patch(target, side_effect=OperationalError('private-query', {}, Exception('private-diagnostic'))):
+                sign_in(self)
                 async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url='http://test') as client:
                     response = await client.get('/api/quality-assessment?repository=example/project&pr_number=1')
                     self.assertEqual(response.status_code, 503)

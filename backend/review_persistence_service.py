@@ -17,6 +17,7 @@ from review_schemas import AnalysisResponse
 from schemas import PullRequestResponse, parse_pull_request_url
 
 
+OWNERSHIP_REVISION = '0006_require_ownership'
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
@@ -50,14 +51,15 @@ class ReviewPersistenceService:
         with self.sessions() as session:
             verify_database_target(session.connection())
             revision = session.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
-            if revision not in {'0001_initial_schema', '0002_anthropic_provider', '0003_static_analysis', '0004_review_model_selection'} or (provider == 'Anthropic' and revision not in {'0002_anthropic_provider', '0003_static_analysis', '0004_review_model_selection'}):
+            # Ownership must be enforced before any new review can be saved.
+            if revision != OWNERSHIP_REVISION:
                 raise DatabaseError("The review database requires the expected migration.")
             if require_model_identity:
                 session.execute(select(Review.requested_model_value).limit(0))
             for model in (Review, Finding, ReviewedFile):
                 session.execute(select(model).limit(0))
 
-    def save(self, pr_url: str, pr: PullRequestResponse, result: AnalysisResponse, *, provider: Literal['OpenAI', 'Anthropic', 'Gemini'] = 'OpenAI', requested_model_identifier: str | None = None) -> UUID:
+    def save(self, pr_url: str, pr: PullRequestResponse, result: AnalysisResponse, *, user_id: UUID, provider: Literal['OpenAI', 'Anthropic', 'Gemini'] = 'OpenAI', requested_model_identifier: str | None = None) -> UUID:
         if provider not in {'OpenAI', 'Anthropic', 'Gemini'}:
             raise ValueError('Unsupported review provider.')
         if requested_model_identifier is not None and (not requested_model_identifier.strip() or len(requested_model_identifier) > 100):
@@ -80,7 +82,7 @@ class ReviewPersistenceService:
                 skip_reason=None if path in analyzed else skipped[path],
             ))
         review = Review(
-            pr_url=canonical_url, repository_owner=owner, repository_name=repository,
+            user_id=user_id, pr_url=canonical_url, repository_owner=owner, repository_name=repository,
             pr_number=pr.number, provider=provider, model_identifier=result.model, requested_model_value=requested_model_identifier,
             summary=result.summary, status="completed",
             input_tokens=result.usage.input_tokens if result.usage else None,
@@ -102,17 +104,17 @@ class ReviewPersistenceService:
             session.commit()
         return review_id
 
-    def get(self, review_id: UUID) -> StoredReview | None:
+    def get(self, review_id: UUID, *, user_id: UUID) -> StoredReview | None:
         with self.sessions() as session:
-            review = ReviewRepository(session).get(review_id)
+            review = ReviewRepository(session).get(review_id, user_id=user_id)
             return StoredReview.model_validate(review) if review else None
 
-    def list(self, *, limit: int = 20, offset: int = 0) -> ReviewPage:
+    def list(self, *, user_id: UUID, limit: int = 20, offset: int = 0) -> ReviewPage:
         if not 1 <= limit <= 100 or not 0 <= offset <= 100000:
             raise ValueError("Use limit 1–100 and offset 0–100000.")
         with self.sessions() as session:
             repository = ReviewRepository(session)
-            reviews, total = repository.list(limit=limit, offset=offset)
+            reviews, total = repository.list(user_id=user_id, limit=limit, offset=offset)
             counts = repository.finding_counts([item.id for item in reviews])
             return ReviewPage(items=[ReviewListItem(
                 **ReviewSummary.model_validate(item).model_dump(), finding_count=counts[item.id],

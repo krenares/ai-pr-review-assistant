@@ -25,6 +25,8 @@ from review_common import AnalysisError, AnalysisGuard
 from review_comparison_service import ReviewComparisonService
 from test_review_persistence import storage_fixture, result, pull_request, URL
 from database import DatabaseError
+from auth_support import sign_in
+from auth_support import Owned
 
 MODELS={'openai':'gpt-6.2-sol','claude':'claude-opus-5','gemini':'gemini-3.8-flash'}
 def metadata(provider, models):
@@ -139,7 +141,6 @@ class SelectionEndpointTests(unittest.IsolatedAsyncioTestCase):
                         patch('main.analysis_guard',AnalysisGuard(cooldown_seconds=0)),
                         patch('main.GitHubService.fetch',new_callable=AsyncMock,return_value=pull_request())]:
             manager.start();self.addCleanup(manager.stop)
-        with self.engine.begin() as c:c.execute(text("UPDATE alembic_version SET version_num='0004_review_model_selection'"))
         self.catalog=ModelCatalog(httpx.MockTransport(lambda request:httpx.Response(200,json=metadata(
             'gemini' if request.url.host=='generativelanguage.googleapis.com' else 'claude' if request.url.host=='api.anthropic.com' else 'openai',
             ['gpt-6-luna','gpt-6.2-sol','claude-haiku-5-5','claude-opus-5','gemini-3.6-flash','gemini-3.8-flash']))))
@@ -147,6 +148,7 @@ class SelectionEndpointTests(unittest.IsolatedAsyncioTestCase):
         main.app.dependency_overrides[main.get_model_catalog]=lambda:self.catalog
         self.addCleanup(main.app.dependency_overrides.pop,main.get_review_store,None)
         self.addCleanup(main.app.dependency_overrides.pop,main.get_model_catalog,None)
+        sign_in(self)
         self.client=httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app),base_url='http://test')
     async def asyncTearDown(self):await self.client.aclose()
     async def test_model_catalog_get_never_generates(self):
@@ -187,7 +189,7 @@ class SelectionEndpointTests(unittest.IsolatedAsyncioTestCase):
         page=await self.client.get('/api/reviews');self.assertEqual(page.status_code,200)
         self.assertIsNone(page.json()['items'][0]['requested_model_identifier'])
         self.assertEqual((await self.client.get('/api/reviews/'+str(rid))).status_code,200)
-        compared=ReviewComparisonService(self.store.sessions).compare(__import__('comparison_schemas').ComparisonQuery(repository='example/project',pr_number=42))
+        compared=Owned(ReviewComparisonService(self.store.sessions)).compare(__import__('comparison_schemas').ComparisonQuery(repository='example/project',pr_number=42))
         self.assertIsNone(compared.providers[0].review.requested_model_identifier)
         with patch('main.OpenAIReviewService.analyze',new_callable=AsyncMock) as generate:
             response=await self.client.post('/api/reviews/analyze',json={'url':URL,'model':'gpt-6.2-sol'})
@@ -266,6 +268,7 @@ class AdditionalSelectionGuards(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(calls),1)
     async def test_unapproved_model_rejected_even_while_live_analysis_disabled(self):
         with patch.dict(os.environ,{'OPENAI_ANALYSIS_ENABLED':'false'}):
+            sign_in(self)
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app),base_url='http://test') as client:
                 response=await client.post('/api/reviews/analyze',json={'url':URL,'model':'unapproved-model'})
                 self.assertEqual(response.status_code,422)
@@ -462,6 +465,7 @@ class CatalogVisibilityPolicyTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_crafted_excluded_request_rejected_before_discovery_or_generation(self):
         with patch.dict(os.environ,{'OPENAI_ANALYSIS_ENABLED':'false'}),patch('main.OpenAIReviewService.analyze',new_callable=AsyncMock) as generate:
+            sign_in(self)
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app),base_url='http://test') as client:
                 response=await client.post('/api/reviews/analyze',json={'url':URL,'model':'gpt-4.1'})
         self.assertEqual(response.status_code,422);generate.assert_not_awaited()

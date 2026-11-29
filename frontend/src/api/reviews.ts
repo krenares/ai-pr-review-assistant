@@ -1,4 +1,5 @@
 import { apiBaseUrl } from './config'
+import { apiFetch } from './http'
 import { savedReviewPath } from './reviewHistory'
 
 export interface ReviewFinding {
@@ -50,7 +51,7 @@ export async function analyzePullRequest(url: string, signal: AbortSignal, provi
   }
   let response: Response
   try {
-    response = await fetch(`${apiBaseUrl}/api/reviews/analyze`, {
+    response = await apiFetch(`${apiBaseUrl}/api/reviews/analyze`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url, provider, ...(model !== undefined ? { model } : {}) }), signal,
     })
