@@ -28,7 +28,11 @@ SPECS=(
         historical_guard='2b9af5b806aa10915e023cf2c4631c5b5015012152f7e618491819f50ed9e91d'),
     CampaignSpec('demo-review-campaign-v2',PRIVATE_ROOT/'demo-review-campaign-v2/plan.json',
         '3484c243075fcc66e86b8c2690efd90011e32bbfaf56aacad534526ff2987d60',13,'0.177','0.20',
-        ('demo-review-campaign-v1',),True),
+        ('demo-review-campaign-v1',),False,
+        historical_guard='ce0c4aa04ef24ef0578f5f3f49bfe721b4949849959db50e5d46c58ee760f57f'),
+    CampaignSpec('demo-review-campaign-v3',PRIVATE_ROOT/'demo-review-campaign-v3/plan.json',
+        'b9b913d27e79e56d4fd760bd77ee53b20f2a40c567c6d1a32ef66c13e00f007e',11,'0.169','0.20',
+        ('demo-review-campaign-v1','demo-review-campaign-v2'),True),
 )
 
 def spec_for(path):
@@ -150,16 +154,26 @@ class Coordinator:
             yield
         finally:fcntl.flock(fd,fcntl.LOCK_UN);os.close(fd)
     def previous(self):
-        from .core import require,canonical,digest
+        from .core import require,canonical,digest,Plan
         if self.spec is None:return {},set()
         parent=self.plan.directory.parent
         require(all(not p.name.startswith('demo-review-campaign-') or (not p.is_symlink() and any(s.plan_path.parent.name==p.name and s.plan_path.parent.resolve()==p.resolve() for s in SPECS)) for p in parent.iterdir()),code='CAMPAIGN_REGISTRY')
         summaries={};consumed=set()
         for name in self.spec.predecessors:
             previous=by_id(name);state=history(previous)
-            origin=self.plan.data['origin']
-            require(origin['campaign_id']==name and origin['evidence_inventory_sha256']==state['inventory_sha256'] and origin['terminal_event_sha256']==state['terminal_hash'] and state['halted'],code='CAMPAIGN_HISTORY')
-            require(state['consumed_slots']==3 and state['held_usd']=='0.085',code='CAMPAIGN_HISTORY')
+            if self.plan.campaign_id == 'demo-review-campaign-v3':
+                origin=self.plan.data['origins'][name]
+                require(origin['plan_sha256']==state['plan_sha256'] and origin['historical_guard_sha256']==previous.historical_guard,code='CAMPAIGN_HISTORY')
+                consumed_ids=[s['request_id'] for s in Plan(previous.plan_path).slots if s['request_id'] in state['stages']]
+                require(origin['consumed_request_ids']==consumed_ids,code='CAMPAIGN_HISTORY')
+                expected=(3,'0.085') if name=='demo-review-campaign-v1' else (2,'0.008')
+                require((state['consumed_slots'],state['held_usd'])==expected,code='CAMPAIGN_HISTORY')
+                require((origin['consumed_slots'],origin['held_usd'])==expected,code='CAMPAIGN_HISTORY')
+            else:
+                origin=self.plan.data['origin']
+                require(origin['campaign_id']==name,code='CAMPAIGN_HISTORY')
+                require(state['consumed_slots']==3 and state['held_usd']=='0.085',code='CAMPAIGN_HISTORY')
+            require(origin['evidence_inventory_sha256']==state['inventory_sha256'] and origin['terminal_event_sha256']==state['terminal_hash'] and state['halted'],code='CAMPAIGN_HISTORY')
             summaries[name]={k:state[k] for k in ['inventory_sha256','terminal_hash','plan_sha256']}
             summaries[name]['identities']=sorted(state['identities']);consumed.update(state['identities'])
         return summaries,consumed
@@ -172,3 +186,24 @@ class Coordinator:
         if self.spec is None:return
         self.plan.unchanged();_,consumed=self.previous()
         require(identity(slot) not in consumed,code='CROSS_CAMPAIGN_DUPLICATE')
+
+
+def validate_third(plan):
+    """Exactly original slots 06–16; separate sealed location policy and budget."""
+    from .core import Plan, require, money
+    from .result_policy import LOCATION_POLICY, binding
+    original=Plan(by_id('demo-review-campaign-v1').plan_path)
+    d=plan.data
+    require(d['campaign_id']=='demo-review-campaign-v3' and d['schema_version']=='demo-campaign-planning-2.0' and d['kind']=='planning_only' and d['status']=='prepared_not_executable' and d['execution_authorized'] is False,code='CAMPAIGN_REGISTRY')
+    require(d['result_policy']==LOCATION_POLICY,code='CAMPAIGN_REGISTRY')
+    require(d['requests']==original.slots[5:] and d['cases']==[c for c in original.data['cases'] if c['pr_number']>=18],code='CAMPAIGN_REGISTRY')
+    expected={**original.limits,'max_requests':11,'requests_by_provider':{'openai':3,'claude':3,'gemini':5},'campaign_ceiling_usd':'0.20'}
+    require(d['limits']==expected and d['pricing']==original.data['pricing'] and d['sdk_versions']==original.data['sdk_versions'],code='CAMPAIGN_REGISTRY')
+    require(d['totals']=={'proposed_reservation_holds_usd':'0.169','proposed_campaign_ceiling_usd':'0.20'},code='CAMPAIGN_REGISTRY')
+    require(set(d['origins'])==set(plan.spec.predecessors),code='CAMPAIGN_REGISTRY')
+    plan.limits=d['limits'];plan.slots=d['requests'];plan.cases={c['pr_number']:c for c in d['cases']}
+    require(set(d['result_bindings'])=={str(n) for n in plan.cases},code='INPUT_BINDING')
+    require(len({identity(s) for s in plan.slots})==11,code='CAMPAIGN_REGISTRY')
+    for slot in plan.slots:binding(plan,slot)
+    require(sum(money(s['per_request_reservation_ceiling_usd']) for s in plan.slots)==money('0.169'),code='CAMPAIGN_REGISTRY')
+    plan.result_policy=LOCATION_POLICY

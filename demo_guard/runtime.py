@@ -216,7 +216,12 @@ class Runtime:
         basis=len(payload.encode())+len(INSTRUCTIONS.encode())+len(json.dumps(ModelReview.model_json_schema()).encode())+1024
         self.pointers(slot)
         self.prepared[slot['request_id']]=(pr,payload)
-        return {**{k:case[k] for k in ['base_sha','head_sha','merge_base_sha','baseline_sha256','head_sha256','canonical_diff_sha256']},'payload_sha256':digest(payload.encode()),'patch_sha256':digest(patch.encode()),'diff_characters':len(patch),'files':1,'partial':False,'input_byte_basis':basis}
+        result = {**{k:case[k] for k in ['base_sha','head_sha','merge_base_sha','baseline_sha256','head_sha256','canonical_diff_sha256']},'payload_sha256':digest(payload.encode()),'patch_sha256':digest(patch.encode()),'diff_characters':len(patch),'files':1,'partial':False,'input_byte_basis':basis}
+        from .result_policy import enabled
+        if enabled(self.plan):
+            from review_common import changed_line_positions
+            result['result_binding']={'file_path':f['filename'],'patch_sha256':digest(patch.encode()),'changed_patch_positions':sorted(changed_line_positions(selected[0]['patch']))}
+        return result
     async def generate(self,slot,capture):
         import httpx2
         from openai_review_service import OpenAIReviewService
@@ -242,7 +247,7 @@ class Runtime:
         order=lambda row:row[:-1]+(row[-1] is None,row[-1] or 0)
         expected=sorted(((f['file_path'],f['severity'],f['category'],f['title'],f['explanation'],f['recommended_fix'],source_line_number(pr.files[0].patch,f['diff_line'])) for f in analysis['findings']),key=order)
         actual=sorted(((f.file_path,f.severity,f.category,f.title,f.explanation,f.recommendation,f.line_number) for f in saved.findings),key=order)
-        return saved.id==UUID(review_id) and saved.input_tokens==analysis['usage']['input_tokens'] and saved.output_tokens==analysis['usage']['output_tokens'] and saved.files_analyzed==1 and saved.diff_characters_analyzed==slot['diff_characters'] and expected==actual and len(saved.reviewed_files)==1 and saved.reviewed_files[0].analyzed and saved.reviewed_files[0].file_path==pr.files[0].filename and saved.status=='completed' and not saved.is_partial
+        return saved.id==UUID(review_id) and saved.input_tokens==analysis['usage']['input_tokens'] and saved.output_tokens==analysis['usage']['output_tokens'] and saved.files_analyzed==1 and saved.diff_characters_analyzed==slot['diff_characters'] and expected==actual and len(saved.reviewed_files)==1 and saved.reviewed_files[0].analyzed and saved.reviewed_files[0].file_path==pr.files[0].filename and saved.status=='completed' and saved.is_partial == analysis['coverage']['partial']
     async def close_disabled(self):
         # Never enable flags. Clearing per-object opt-in plus finally verification
         # avoids a crash leaving an enabled HTTP worker (none is launched).

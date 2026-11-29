@@ -26,6 +26,8 @@ def evidence(plan,slot,value):
     require(all(value.get(k)==slot[k] for k in keys),'Request revision/payload drift',code='INPUT_BINDING')
     require(all(value.get(k)==case[k] for k in ['merge_base_sha','baseline_sha256','head_sha256','canonical_diff_sha256']),'Source or canonical diff drift',code='INPUT_BINDING')
     require(value.get('diff_characters')==slot['diff_characters'] and value.get('files')==1 and value.get('partial') is False,'Incomplete input',code='INPUT_COVERAGE')
+    from .result_policy import enabled, binding
+    if enabled(plan):require(value.get('result_binding')==binding(plan,slot), 'Verified input location binding changed', code='INPUT_BINDING')
     require(type(value.get('input_byte_basis')) is int and value['input_byte_basis']<=10000,'Input bound unavailable',code='INPUT_LIMIT')
 
 
@@ -36,7 +38,9 @@ def result_valid(plan,slot,analysis,observed):
     sys.path.insert(0,str(ROOT/'backend'))
     from review_schemas import AnalysisResponse
     from review_common import SENSITIVE_CONTENT
-    try:r=AnalysisResponse.model_validate(analysis)
+    from .result_policy import enabled, raw_schema, validate
+    if enabled(plan):raw_schema(analysis)
+    try:r=AnalysisResponse.model_validate(analysis, strict=enabled(plan))
     except Exception:raise SafetyError('Invalid structured result',code='RESULT_SCHEMA') from None
     def sensitive(value):
         # Scan unescaped fields too: JSON serialization escapes double quotes.
@@ -47,8 +51,10 @@ def result_valid(plan,slot,analysis,observed):
     require(not SENSITIVE_CONTENT.search(r.model_dump_json()) and not sensitive(r.model_dump()),'Sensitive output withheld',code='RESULT_SENSITIVE')
     require(r.model==slot['model'],'Unexpected normalized model',code='MODEL_IDENTITY')
     require(r.repository=='krenares/ai-pr-review-test-cases' and r.number==slot['pr_number'],'Result identity mismatch',code='RESULT_IDENTITY')
-    require(not r.coverage.warnings,'Coverage warnings',code='FINDING_LOCATION' if 'An unreliable diff line reference was removed.' in r.coverage.warnings else 'COVERAGE_WARNINGS')
-    require(not r.coverage.partial and not r.coverage.skipped_files and r.coverage.files_not_retrieved==0 and r.coverage.total_files==1 and len(r.coverage.analyzed_files)==1,'Incomplete analysis',code='COVERAGE_INCOMPLETE')
+    if enabled(plan):validate(plan,slot,r,observed)
+    else:
+        require(not r.coverage.warnings,'Coverage warnings',code='FINDING_LOCATION' if 'An unreliable diff line reference was removed.' in r.coverage.warnings else 'COVERAGE_WARNINGS')
+        require(not r.coverage.partial and not r.coverage.skipped_files and r.coverage.files_not_retrieved==0 and r.coverage.total_files==1 and len(r.coverage.analyzed_files)==1,'Incomplete analysis',code='COVERAGE_INCOMPLETE')
     require(r.coverage.diff_characters==slot['diff_characters'],code='DIFF_COVERAGE')
     require(all(f.file_path in r.coverage.analyzed_files for f in r.findings),code='FINDING_LOCATION')
     require(isinstance(observed.get('usage'),dict),'Usage unavailable',code='USAGE_UNAVAILABLE')

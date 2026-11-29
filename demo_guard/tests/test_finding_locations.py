@@ -24,17 +24,18 @@ from demo_guard.runner import result_valid
 
 
 class FindingLocationContracts(unittest.IsolatedAsyncioTestCase):
-    async def normalized(self, provider, position):
+    async def normalized(self, provider, position, file_path='app.py'):
         model, service, settings, response = {
             'openai': ('gpt-6-luna', OpenAIReviewService, ReviewSettings, provider_response),
             'claude': ('claude-haiku-5-5', ClaudeReviewService, ClaudeSettings, claude_response),
             'gemini': ('gemini-3.6-flash', GeminiReviewService, GeminiSettings, gemini_response),
         }[provider]
-        finding = FINDING | {'diff_line': position}
+        finding = FINDING | {'diff_line': position, 'file_path': file_path}
         body = response(findings=[finding])
         if provider == 'gemini':
             body['modelVersion'] = model
         pr = pull_request()
+        pr.files[0].filename = file_path
         pr.repository = 'krenares/ai-pr-review-test-cases'
         pr.number = 18
         calls = []

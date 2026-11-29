@@ -22,7 +22,7 @@ def main():
         if not args.execute:
             j=Journal(p)
             result={'mode':'dry-run','plan_path':str(p.path),'ledger_directory':str(p.directory/'execution'),'plan_sha256':p.hash,'guard_sha256':fingerprint(),'sdk_versions':versions(),
-                'pricing_sha256':digest(canonical(p.data['pricing']['models'])),'campaign_id':p.campaign_id,'requests':p.maximum,'maximum_usd':p.ceiling,
+                'pricing_sha256':digest(canonical(p.data['pricing']['models'])),'campaign_id':p.campaign_id,'result_policy':p.result_policy,'requests':p.maximum,'maximum_usd':p.ceiling,
                 'reserved_request_ceilings_usd':p.holds,'provider_requests':0,'new_reservations':0,'enabled_flags':0}
             if p.spec and p.spec.predecessors:
                 result['ordered_requests_sha256']=digest(canonical(p.slots))

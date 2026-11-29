@@ -89,7 +89,7 @@ class Plan:
         require(seal.read_text().split()==[self.hash,self.path.name],'Plan seal mismatch')
         from .campaigns import spec_for,validate_second
         self.spec=spec_for(self.path)
-        self.campaign_id=self.data['campaign_id']
+        self.campaign_id=self.data['campaign_id'];self.result_policy='strict-v1'
         self.maximum=self.spec.maximum if self.spec else 16
         self.ceiling=self.spec.ceiling if self.spec else '0.30'
         self.holds=self.spec.holds if self.spec else '0.262'
@@ -98,7 +98,11 @@ class Plan:
             require(self.maximum==self.data['limits']['max_requests'] and self.ceiling==self.data['limits']['campaign_ceiling_usd'],code='CAMPAIGN_REGISTRY')
             require(money(self.holds)==sum(money(v['per_request_reservation_ceiling_usd']) for v in self.data['requests']),code='CAMPAIGN_REGISTRY')
         if self.spec and self.spec.predecessors:
-            validate_second(self);return
+            if self.campaign_id == 'demo-review-campaign-v3':
+                from .campaigns import validate_third
+                validate_third(self)
+            else:validate_second(self)
+            return
         d=self.data;require(d['campaign_id']==CAMPAIGN and d['schema_version']=='1.0')
         require(d['status']=='prepared_not_executable' and d['execution_authorized'] is False)
         self.limits=d['limits'];require(self.limits==dict(max_requests=16,requests_by_provider={'openai':5,'claude':5,'gemini':6},max_files=1,max_diff_characters=3000,max_output_tokens=3000,timeout_seconds=30,max_retries=0,fallbacks=0,continuations=0,concurrency=1,cooldown_seconds=15,campaign_ceiling_usd='0.30'),'Plan limits drift')

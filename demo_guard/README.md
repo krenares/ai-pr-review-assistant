@@ -123,7 +123,7 @@ content is independently pinned by the approval's guard/dependency hash.
 Only after that approval, use the CLI's explicit `--execute --authorization` options.
 Do not run an unguarded app request, browser click, provider probe or second runner.
 Legacy backend-readiness checks remain available for historical/fixture compatibility.
-For Campaign 2, the normal backend and Vite must instead be stopped as described below;
+For any future executable successor, the normal backend and Vite must be stopped as described below;
 the guard verifies local disabled configuration and independent database/model readiness.
 The CLI uses its existing safe environment loader and never prints secret values.
 
@@ -152,12 +152,13 @@ its own credentials are outside this guard's trust boundary.
 ## Explicit multi-campaign support
 
 `campaigns.py` is a trusted, version-controlled registry, not automatic directory
-execution. It pins the exact canonical paths and sealed plan hashes for two scopes:
+execution. It pins the exact canonical paths and sealed plan hashes for three scopes:
 
 | Campaign | Requests | Planned holds | Independent ceiling | Execution capability |
 | --- | ---: | ---: | ---: | --- |
 | `demo-review-campaign-v1` | 16 original | $0.262 original | $0.30 original | Permanently read-only |
-| `demo-review-campaign-v2` | 13 original slots 04–16 | $0.177 | $0.20 proposed | Requires fresh explicit authorization |
+| `demo-review-campaign-v2` | 13 original slots 04–16 | $0.177 original | $0.20 original | Permanently read-only |
+| `demo-review-campaign-v3` | 11 original slots 06–16 | $0.169 proposed | $0.20 proposed | Requires fresh explicit authorization |
 
 The first campaign remains halted with its original states, two saved reviews,
 third unresolved observation, three consumed slots and $0.085 holds. Inspection
@@ -205,19 +206,19 @@ PYTHON_DOTENV_DISABLED=1 backend/.venv/bin/python -B -m demo_guard \
 ```
 
 Dry-run prints `ordered_requests_sha256` and `previous_campaigns_sha256` in addition
-to the ordinary plan/executable/pricing hashes. A future Campaign 2 authorization
-must be an owner-only file **inside its own `authorizations/` directory**; it must
-bind those two hashes, `campaign_id`, canonical plan and ledger paths, exact SDKs,
+to the ordinary plan/executable/pricing hashes. Historical Campaign 2 authorization records were owner-only files inside its
+`authorizations/` directory. They bound those two hashes, `campaign_id`, canonical plan and ledger paths, exact SDKs,
 pricing, `max_requests=13`, `maximum_usd="0.20"`, fresh timezone-aware approval and
-pricing timestamps, and the actual guard fingerprint. It retains all existing
-explicit approval, four-hour maximum expiry and 24-hour pricing-freshness checks.
-No such file or directory is created by implementation or dry-run.
+pricing timestamps, and the actual guard fingerprint. They retained explicit approval, four-hour
+maximum expiry and 24-hour pricing-freshness checks.
+Implementation and dry-run create no new authorization. Campaign 2 is archived;
+these historical fields do not permit new approval or execution.
 
 Only a separately authorized execution may use `--execute --campaign <exact-id>
 --authorization <private-file>`. The explicit campaign must match the registered
 plan. There is no campaign sweep, resume, retry, refund, hold transfer or general
 bypass switch. Campaign 1 authorization cannot authorize Campaign 2. New campaigns
-beyond these two need a separately reviewed registry and predecessor policy.
+beyond these three need a separately reviewed registry and predecessor policy.
 
 Tests inject synthetic registries, plans, approvals and ledgers solely in temporary
 directories and use fake persistence/mock transports. Unregistered legacy fixtures
@@ -228,7 +229,7 @@ backed up. Future execution still requires separate safety review, fresh preflig
 operator attestations and explicit spending approval.
 
 
-## Mandatory exclusive-operator procedure for Campaign 2
+## Mandatory exclusive-operator procedure for executable successors
 
 This is a prerequisite for a separately approved execution, not permission to stop
 services or execute a campaign during development/review.
@@ -308,9 +309,70 @@ incomplete input. Saved rows contain the Partial flag but not the original warni
 list or patch-side provenance, so the UI must not invent a reason for a missing
 source line or claim that files were omitted solely from that flag.
 
-The manually approved campaign contract is stricter: all Partial/warning results
-remain rejected. Presentation improvements and application persistence tests do
+The historical Campaign 1/2 contracts are stricter: all Partial/warning results
+remain rejected under their original policy. Presentation improvements and application persistence tests do
 not change `result_valid`, executable hashes, budgets or halted campaign state.
 No location-warning exception, automatic remapping, retry or recovery permission
-is introduced. Any future campaign policy change requires separate review and
+is introduced. Campaign 3 uses the separately reviewed versioned policy below and still requires
 fresh authorization; historical attempts must never be reinterpreted as accepted.
+
+
+## Campaign 3: source-bound location-only Partial results
+
+Campaign 3 is a separate sealed plan, never a resume of Campaign 1 or 2. It contains
+only original slots 06–16: 3 OpenAI, 3 Claude and 5 Gemini calls, with $0.169 in
+proposed holds under a separate proposed $0.20 ceiling. No prior funds transfer.
+Both older campaigns are registry-level read-only with their actual original guard
+hashes pinned. Historical inspection validates original authorizations at their
+historical start time, chain/receipts and source identities without applying the
+new result policy or rewriting any event. Their unresolved requests remain consumed.
+
+The plan fixes `result_policy=location-null-v1`. It seals, for each PR, the exact
+analyzed filename, GitHub patch SHA-256 and all valid changed patch positions.
+`Runtime.prepare` independently derives this proof from the verified immutable
+sources/patch and outgoing input. `evidence` requires exact proof equality before
+any reservation. Results must then match that same file and position set; changing
+both a finding and its returned coverage path cannot evade source binding.
+
+The new policy accepts a Partial result **only** when:
+
+- Input was complete and independently verified. Returned coverage has exactly
+  that one analyzed file, no skipped/unretrieved files and the exact diff size.
+- Every field passes strict schema validation without coercion or ignored extras.
+  Existing sensitive-output, exact model, native usage, arithmetic and cost checks
+  still pass. Schema-valid content remains an AI recommendation requiring human
+  verification, not an independently proven defect.
+- Every non-null finding position is a valid changed patch position. Explicit null
+  never causes remapping or source-line guessing. Valid removed-line references
+  are retained; their persisted head source line is null.
+- `partial` is true and every warning is exactly the existing normalizer warning
+  `An unreliable diff line reference was removed.` There must be at least one null
+  finding per such warning. Repeated identical warnings are allowed only within
+  that bound. Unknown/mixed warnings, unexplained Partial status, missing input,
+  empty findings with a location warning, or invalid non-null locations halt.
+
+Normal PostgreSQL persistence preserves all finding content, provider/requested/
+returned model identities and the Partial flag. Verification compares that flag to
+the validated result instead of falsely requiring a non-Partial row. Original
+warning details remain in the private validated result event; the existing database
+stores the Partial flag but not the warning list. No migration is introduced.
+
+Safe read-only preparation (no authorization, locks, reservations or execution):
+
+```
+PYTHON_DOTENV_DISABLED=1 backend/.venv/bin/python -B -m demo_guard \
+  --campaign demo-review-campaign-v3 --plan /absolute/private/demo-review-campaign-v3/plan.json --inspect
+```
+
+The dry-run reports the policy and actual hashes. A future Campaign 3 authorization must bind
+this new exact plan/executable, slots, SDK/pricing profiles and both predecessor
+inventories, with fresh expiry and exclusive-operator attestations. Campaign 1/2
+approvals cannot authorize it. All existing locks, serial execution, one-shot claims,
+per-request durable holds, 11-request maximum, zero retries/fallbacks/continuations,
+3,000 generation-token cap, 30-second timeout and cooldown remain enforced.
+
+The normal application can stay running during this read-only preparation. Paid
+execution still requires the documented exclusive-operator isolation: no normal
+API/Vite listeners or other writers. Do not stop services during preparation or
+bypass that future gate. No Campaign 3 authorization or execution is created by
+this implementation or its tests; tests use only synthetic temporary artifacts.
