@@ -54,7 +54,7 @@ test('ready dashboard shows real totals, provider counts, scope, historical mode
   assert.match(html, /historical-model/); assert.match(html, /Not recorded/); assert.match(html, /Partial coverage/)
   assert.match(html, /\/reviews\/history\/11111111-1111-4111-8111-111111111111/)
   assert.match(html, /dateTime="2026-11-23T12:00:00Z"/i)
-  assert.match(html, /Static-analysis findings and benchmark results are separate/)
+  assert.match(html, /AI review activity only\. Static-analysis findings are tracked separately/)
   assert.match(html, /not unique defects/)
 })
 

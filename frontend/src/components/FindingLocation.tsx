@@ -5,7 +5,7 @@ export default function FindingLocation({ line, kind }: { line: number | null; k
 }
 
 export function SavedPartialNotice() {
-  return <aside className="pr-warning"><strong>Partial PR analysis</strong>
+  return <aside className="notice notice--warning"><strong>Partial PR analysis</strong>
     <p>Input coverage or finding locations were incomplete or uncertain. Original warnings are not stored; this flag alone does not establish that files were omitted.</p>
   </aside>
 }

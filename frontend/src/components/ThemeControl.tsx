@@ -12,5 +12,5 @@ export default function ThemeControl() {
     try { window.localStorage.setItem('pr-review-theme', value) } catch { /* Appearance still applies for this session. */ }
   }
   useEffect(() => { if (typeof document !== 'undefined') document.documentElement.dataset.theme = theme }, [theme])
-  return <label className="theme-control"><span className="sr-only">Appearance</span><select aria-label="Appearance" value={theme} onChange={e => select(e.target.value as Theme)}><option value="system">System theme</option><option value="light">Light theme</option><option value="dark">Dark theme</option></select></label>
+  return <label className="theme-control"><span className="sr-only">Appearance</span><select aria-label="Appearance" value={theme} onChange={e => select(e.target.value as Theme)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
 }

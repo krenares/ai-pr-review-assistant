@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import PageHeader from '../components/PageHeader'
 import { Link } from 'react-router'
 import { runStaticAnalysis, staticAnalysisInput, StaticAnalysisError } from '../api/staticAnalysis'
 import type { StaticAnalysisResult } from '../api/staticAnalysis'
@@ -14,7 +15,7 @@ export function StaticAnalysisContent({ state }: { state: StaticAnalysisState })
     <p className="input-help">No AI provider is called. Please avoid duplicate scans.</p></div>
   if (state.status === 'error') return <div className="panel pr-error" role="alert"><h3>Static analysis could not be displayed</h3><p>{state.message}</p></div>
   if (state.status === 'ready') return <StaticAnalysisResults result={state.result} />
-  return <div className="panel"><h3>Ready when you are</h3><p>Choose a repository and PR to run a scan.</p></div>
+  return <div className="panel empty-panel"><h3>Ready when you are</h3><p className="muted">Choose a repository and PR to run a scan.</p></div>
 }
 
 export default function StaticAnalysisPage() {
@@ -48,9 +49,9 @@ export default function StaticAnalysisPage() {
   }
   const loading = state.status === 'loading'
   return <section className="static-analysis-page" aria-labelledby="static-analysis-title">
-    <div className="page-introduction"><h2 id="static-analysis-title">Static Analysis</h2>
-      <p>Check a public pull request with Semgrep. Revisit results in Scan History.</p>
-      <Link className="text-link" to="/static-analysis/history">Scan History</Link></div>
+    <PageHeader id="static-analysis-title" title="Static Analysis" description="Scan a public pull request with Semgrep rules. Results are saved to Scan History.">
+      <Link className="button-secondary" to="/static-analysis/history">Scan History</Link>
+    </PageHeader>
     <form className="panel comparison-form" noValidate onSubmit={submit} aria-label="Run static analysis">
       <div><label htmlFor="static-repository">Repository (owner/repo)</label>
         <input id="static-repository" value={repository} onChange={e => setRepository(e.target.value)} required maxLength={201}
@@ -58,7 +59,7 @@ export default function StaticAnalysisPage() {
       <div><label htmlFor="static-number">Pull request number</label>
         <input id="static-number" value={number} onChange={e => setNumber(e.target.value)} required maxLength={32} inputMode="numeric"
           placeholder="e.g. 1" disabled={loading} aria-invalid={validation ? true : undefined} aria-describedby="static-input-help static-validation" /></div>
-      <button type="submit" className="button-secondary" disabled={loading}>{loading ? 'Running…' : 'Run Static Analysis'}</button>
+      <button type="submit" className="button-primary" disabled={loading}>{loading ? 'Running…' : 'Run Static Analysis'}</button>
       <p id="static-input-help" className="input-help">Public repositories · trusted local rules · no AI requests.</p>
       <div id="static-validation">{validation && <p className="pr-error" role="alert">{validation}</p>}</div>
     </form>

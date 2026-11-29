@@ -1,5 +1,6 @@
 export default function ModelIdentity({ actual, requested }: { actual: string; requested?: string | null }) {
-  return <span className="model-identity">Returned: <code>{actual}</code>
-    <span className="input-help"> · Requested: {requested ? <code>{requested}</code> : 'Not recorded (historical review)'}</span>
+  return <span className="model-identity"><code>{actual}</code>
+    {requested ? requested !== actual && <span className="muted"> · requested <code>{requested}</code></span>
+      : <span className="muted"> · Requested model: Not recorded</span>}
   </span>
 }

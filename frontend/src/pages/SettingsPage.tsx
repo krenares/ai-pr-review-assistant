@@ -1,6 +1,7 @@
 import BackendStatus from '../components/BackendStatus'
 import { apiBaseUrl } from '../api/config'
 import { applicationName } from '../navigation'
+import PageHeader from '../components/PageHeader'
 
 function displayApiBaseUrl(value: string): string {
   try {
@@ -15,7 +16,7 @@ function displayApiBaseUrl(value: string): string {
 
 export default function SettingsPage() {
   return <>
-    <div className="page-introduction"><p className="eyebrow">Preferences & integrations</p><h2>Settings</h2><p>Workspace capabilities and connection details. Use the appearance selector in the header to change themes.</p></div>
+    <PageHeader id="settings-title" title="Settings" description="Integrations and connection details. Change the theme from the header." />
     <section className="panel settings-panel"><h2>{applicationName}</h2>
       <dl className="settings-list">
         <div><dt>AI providers</dt><dd>OpenAI · Anthropic Claude · Google Gemini</dd></div>

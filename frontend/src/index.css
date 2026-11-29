@@ -226,8 +226,9 @@ details p {
 .pr-error,.pr-warning {
   border:1px solid var(--border);
   border-left:3px solid var(--warning);
-  padding:14px 16px;
-  border-radius:7px;
+  padding:12px 16px;
+  border-radius:8px;
+  font-size:13px;
   background:var(--warning-bg);
   color:var(--warning);
   margin-block:16px;
@@ -247,22 +248,6 @@ details p {
   padding-left:20px;
 }
 
-.pr-explorer {
-  padding:0;
-}
-
-.pr-explorer h2 {
-  font-size:20px;
-  margin:0;
-  letter-spacing:-.5px;
-}
-
-.pr-explorer label {
-  display:block;
-  font-size:12px;
-  font-weight:600;
-  margin-bottom:8px;
-}
 
 .pr-input-row {
   display:flex;
@@ -277,59 +262,40 @@ details p {
 .pr-input-row button {
   border:0;
   border-radius:7px;
-  padding:10px 18px;
+  padding:9px 18px;
+  min-height:40px;
   background:var(--accent);
   color:var(--on-accent);
   font-weight:600;
+  white-space:nowrap;
 }
 
-:root[data-theme="dark"] .pr-input-row button {
-  color:#171326;
+.pr-input-row button:hover:enabled {
+  background:var(--accent-hover);
 }
 
 .pr-result {
-  border-top:1px solid var(--border);
-  padding-top:24px;
-  margin-top:28px;
   overflow-wrap:anywhere;
 }
 
 .pr-repository {
-  margin:18px 0 8px;
+  margin:0 0 4px;
   text-transform:none;
   letter-spacing:0;
 }
 
 .pr-title {
-  font-size:23px;
-  letter-spacing:-.6px;
+  font-size:20px;
+  letter-spacing:-.4px;
   margin:0;
 }
 
-.pr-branches {
+.pr-metadata {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px;
   font-size:12px;
-  color:var(--muted);
-}
-
-.pr-stats {
-  display:grid;
-  grid-template-columns:repeat(4,minmax(0,1fr));
-  gap:16px;
-  margin:22px 0;
-  padding:18px 0;
-  border-block:1px solid var(--border);
-}
-
-.pr-stats dt {
-  font-size:12px;
-  color:var(--muted);
-}
-
-.pr-stats dd {
-  margin:6px 0 0;
-  font-size:23px;
-  font-weight:650;
-  font-variant-numeric:tabular-nums;
 }
 
 .pr-additions {
@@ -354,7 +320,11 @@ details p {
 
 .pr-files > li {
   border-top:1px solid var(--border);
-  padding:16px 0;
+  padding:12px 0;
+}
+
+.pr-files > li:last-child {
+  padding-bottom:0;
 }
 
 .pr-file-heading {
@@ -390,8 +360,6 @@ details p {
 
 .model-select {
   display:block;
-  width:min(100%,540px);
-  margin:8px 0;
 }
 
 .model-identity {
@@ -401,9 +369,6 @@ details p {
 @media (max-width:650px) {
   .pr-input-row {
     flex-direction:column;
-  }
-  .pr-stats {
-    grid-template-columns:repeat(2,minmax(0,1fr));
   }
 }
 

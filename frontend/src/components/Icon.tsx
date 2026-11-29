@@ -10,6 +10,10 @@ const paths = {
   menu: 'M4 6h16 M4 12h16 M4 18h16',
   chevron: 'M14 6l-6 6 6 6',
   code: 'M8 7l-5 5 5 5 M16 7l5 5-5 5 M14 4l-4 16',
+  layers: 'M12 3l9 5-9 5-9-5 9-5z M3 13l9 5 9-5 M3 17.5l9 5 9-5',
+  plus: 'M12 5v14 M5 12h14',
+  refresh: 'M20 11a8 8 0 1 0-2.3 5.7 M20 4v7h-7',
+  arrow: 'M5 12h14 M13 6l6 6-6 6',
 } as const
 
 export type IconName = keyof typeof paths

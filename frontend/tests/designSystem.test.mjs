@@ -101,3 +101,30 @@ test('Semgrep separates head and baseline status and never marks skipped or miss
   const finding={file_path:'a.py',rule_id:'test.rule',severity:'High',original_severity:'WARNING',message:'Synthetic rule evidence',start_line:1,start_column:1,end_line:1,end_column:2,coverage_status:'complete_file',analysis_revision:base}
   result.baseline_findings=[finding];html=renderFrontend(View,{result});assert.equal((html.match(/review-signal--danger/g)||[]).length,1);assert.equal((html.match(/review-signal--success/g)||[]).length,1)
 })
+
+test('findings are ordered most severe first for display without dropping or reordering equal severities',async()=>{
+  const {sortBySeverity}=await loadFrontend('components/ReviewStatus.tsx')
+  const items=[{id:1,severity:'Low'},{id:2,severity:'Medium'},{id:3,severity:null},{id:4,severity:'Critical'},{id:5,severity:'Medium'},{id:6,severity:'High'}]
+  assert.deepEqual(sortBySeverity(items).map(i=>i.id),[4,6,2,5,1,3])
+  assert.deepEqual(items.map(i=>i.id),[1,2,3,4,5,6])
+})
+
+test('finding cards carry a severity tone for color coding, with unknown severities kept neutral',async()=>{
+  const {default:Card}=await loadFrontend('components/FindingCard.tsx')
+  for(const [severity,tone] of [['Critical','critical'],['High','high'],['Medium','medium'],['Low','low'],[null,'unknown'],['high','unknown']]){
+    const html=renderFrontend(()=>Card({severity,title:'T',path:'a.py',location:'Source line 1',explanation:'E'}))
+    assert.match(html,new RegExp(`class="finding-card finding-card--${tone}"`))
+  }
+})
+
+test('navigation is grouped by workflow and the shell shows one visible page title without slogans',async()=>{
+  const {navigation}=await loadFrontend('navigation.ts')
+  assert.deepEqual([...new Set(navigation.map(i=>i.group))],['Overview','Reviews','Analysis','Workspace'])
+  const {default:App}=await loadFrontend('App.tsx')
+  const html=renderFrontend(App,{},'/comparison')
+  assert.match(html,/<p class="nav-label sidebar-label">Analysis<\/p>/)
+  assert.match(html,/<p class="application-name">Analysis<\/p><h1[^>]*>AI Comparison<\/h1>/)
+  assert.match(html,/<h2 id="comparison-title" class="sr-only">AI Model Comparison<\/h2>/)
+  assert.doesNotMatch(html,/Your code\. Your decision|Better context|Thoughtful code reviews|benchmark results/)
+  assert.doesNotMatch(renderFrontend(App,{},'/reviews/new'),/topbar-new/)
+})
