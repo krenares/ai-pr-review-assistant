@@ -54,29 +54,33 @@ test('all workflow routes retain the professional shell without project-progress
   const id='00000000-0000-0000-0000-000000000001'
   for(const route of ['/dashboard','/reviews/new','/reviews/history',`/reviews/history/${id}`,'/comparison','/static-analysis','/static-analysis/history',`/static-analysis/history/${id}`,'/quality-assessment',`/reviews/history/${id}/github-comments`,'/settings']){
     const html=renderFrontend(App,{},route)
-    assert.match(html,/PR Review Assistant/);assert.match(html,/Skip to main content/);assert.match(html,/class="theme-toggle" aria-label="Appearance: System\. Switch to Light\."/)
+    assert.match(html,/PR Review Assistant/);assert.match(html,/Skip to main content/);assert.match(html,/class="theme-toggle" aria-label="Appearance: System"[^>]*aria-haspopup="menu" aria-expanded="false"/)
     assert.doesNotMatch(html,/master[’']s capstone|milestone|incremental MVP|Capstone workspace|Backend Connected|PR \/ Quality/i)
   }
   assert.doesNotMatch(renderFrontend(App,{},'/dashboard'),/Workspace connection|backend-status/)
 })
 
-test('appearance icon button cycles System, Light and Dark, persists locally and tolerates blocked or invalid storage',async()=>{
-  for(const [saved,current,next] of [['dark','dark','system'],['light','light','dark'],['untrusted-value','system','light'],[null,'system','light']]){
+test('appearance dropdown shows the current mode icon, lists every mode and persists the choice locally',async()=>{
+  const trigger=tree=>element(tree,n=>n.type==='button'&&n.props['aria-haspopup']==='menu')
+  const item=(tree,value)=>element(tree,n=>n.props?.role==='menuitemradio'&&n.props['data-theme-choice']===value)
+  for(const [saved,current,choice] of [['dark','dark','light'],['light','light','system'],['untrusted-value','system','dark'],[null,'system','light']]){
     const h=hookHarness(),writes=[],document={documentElement:{dataset:{}}}
     const {default:Theme}=await loadFrontend('components/ThemeControl.tsx',()=>assert.fail('No network'),h.hooks,{}, {document,window:{localStorage:{getItem:()=>saved,setItem:(k,v)=>writes.push([k,v])}}})
     const draw=()=>{h.reset();return Theme()};draw();let tree=draw()
-    const button=element(tree,n=>n.type==='button')
-    assert.equal(button.props['data-theme-choice'],current);assert.match(button.props['aria-label'],/^Appearance: /);assert.equal(button.props.type,'button')
-    assert.equal(element(tree,n=>n.type==='select'),null)
-    button.props.onClick();tree=draw()
-    assert.equal(document.documentElement.dataset.theme,next);assert.deepEqual(writes,[['pr-review-theme',next]])
-    assert.equal(element(tree,n=>n.type==='button').props['data-theme-choice'],next);h.unmount()
+    assert.equal(trigger(tree).props['data-theme-choice'],current);assert.equal(trigger(tree).props['aria-expanded'],false)
+    assert.equal(element(tree,n=>n.props?.role==='menu'),null);assert.equal(element(tree,n=>n.type==='select'),null)
+    trigger(tree).props.onClick();tree=draw()
+    assert.equal(trigger(tree).props['aria-expanded'],true)
+    for(const value of ['system','light','dark']) assert.equal(item(tree,value).props['aria-checked'],value===current)
+    assert.match(renderFrontend(()=>tree),/role="menu"[^>]*aria-label="Appearance"[^]*System[^]*Light[^]*Dark/)
+    item(tree,choice).props.onClick();tree=draw()
+    assert.equal(document.documentElement.dataset.theme,choice);assert.deepEqual(writes,[['pr-review-theme',choice]])
+    assert.equal(trigger(tree).props['data-theme-choice'],choice);assert.equal(element(tree,n=>n.props?.role==='menu'),null);h.unmount()
   }
   const h=hookHarness(),document={documentElement:{dataset:{}}}
   const {default:Theme}=await loadFrontend('components/ThemeControl.tsx',()=>assert.fail('No network'),h.hooks,{}, {document,window:{localStorage:{getItem:()=>{throw Error()},setItem:()=>{throw Error()}}}})
   const draw=()=>{h.reset();return Theme()};draw();let tree=draw()
-  for(const expected of ['light','dark','system']){element(tree,n=>n.type==='button').props.onClick();tree=draw();assert.equal(document.documentElement.dataset.theme,expected)}
-  h.unmount()
+  trigger(tree).props.onClick();tree=draw();item(tree,'dark').props.onClick();draw();assert.equal(document.documentElement.dataset.theme,'dark');h.unmount()
 })
 
 test('light and dark design tokens maintain readable text and severity contrast',async()=>{

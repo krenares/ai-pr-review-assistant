@@ -9,6 +9,7 @@ const paths = {
   settings: 'M4 7h16 M4 17h16 M9 4v6 M16 14v6',
   menu: 'M4 6h16 M4 12h16 M4 18h16',
   chevron: 'M14 6l-6 6 6 6',
+  chevronDown: 'M6 9l6 6 6-6',
   code: 'M8 7l-5 5 5 5 M16 7l5 5-5 5 M14 4l-4 16',
   layers: 'M12 3l9 5-9 5-9-5 9-5z M3 13l9 5 9-5 M3 17.5l9 5 9-5',
   plus: 'M12 5v14 M5 12h14',
