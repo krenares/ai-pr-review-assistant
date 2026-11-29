@@ -9,7 +9,7 @@ export default function AuthLayout({ title, subtitle, children, footer }: {
 }) {
   return <main className="auth-shell" id="main">
     <header className="auth-header">
-      <Link className="auth-brand" to="/login" aria-label="PR Review Assistant sign in">
+      <Link className="auth-brand" to="/" aria-label="PR Review Assistant home">
         <span className="brand-mark"><Icon name="code" /></span><strong>PR Review Assistant</strong>
       </Link>
       <ThemeControl />

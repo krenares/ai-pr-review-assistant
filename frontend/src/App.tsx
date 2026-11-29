@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router'
+import { Route, Routes } from 'react-router'
 import DashboardLayout from './layouts/DashboardLayout'
 import DashboardPage from './pages/DashboardPage'
 import NewReviewPage from './pages/NewReviewPage'
@@ -11,6 +11,7 @@ import StaticAnalysisPage from './pages/StaticAnalysisPage'
 import StaticHistoryPage from './pages/StaticHistoryPage'
 import StaticScanDetailPage from './pages/StaticScanDetailPage'
 import QualityAssessmentPage from './pages/QualityAssessmentPage'
+import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
 import SignupPage from './pages/SignupPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
@@ -24,11 +25,11 @@ export default function App({ initialAuth }: { initialAuth?: AuthState }) {
   return (
     <AuthProvider initial={initialAuth}>
       <Routes>
+        <Route index element={<LandingPage />} />
         <Route path="login" element={<PublicOnly><LoginPage /></PublicOnly>} />
         <Route path="signup" element={<PublicOnly><SignupPage /></PublicOnly>} />
         <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route element={<RequireAuth><DashboardLayout /></RequireAuth>}>
-          <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="reviews/new" element={<RequireAdmin><NewReviewPage /></RequireAdmin>} />
           <Route path="reviews/history" element={<ReviewHistoryPage />} />
