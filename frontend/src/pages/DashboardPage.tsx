@@ -46,7 +46,7 @@ export function DashboardOverview({ state, onRetry }: { state: DashboardState; o
         </div> : <ol className="dashboard-recent-list">{data.recent_reviews.map(review => <li key={review.id}>
           <div className="dashboard-recent-heading"><h3><Link to={`/reviews/history/${review.id}`}>
             {review.repository_owner}/{review.repository_name} <span>#{review.pr_number}</span></Link></h3>
-            <span className={`status-tag${review.status === 'completed' ? ' status-tag--success' : ' status-tag--warning'}`}>{review.status}</span></div>
+            <span className={`status-tag review-status${review.status === 'completed' ? ' status-tag--success' : ' status-tag--warning'}`}>{review.status}</span></div>
           <p className="dashboard-review-summary">{review.summary || 'No summary saved.'}</p>
           <div className="dashboard-recent-meta"><span className="provider-chip">{providerNames[review.provider === 'Claude' ? 'Anthropic' : review.provider]}</span>
             <ModelIdentity actual={review.model_identifier} requested={review.requested_model_identifier} />
@@ -78,7 +78,7 @@ export default function DashboardPage() {
   const load = useCallback((signal: AbortSignal) => fetchDashboard(signal), [])
   const { state, refresh } = useHistoryResource('dashboard', load)
   return <>
-    <PageHeader id="dashboard-title" title="Dashboard" description="Saved review activity and quick access to every workflow.">
+    <PageHeader id="dashboard-title" title="Dashboard">
       <button type="button" className="button-secondary" disabled={state.status === 'loading'} onClick={refresh}>Refresh saved data</button>
     </PageHeader>
     <div aria-busy={state.status === 'loading'}><DashboardOverview state={state} onRetry={refresh} /></div>

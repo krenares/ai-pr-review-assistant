@@ -332,6 +332,14 @@
   height:16px;
 }
 
+.button-primary,.button-secondary,.nav-item,.theme-toggle,.theme-menu-item,.text-link,.back-link,.pr-input-row button {
+  transition:background-color .12s ease,border-color .12s ease,color .12s ease,box-shadow .12s ease;
+}
+
+.button-primary:active:enabled,.button-secondary:active:enabled,a.button-primary:active,a.button-secondary:active {
+  transform:translateY(1px);
+}
+
 .button-primary {
   background:var(--accent);
   color:var(--on-accent);
@@ -837,16 +845,16 @@
   font-size:14px;
 }
 
-.dashboard-recent-heading h3 a,.history-card-heading h3 a {
+.dashboard-recent-heading h3 a {
   color:var(--text);
   text-decoration:none;
 }
 
-.dashboard-recent-heading h3 a:hover,.history-card-heading h3 a:hover {
+.dashboard-recent-heading h3 a:hover {
   color:var(--accent-text);
 }
 
-.dashboard-recent-heading h3 span,.history-card-heading h3 span {
+.dashboard-recent-heading h3 span {
   color:var(--muted);
   font-weight:500;
 }
@@ -1496,93 +1504,190 @@
   margin:4px 0 8px;
 }
 
-/* ---------- History ---------- */
-.history-card-heading,.history-pagination {
+/* ---------- Lists (review and scan history) ---------- */
+.saved-review {
+  overflow-wrap:anywhere;
+}
+
+.list-panel {
+  list-style:none;
+  margin:0;
+  padding:0;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:var(--surface);
+  box-shadow:var(--shadow);
+  overflow:hidden;
+}
+
+.list-row {
+  position:relative;
+  padding:14px 20px;
+  border-top:1px solid var(--border);
+  transition:background-color .12s ease;
+}
+
+.list-row:first-child {
+  border-top:0;
+}
+
+.list-row:hover {
+  background:var(--surface-raised);
+}
+
+.list-row-heading {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px 12px;
+}
+
+.list-row-title {
+  margin:0;
+  font-size:14px;
+  font-weight:650;
+  min-width:0;
+}
+
+.list-row-title a {
+  color:var(--text);
+  text-decoration:none;
+}
+
+.list-row-title a::after {
+  content:'';
+  position:absolute;
+  inset:0;
+}
+
+.list-row-title a:focus-visible {
+  outline:none;
+}
+
+.list-row-title a:focus-visible::after {
+  outline:3px solid var(--focus);
+  outline-offset:-3px;
+}
+
+.list-row:hover .list-row-title a {
+  color:var(--accent-text);
+}
+
+.list-row-title span {
+  color:var(--muted);
+  font-weight:500;
+}
+
+.list-row-tags {
+  display:flex;
+  gap:6px;
+}
+
+.list-row-summary {
+  margin:4px 0 8px;
+  color:var(--muted);
+  font-size:13px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  max-width:110ch;
+}
+
+.list-row-meta {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px 12px;
+  font-size:12px;
+  color:var(--muted);
+}
+
+.list-row-note {
+  margin:6px 0 0;
+  font-size:12px;
+  color:var(--warning);
+}
+
+.history-pagination {
   display:flex;
   flex-wrap:wrap;
   gap:8px 14px;
   align-items:center;
   justify-content:space-between;
+  margin:16px 0 0;
+  font-size:12px;
 }
 
-.history-list {
+/* ---------- Saved review detail ---------- */
+.detail-layout {
   display:grid;
-  gap:10px;
-  list-style:none;
-  padding:0;
-  margin:0 0 20px;
+  grid-template-columns:minmax(0,1fr) 300px;
+  gap:16px;
+  align-items:start;
 }
 
-.history-list .panel + .panel {
+.detail-main,.detail-aside {
+  display:grid;
+  gap:16px;
+  min-width:0;
+}
+
+.detail-layout .panel + .panel,.detail-layout .panel + section,.detail-layout section + .panel,.detail-main .saved-review-section {
   margin-top:0;
 }
 
-.history-card {
-  position:relative;
-  padding:16px 20px;
-  overflow-wrap:anywhere;
-  transition:border-color .15s ease;
+.detail-aside {
+  position:sticky;
+  top:84px;
 }
 
-.history-card:hover {
-  border-color:var(--accent);
+.detail-aside .panel {
+  padding:18px;
 }
 
-.history-card-heading h3 a::after {
-  content:'';
-  position:absolute;
-  inset:0;
-  border-radius:10px;
-}
-
-.history-card-heading h3 a:focus-visible {
-  outline:none;
-}
-
-.history-card-heading h3 a:focus-visible::after {
-  outline:3px solid var(--focus);
-  outline-offset:2px;
-}
-
-.saved-review {
-  overflow-wrap:anywhere;
-}
-
-.history-card-heading h3 {
-  margin:0;
-  font-size:15px;
-}
-
-.history-summary {
-  white-space:pre-wrap;
-  display:-webkit-box;
-  -webkit-line-clamp:2;
-  -webkit-box-orient:vertical;
-  overflow:hidden;
-  color:var(--muted);
+.aside-title {
+  margin:0 0 10px;
   font-size:13px;
-  margin:6px 0 10px;
 }
 
-.history-meta {
-  display:grid;
-  grid-template-columns:minmax(0,2.2fr) minmax(0,.6fr) minmax(0,1.2fr);
-  gap:12px;
+.meta-list {
   margin:0;
+  display:grid;
+  gap:10px;
 }
 
-.history-meta dt {
+.meta-list > div {
+  display:grid;
+  gap:2px;
+}
+
+.meta-list dt {
   font-size:11px;
   color:var(--muted);
 }
 
-.history-meta dd {
-  margin:3px 0 0;
-  font-size:12px;
+.meta-list dd {
+  margin:0;
+  font-size:13px;
+  overflow-wrap:anywhere;
 }
 
-.history-pagination {
-  margin:20px 0 0;
+.aside-note {
+  margin:14px 0 0;
+  padding-top:12px;
+  border-top:1px solid var(--border);
+}
+
+.file-list {
+  list-style:none;
+  margin:0;
+  padding:0;
+}
+
+.file-list > li {
+  padding:8px 0;
+  border-top:1px solid var(--border);
   font-size:12px;
 }
 
@@ -1856,8 +1961,11 @@
 }
 
 @media (max-width:1000px) {
-  .dashboard-columns {
+  .dashboard-columns,.detail-layout {
     grid-template-columns:minmax(0,1fr);
+  }
+  .detail-aside {
+    position:static;
   }
 }
 
@@ -1948,7 +2056,7 @@
   .metric-value {
     font-size:26px;
   }
-  .dashboard-workflow-grid,.comparison-form,.history-meta,.review-controls {
+  .dashboard-workflow-grid,.comparison-form,.review-controls {
     grid-template-columns:minmax(0,1fr);
   }
   .stat-row {
@@ -1986,13 +2094,13 @@
   .card-heading-actions {
     width:100%;
   }
-  .history-card {
-    padding:14px 16px;
+  .list-row {
+    padding:12px 14px;
   }
-  .history-meta {
-    grid-template-columns:repeat(2,minmax(0,1fr));
-  }
-  .history-meta > div:first-child {
-    grid-column:1 / -1;
+  .list-row-summary {
+    white-space:normal;
+    display:-webkit-box;
+    -webkit-line-clamp:2;
+    -webkit-box-orient:vertical;
   }
 }

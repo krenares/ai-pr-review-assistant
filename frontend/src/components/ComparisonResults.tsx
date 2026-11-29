@@ -54,7 +54,7 @@ export default function ComparisonResults({ data, compact = false }: { data: Com
       const slot = data.providers.find(item => item.provider === provider)!
       return <article className={`panel comparison-card${slot.status === 'available' ? '' : ' comparison-card--missing'}`} key={provider} aria-labelledby={`provider-${provider}`}>
         <div className="card-heading"><h3 id={`provider-${provider}`}>{providerNames[provider]}</h3>
-          {slot.status === 'available' ? <span className="status-tag status-tag--success">{slot.review.status}</span> : <span className="status-tag">No saved review</span>}</div>
+          {slot.status === 'available' ? <span className="status-tag review-status status-tag--success">{slot.review.status}</span> : <span className="status-tag">No saved review</span>}</div>
         {slot.status === 'available' ? <SavedComparison review={slot.review} />
           : <p className="muted">No completed saved review is available for this provider and pull request.</p>}
       </article>

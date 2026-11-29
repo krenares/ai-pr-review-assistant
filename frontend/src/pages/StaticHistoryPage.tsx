@@ -28,16 +28,16 @@ export default function StaticHistoryPage() {
         actionLabel="New static scan" actionTo="/static-analysis" />
         : <div className="panel"><h3>No scans on this page</h3><p>The available history may have changed.</p><Link to="/static-analysis/history">Return to the first page</Link></div>)
         : <><p className="list-summary" role="status">Showing {offset + 1}–{offset + state.data.items.length} of {state.data.total} saved scans · newest first</p>
-          <ol className="history-list">{state.data.items.map(scan => <li className="panel history-card" key={scan.id}>
-            <div className="history-card-heading"><h3><Link to={`/static-analysis/history/${scan.id}?offset=${offset}`}>
+          <ol className="list-panel">{state.data.items.map(scan => <li className="list-row" key={scan.id}>
+            <div className="list-row-heading"><h3 className="list-row-title"><Link to={`/static-analysis/history/${scan.id}?offset=${offset}`}>
               {scan.repository_owner}/{scan.repository_name} <span>#{scan.pr_number}</span></Link></h3>
-              <span className={`status-tag${scan.status === 'completed' ? ' status-tag--success' : ' status-tag--warning'}`}>{scan.status}</span></div>
-            <dl className="history-meta"><div><dt>Analyzer</dt><dd>{scan.engine} · {scan.engine_version}<br /><code>{scan.rules_version}</code></dd></div>
-              <div><dt>Finding reports</dt><dd>{scan.finding_count} head · {scan.baseline_status === 'available' ? `${scan.baseline_finding_count} baseline` : 'baseline unavailable'}</dd></div>
-              <div><dt>Saved</dt><dd><ReviewTimestamp value={scan.created_at} /></dd></div></dl>
-            {scan.status !== 'completed' && <p className="input-help">Incomplete coverage. Open the saved scan for warnings and skipped files.</p>}
+              <div className="list-row-tags"><span className={`status-tag review-status${scan.status === 'completed' ? ' status-tag--success' : ' status-tag--warning'}`}>{scan.status}</span></div></div>
+            <div className="list-row-meta"><span className="provider-chip">{scan.engine} · {scan.engine_version}</span><code>{scan.rules_version}</code>
+              <span className={`count-pill${scan.finding_count ? '' : ' is-zero'}`}>{scan.finding_count} head · {scan.baseline_status === 'available' ? `${scan.baseline_finding_count} baseline` : 'baseline unavailable'}</span>
+              <ReviewTimestamp value={scan.created_at} /></div>
+            {scan.status !== 'completed' && <p className="list-row-note">Incomplete coverage. Open the saved scan for warnings and skipped files.</p>}
           </li>)}</ol></>}
-      {(state.data.total > 0 || offset > 0) && <nav className="history-pagination" aria-label="Static scan history pagination">
+      {(state.data.total > state.data.limit || offset > 0) && <nav className="history-pagination" aria-label="Static scan history pagination">
         <button className="button-secondary" disabled={offset === 0} onClick={() => setSearch({ offset: String(Math.max(0, offset - state.data.limit)) })}>Previous</button>
         <span className="muted">Page {Math.floor(offset / state.data.limit) + 1} of {Math.max(1, Math.ceil(state.data.total / state.data.limit))}</span>
         <button className="button-secondary" disabled={offset + state.data.limit >= state.data.total || offset + state.data.limit > 100000}

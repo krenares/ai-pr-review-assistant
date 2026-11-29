@@ -16,7 +16,7 @@ export default function ReviewHistoryPage() {
   const load = useCallback((signal: AbortSignal) => fetchReviewHistory(offset, signal), [offset])
   const { state, refresh } = useHistoryResource(`history:${offset}`, load)
   return <section className="review-history" aria-labelledby="history-title">
-    <PageHeader id="history-title" title="Review History" description="Saved AI reviews, newest first. Open one to see findings and recommendations.">
+    <PageHeader id="history-title" title="Review History" description="Open a saved AI review to see its findings and recommendations.">
       <button className="button-secondary" onClick={refresh} disabled={state.status === 'loading'}>Refresh</button>
     </PageHeader>
     {state.status === 'loading' && <div className="panel" role="status">Loading saved reviews…</div>}
@@ -30,17 +30,18 @@ export default function ReviewHistoryPage() {
         : <div className="panel"><h3>No reviews on this page</h3><p>The available history may have changed.</p>
           <Link className="text-link" to="/reviews/history">Return to the first page</Link></div>)
         : <><p className="list-summary" role="status">Showing {offset + 1}–{offset + state.data.items.length} of {state.data.total} saved reviews · newest first</p>
-          <ol className="history-list">{state.data.items.map(review => <li className="panel history-card" key={review.id}>
-            <div className="history-card-heading"><h3><Link to={`/reviews/history/${review.id}?offset=${offset}`}>
+          <ol className="list-panel">{state.data.items.map(review => <li className="list-row" key={review.id}>
+            <div className="list-row-heading"><h3 className="list-row-title"><Link to={`/reviews/history/${review.id}?offset=${offset}`}>
               {review.repository_owner}/{review.repository_name} <span>#{review.pr_number}</span></Link></h3>
-              <div className="card-heading-actions">{review.is_partial && <span className="status-tag status-tag--warning">Partial</span>}
+              <div className="list-row-tags">{review.is_partial && <span className="status-tag status-tag--warning">Partial</span>}
                 <span className={`status-tag review-status${review.status === 'completed' ? ' status-tag--success' : ' status-tag--warning'}`}>{review.status}</span></div></div>
-            <p className="history-summary">{review.summary || 'No summary saved.'}</p>
-            <dl className="history-meta"><div><dt>Provider / model</dt><dd><span className="provider-chip">{providerLabel(review.provider)}</span> <ModelIdentity actual={review.model_identifier} requested={review.requested_model_identifier} /></dd></div>
-              <div><dt>Findings</dt><dd><span className={`count-pill${review.finding_count ? '' : ' is-zero'}`}>{review.finding_count}</span></dd></div>
-              <div><dt>Saved</dt><dd><ReviewTimestamp value={review.created_at} /></dd></div></dl>
+            <p className="list-row-summary">{review.summary || 'No summary saved.'}</p>
+            <div className="list-row-meta"><span className="provider-chip">{providerLabel(review.provider)}</span>
+              <ModelIdentity actual={review.model_identifier} requested={review.requested_model_identifier} />
+              <span className={`count-pill${review.finding_count ? '' : ' is-zero'}`}>{review.finding_count} {review.finding_count === 1 ? 'finding' : 'findings'}</span>
+              <ReviewTimestamp value={review.created_at} /></div>
           </li>)}</ol></>}
-      {(state.data.total > 0 || offset > 0) && <nav className="history-pagination" aria-label="Review history pagination">
+      {(state.data.total > state.data.limit || offset > 0) && <nav className="history-pagination" aria-label="Review history pagination">
         <button className="button-secondary" disabled={offset === 0} onClick={() => setSearch({ offset: String(Math.max(0, offset - state.data.limit)) })}>Previous</button>
         <span className="muted">Page {Math.floor(offset / state.data.limit) + 1} of {Math.max(1, Math.ceil(state.data.total / state.data.limit))}</span>
         <button className="button-secondary" disabled={offset + state.data.limit >= state.data.total || offset + state.data.limit > 100000}

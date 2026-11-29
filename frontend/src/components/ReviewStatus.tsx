@@ -32,7 +32,7 @@ export default function ReviewStatus({ severities, coverage, completed = true, s
   return <section className={`review-signal review-signal--${status.tone}`} aria-label={`${scope} review status`}>
     <div className="signal-heading"><span className="signal-icon"><Icon name={status.icon} /></span><div><span className="signal-scope">{scope}</span><h3>{status.label}</h3></div><span className="signal-count">{completed ? `${severities.length} ${coverage === 'complete' ? '' : 'reported '}${severities.length === 1 ? 'finding' : 'findings'}` : 'Unassessed'}</span></div>
     <p>{status.action}</p>
-    {completed && <div className="severity-distribution" aria-label="Severity distribution">{severityOrder.map(s => <span key={s}><SeverityBadge severity={s} />{count(severities.filter(v => v === s).length)}</span>)}{unknown > 0 && <span><SeverityBadge severity={null} />{count(unknown)}</span>}</div>}
+    {completed && severities.length > 0 && <div className="severity-distribution" aria-label="Severity distribution">{severityOrder.map(s => <span key={s}><SeverityBadge severity={s} />{count(severities.filter(v => v === s).length)}</span>)}{unknown > 0 && <span><SeverityBadge severity={null} />{count(unknown)}</span>}</div>}
     {coverage !== 'complete' && <span className="signal-note">{coverage === 'partial' ? 'Partial coverage' : 'Coverage not fully known'}{severities.length === 0 ? ' · zero findings is not complete evidence.' : ''}</span>}
   </section>
 }
