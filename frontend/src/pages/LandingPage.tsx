@@ -6,6 +6,7 @@ import Icon from '../components/Icon'
 import type { IconName } from '../components/Icon'
 import ReviewStatus from '../components/ReviewStatus'
 import ThemeControl from '../components/ThemeControl'
+import { homePathFor } from '../navigation'
 
 const features: { icon: IconName; title: string; text: string }[] = [
   { icon: 'code', title: 'GitHub pull request analysis', text: 'Paste a public pull request URL to inspect changed files, diffs and change size before any review starts.' },
@@ -46,7 +47,8 @@ function ProductPreview() {
 }
 
 export default function LandingPage() {
-  const { state } = useAuth()
+  const { state, user } = useAuth()
+  const home = homePathFor(user?.role)
   const [menuOpen, setMenuOpen] = useState(false)
   const signedIn = state.status === 'authenticated'
   const known = state.status !== 'loading'
@@ -57,7 +59,7 @@ export default function LandingPage() {
   }, [])
 
   const actions = !known ? null : signedIn
-    ? <Link className="button-primary" to="/dashboard">Go to Dashboard</Link>
+    ? <Link className="button-primary" to={home}>Go to Dashboard</Link>
     : <><Link className="button-secondary" to="/login">Log in</Link><Link className="button-primary" to="/signup">Sign up</Link></>
 
   return <div className="landing">
@@ -95,7 +97,7 @@ export default function LandingPage() {
             <p className="hero-lede">Inspect a GitHub pull request, get structured findings with recommended fixes, check it with Semgrep rules,
               and compare results — with every review saved privately to your account.</p>
             <div className="hero-actions">
-              {signedIn && <Link className="button-primary hero-primary" to="/dashboard">Go to Dashboard</Link>}
+              {signedIn && <Link className="button-primary hero-primary" to={home}>Go to Dashboard</Link>}
               {guest && <><Link className="button-primary hero-primary" to="/signup">Request access</Link>
                 <Link className="button-secondary hero-secondary" to="/login">Log in</Link></>}
             </div>
@@ -154,7 +156,7 @@ export default function LandingPage() {
         <div className="landing-container cta-inner">
           <div><h2 id="cta-title">{signedIn ? 'Pick up where you left off' : 'Ready to review your next pull request?'}</h2>
             <p>{signedIn ? 'Your saved reviews and scans are waiting in your dashboard.' : 'Request access today. An administrator will approve your account.'}</p></div>
-          {signedIn ? <Link className="button-primary hero-primary" to="/dashboard">Go to Dashboard</Link>
+          {signedIn ? <Link className="button-primary hero-primary" to={home}>Go to Dashboard</Link>
             : guest && <div className="hero-actions"><Link className="button-primary hero-primary" to="/signup">Request access</Link>
               <Link className="button-secondary hero-secondary" to="/login">Log in</Link></div>}
         </div>
@@ -166,7 +168,7 @@ export default function LandingPage() {
         <Link className="auth-brand" to="/"><span className="brand-mark"><Icon name="code" /></span><strong>PR Review Assistant</strong></Link>
         <nav aria-label="Footer">
           <a href="#features">Features</a><a href="#how-it-works">How it works</a>
-          {signedIn && <Link to="/dashboard">Dashboard</Link>}
+          {signedIn && <Link to={home}>Dashboard</Link>}
           {guest && <><Link to="/login">Log in</Link><Link to="/signup">Sign up</Link></>}
         </nav>
         <p className="muted">AI-assisted findings require developer verification.</p>

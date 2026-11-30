@@ -155,6 +155,16 @@ class MessageOut(BaseModel):
     message: str
 
 
+class AccountSummaryOut(BaseModel):
+    total: int
+    active: int
+    pending: int
+    deactivated: int
+    rejected: int
+    active_admins: int
+    signed_in_last_7_days: int
+
+
 class ResetIssued(BaseModel):
     reset_token: str
     expires_at: datetime
@@ -310,3 +320,14 @@ async def change_status(user_id: UUID, action: Literal['approve', 'reject', 'dea
                         admin: Principal = Depends(require_admin),
                         service: AuthService = Depends(get_auth_service)) -> AdminAccountOut:
     return admin_out(await call(service.set_status, admin, user_id, action))
+
+
+# Aggregate counts only; separate prefix so it never collides with per-account routes.
+admin_overview_router = APIRouter(prefix='/api/admin', tags=['Account administration'])
+
+
+@admin_overview_router.get('/summary', response_model=AccountSummaryOut)
+async def account_summary(response: Response, admin: Principal = Depends(require_admin),
+                          service: AuthService = Depends(get_auth_service)) -> AccountSummaryOut:
+    no_store(response)
+    return AccountSummaryOut(**await call(service.account_summary, admin))

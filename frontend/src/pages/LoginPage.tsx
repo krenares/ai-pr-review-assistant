@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { safeNextPath } from '../api/auth'
 import { useAuth } from '../auth/AuthContext'
+import { homePathFor } from '../navigation'
 import AuthLayout, { PasswordField } from '../components/AuthLayout'
 
 export default function LoginPage() {
@@ -21,8 +22,9 @@ export default function LoginPage() {
     if (pending) return
     setPending(true); setError(null)
     try {
-      await login(email.trim(), password)
-      navigate(safeNextPath(search.get('next')), { replace: true })
+      const user = await login(email.trim(), password)
+      // A requested page wins; otherwise administrators land on administration, members on their dashboard.
+      navigate(safeNextPath(search.get('next'), homePathFor(user.role)), { replace: true })
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Sign-in failed. Try again.')
       setPassword('')

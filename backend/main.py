@@ -1,6 +1,6 @@
 from github_comment_routes import router as github_comment_router
 from auth_routes import (
-    OriginCheckMiddleware, account_router, admin_router, allowed_origins, auth_router, current_principal, require_admin,
+    OriginCheckMiddleware, account_router, admin_overview_router, admin_router, allowed_origins, auth_router, current_principal, require_admin,
 )
 from auth_service import Principal
 from pathlib import Path
@@ -46,6 +46,7 @@ app = FastAPI()
 app.include_router(auth_router)
 app.include_router(account_router)
 app.include_router(admin_router)
+app.include_router(admin_overview_router)
 app.include_router(github_comment_router)
 analysis_guard = AnalysisGuard()
 

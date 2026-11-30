@@ -17,6 +17,7 @@ import SignupPage from './pages/SignupPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import AccountPage from './pages/AccountPage'
 import AdminUsersPage from './pages/AdminUsersPage'
+import AdminDashboardPage from './pages/AdminDashboardPage'
 import EmptyState from './components/EmptyState'
 import { AuthProvider, PublicOnly, RequireAdmin, RequireAuth } from './auth/AuthContext'
 import type { AuthState } from './auth/AuthContext'
@@ -42,6 +43,7 @@ export default function App({ initialAuth }: { initialAuth?: AuthState }) {
           <Route path="static-analysis/history/:scanId" element={<StaticScanDetailPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="account" element={<AccountPage />} />
+          <Route path="admin" element={<RequireAdmin><AdminDashboardPage /></RequireAdmin>} />
           <Route path="admin/users" element={<RequireAdmin><AdminUsersPage /></RequireAdmin>} />
           <Route path="*" element={<EmptyState icon="dashboard" title="Page not found"
             description="This page does not exist. Return to the dashboard to continue."

@@ -81,7 +81,8 @@ export default function DashboardPage() {
   const load = useCallback((signal: AbortSignal) => fetchDashboard(signal), [])
   const { state, refresh } = useHistoryResource('dashboard', load)
   return <>
-    <PageHeader id="dashboard-title" title="Dashboard">
+    <PageHeader id="dashboard-title" title={isAdmin ? 'My Dashboard' : 'Dashboard'}
+      description={isAdmin ? 'Your personal review workspace. Only reviews and scans you own appear here.' : undefined}>
       <button type="button" className="button-secondary" disabled={state.status === 'loading'} onClick={refresh}>Refresh saved data</button>
     </PageHeader>
     <div aria-busy={state.status === 'loading'}><DashboardOverview state={state} onRetry={refresh} /></div>

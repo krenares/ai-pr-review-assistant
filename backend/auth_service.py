@@ -382,6 +382,20 @@ class AuthService:
             order = func.coalesce(func.nullif(User.status, 'pending'), '')  # Pending first.
             return [account_view(u) for u in session.scalars(select(User).order_by(order, User.created_at.desc()))]
 
+    def account_summary(self, admin: Principal) -> dict[str, int]:
+        """Aggregate account counts for administrators: no names, emails or review content."""
+        with self.sessions() as session:
+            by_status = dict(session.execute(select(User.status, func.count()).group_by(User.status)).all())
+            recent = self.clock() - timedelta(days=7)
+            return {
+                'total': sum(by_status.values()),
+                'active': by_status.get('active', 0), 'pending': by_status.get('pending', 0),
+                'deactivated': by_status.get('deactivated', 0), 'rejected': by_status.get('rejected', 0),
+                'active_admins': self._active_admins(session),
+                'signed_in_last_7_days': session.scalar(select(func.count()).select_from(User).where(
+                    User.status == 'active', User.last_login_at >= recent)) or 0,
+            }
+
     def _target(self, session: Session, admin: Principal, user_id: UUID) -> User:
         user = session.get(User, user_id)
         if user is None:

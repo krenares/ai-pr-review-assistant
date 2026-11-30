@@ -4,20 +4,22 @@ import ThemeControl from '../components/ThemeControl'
 import UserMenu from '../components/UserMenu'
 import { useAuth } from '../auth/AuthContext'
 import Icon from '../components/Icon'
-import { applicationName, navigation } from '../navigation'
+import { adminNavigation, applicationName, homePathFor, navigationFor } from '../navigation'
 
 export default function DashboardLayout() {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
-  const { isAdmin } = useAuth()
+  const { isAdmin, user } = useAuth()
+  // Role-specific navigation; the API enforces the same rules independently.
+  const items = navigationFor(isAdmin)
   const heading = useRef<HTMLHeadingElement>(null)
   const pageTitle = location.pathname.endsWith('/github-comments') ? 'GitHub Comments' : location.pathname.startsWith('/reviews/history/') ? 'Saved Review'
     : location.pathname.replace(/\/$/, '') === '/quality-assessment' ? 'Combined Assessment'
     : location.pathname.replace(/\/$/, '') === '/static-analysis/history' ? 'Static Analysis History'
     : location.pathname.startsWith('/static-analysis/history/') ? 'Saved Static Scan'
     : location.pathname.replace(/\/$/, '') === '/account' ? 'Account'
-    : navigation.find((item) => item.to === location.pathname.replace(/\/$/, ''))?.title ?? 'Page not found'
+    : [...items, ...adminNavigation].find((item) => item.to === location.pathname.replace(/\/$/, ''))?.title ?? 'Page not found'
 
   useEffect(() => {
     document.title = `${pageTitle} | PR Review Assistant`
@@ -28,16 +30,14 @@ export default function DashboardLayout() {
 
   const menuVisible = mobileOpen
   const path = location.pathname.replace(/\/$/, '') || '/'
-  const section = navigation.find(item => path === item.to || path.startsWith(`${item.to}/`))
-  // Admin-only links are hidden for members; the API enforces the same rules independently.
-  const items = navigation.filter(item => !item.adminOnly || isAdmin)
+  const section = items.find(item => path === item.to || path.startsWith(`${item.to}/`))
   const groups = [...new Set(items.map(item => item.group))]
 
   return (
     <div className={`dashboard-shell${collapsed ? ' sidebar-collapsed' : ''}${menuVisible ? ' mobile-nav-open' : ''}`}>
       <a className="skip-link" href="#main">Skip to main content</a>
       <aside className="sidebar">
-        <Link className="sidebar-brand" to="/dashboard" aria-label="PR Review Assistant dashboard" onClick={() => setMobileOpen(false)}>
+        <Link className="sidebar-brand" to={homePathFor(user?.role)} aria-label="PR Review Assistant home" onClick={() => setMobileOpen(false)}>
           <span className="brand-mark"><Icon name="code" /></span>
           <span className="sidebar-label"><strong>PR Review Assistant</strong><small>Code review workspace</small></span>
         </Link>

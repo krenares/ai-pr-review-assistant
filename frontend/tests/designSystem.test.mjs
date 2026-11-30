@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
-import { loadFrontend, renderFrontend, hookHarness, element } from './helpers/renderFrontend.mjs'
+import { loadFrontend, renderFrontend, hookHarness, element, signedInAuth } from './helpers/renderFrontend.mjs'
 
 test('review status uses observed severity and complete evidence, never an invented score', async () => {
   const { reviewStatus } = await loadFrontend('components/ReviewStatus.tsx')
@@ -129,10 +129,11 @@ test('finding cards carry a severity tone for color coding, with unknown severit
 test('navigation is grouped by workflow and the shell shows one visible page title without slogans',async()=>{
   const {navigation}=await loadFrontend('navigation.ts')
   assert.deepEqual([...new Set(navigation.map(i=>i.group))],['Overview','Reviews','Analysis','Workspace'])
-  const {default:App}=await loadFrontend('App.tsx')
+  const {default:App}=await loadFrontend('App.tsx',undefined,null,{'src:auth/AuthContext.tsx':signedInAuth('user')})
   const html=renderFrontend(App,{},'/comparison')
   assert.match(html,/<p class="nav-label sidebar-label">Analysis<\/p>/)
   assert.match(html,/<p class="application-name">Analysis<\/p><h1[^>]*>AI Comparison<\/h1>/)
+  assert.doesNotMatch(html,/Administration|My Workspace/)
   assert.match(html,/<h2 id="comparison-title" class="sr-only">AI Model Comparison<\/h2>/)
   assert.doesNotMatch(html,/Your code\. Your decision|Better context|Thoughtful code reviews|benchmark results/)
   assert.doesNotMatch(renderFrontend(App,{},'/reviews/new'),/topbar-new/)

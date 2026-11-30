@@ -4,6 +4,7 @@ import { Navigate, useLocation } from 'react-router'
 import { AuthRequestError, fetchSession, login as signIn, logout as signOut } from '../api/auth'
 import type { Account } from '../api/auth'
 import { setCsrfToken, setUnauthorizedHandler } from '../api/http'
+import { homePathFor } from '../navigation'
 
 export type AuthState =
   | { status: 'loading' }
@@ -15,7 +16,7 @@ export interface AuthValue {
   state: AuthState
   user: Account | null
   isAdmin: boolean
-  login: (email: string, password: string) => Promise<void>
+  login: (email: string, password: string) => Promise<Account>
   logout: () => Promise<void>
   refresh: () => void
   setUser: (user: Account) => void
@@ -53,6 +54,7 @@ export function AuthProvider({ children, initial }: { children: ReactNode; initi
   const login = useCallback(async (email: string, password: string) => {
     const user = await signIn(email, password)
     setState({ status: 'authenticated', user })
+    return user
   }, [])
   const logout = useCallback(async () => {
     try { await signOut() } finally { setState({ status: 'anonymous', notice: 'You have signed out.' }) }
@@ -105,6 +107,6 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
 export function PublicOnly({ children }: { children: ReactNode }) {
   const { state } = useAuth()
   if (state.status === 'loading') return <FullPageStatus title="Checking your session…" />
-  if (state.status === 'authenticated') return <Navigate to="/dashboard" replace />
+  if (state.status === 'authenticated') return <Navigate to={homePathFor(state.user.role)} replace />
   return <>{children}</>
 }

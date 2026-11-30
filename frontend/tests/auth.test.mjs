@@ -135,14 +135,14 @@ test('admins approve pending accounts first and confirm destructive changes with
   const calls = [], h = hookHarness()
   const pending = user('user', { id: '00000000-0000-4000-8000-0000000000d4', email: 'applicant@example.com', display_name: 'Applicant', status: 'pending', approved_at: null, last_login_at: null })
   const active = user('user', { approved_at: '2026-11-02T00:00:00Z', last_login_at: null })
-  const module = await loadFrontend('pages/AdminUsersPage.tsx', async (url, init) => {
+  const module = await loadFrontend('components/AccountManager.tsx', async (url, init) => {
     calls.push([url, init.method])
     if (url.endsWith('/api/admin/users')) return json([pending, active])
     if (url.endsWith('/approve')) return json({ ...pending, status: 'active', approved_at: '2026-11-29T00:00:00Z' })
     if (url.endsWith('/deactivate')) return json({ ...active, status: 'deactivated' })
     return json({}, 404)
   }, h.hooks)
-  const draw = () => { h.reset(); return module.default() }
+  const draw = () => { h.reset(); return module.default({}) }
   draw(); await settle(); let tree = draw()
   let html = renderFrontend(() => tree)
   assert.match(html, /Applicant/); assert.doesNotMatch(html, /Member Person/)

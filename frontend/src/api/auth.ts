@@ -120,9 +120,9 @@ export async function issuePasswordReset(id: string): Promise<IssuedReset> {
 }
 
 /** Only same-app relative paths are accepted as post-login destinations. */
-export function safeNextPath(value: string | null): string {
-  if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\') || /[\u0000-\u001f]/.test(value)) return '/dashboard'
-  if (/^\/(login|signup|reset-password)(\/|\?|#|$)/.test(value)) return '/dashboard'
+export function safeNextPath(value: string | null, fallback = '/dashboard'): string {
+  if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\') || /[\u0000-\u001f]/.test(value)) return fallback
+  if (/^\/(login|signup|reset-password)(\/|\?|#|$)/.test(value)) return fallback
   return value
 }
 
@@ -130,4 +130,15 @@ export function safeNextPath(value: string | null): string {
 export function asResourceError(error: unknown): never {
   if (error instanceof AuthRequestError) throw new HistoryRequestError(error.message, error.status)
   throw error
+}
+
+export interface AdminSummary {
+  total: number; active: number; pending: number; deactivated: number; rejected: number
+  active_admins: number; signed_in_last_7_days: number
+}
+export async function fetchAdminSummary(signal?: AbortSignal): Promise<AdminSummary> {
+  const keys = ['total', 'active', 'pending', 'deactivated', 'rejected', 'active_admins', 'signed_in_last_7_days'] as const
+  const isSummary = (value: unknown): value is AdminSummary => record(value)
+    && keys.every(key => typeof value[key] === 'number' && Number.isSafeInteger(value[key]) && (value[key] as number) >= 0)
+  return request('/api/admin/summary', { method: 'GET' }, isSummary, signal)
 }

@@ -516,6 +516,33 @@ class AuthorizationAndIsolationTests(ApiFixture, unittest.IsolatedAsyncioTestCas
             self.assertEqual((await client.post(f'/api/admin/users/{uuid4()}/approve', headers=headers)).status_code, 404)
             self.assertEqual((await client.post(f"/api/admin/users/{pending['id']}/bogus", headers=headers)).status_code, 422)
 
+    async def test_admin_summary_counts_real_accounts_and_is_admin_only(self):
+        self.service.register('pending@example.com', 'Pending Person', PASSWORD, '10.3.3.3')
+        self.account('gone@example.com', status='deactivated')
+        self.account('no@example.com', status='rejected')
+        async with self.client() as anonymous:
+            self.assertEqual((await anonymous.get('/api/admin/summary')).status_code, 401)
+        async with self.client() as member:
+            await self.sign_in(member, 'alice@example.com')
+            self.assertEqual((await member.get('/api/admin/summary')).status_code, 403)
+        async with self.client() as client:
+            await self.sign_in(client, 'admin@example.com')
+            response = await client.get('/api/admin/summary')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers['cache-control'], 'no-store')
+        self.assertEqual(response.json(), {'total': 6, 'active': 3, 'pending': 1, 'deactivated': 1, 'rejected': 1,
+                                           'active_admins': 1, 'signed_in_last_7_days': 2})
+        self.assertNotRegex(response.text, r'@|Private|password')
+
+    async def test_admin_summary_recent_sign_ins_use_a_seven_day_window(self):
+        async with self.client() as client:
+            await self.sign_in(client, 'alice@example.com')
+        self.clock.advance(days=8)
+        async with self.client() as client:
+            await self.sign_in(client, 'admin@example.com')
+            summary = (await client.get('/api/admin/summary')).json()
+        self.assertEqual(summary['signed_in_last_7_days'], 1)
+
     async def test_deactivation_takes_effect_on_the_next_request(self):
         async with self.client() as alice_client, self.client() as admin_client:
             await self.sign_in(alice_client, 'alice@example.com')
