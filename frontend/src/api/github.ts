@@ -34,6 +34,7 @@ const login = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/
 const isConnection = (value: unknown): value is GitHubConnection => record(value) && typeof value.configured === 'boolean'
   && typeof value.available === 'boolean' && typeof value.connected === 'boolean'
   && (value.login === null || (typeof value.login === 'string' && login.test(value.login)))
+  && (!value.connected || value.available && typeof value.login==='string')
   && Array.isArray(value.scopes) && value.scopes.every(scope => typeof scope === 'string')
   && (value.connected_at === null || (typeof value.connected_at === 'string' && Number.isFinite(Date.parse(value.connected_at))))
 
@@ -46,8 +47,12 @@ export function isGitHubAuthorizationUrl(value: unknown): value is string {
   if (typeof value !== 'string') return false
   try {
     const url = new URL(value)
-    return url.protocol === 'https:' && url.host === 'github.com' && url.pathname === '/login/oauth/authorize'
-      && !!url.searchParams.get('state') && url.searchParams.get('code_challenge_method') === 'S256'
+    return !url.username && !url.password && !url.hash && url.protocol === 'https:' && url.host === 'github.com' && url.pathname === '/login/oauth/authorize'
+      && ['client_id','state','code_challenge','code_challenge_method'].every(k=>url.searchParams.getAll(k).length===1)
+      && /^[A-Za-z0-9._-]{4,100}$/.test(url.searchParams.get('client_id')??'')
+      && /^[A-Za-z0-9_-]{20,128}$/.test(url.searchParams.get('state')??'')
+      && /^[A-Za-z0-9_-]{43}$/.test(url.searchParams.get('code_challenge')??'')
+      && url.searchParams.get('code_challenge_method') === 'S256'
   } catch { return false }
 }
 

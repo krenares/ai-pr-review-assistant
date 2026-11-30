@@ -140,10 +140,18 @@ class Mailer:
     def _write_outbox(settings: EmailSettings, email: EmailMessage) -> None:
         directory = settings.outbox_dir
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-        path = directory / f'{secrets.token_hex(8)}.eml'
-        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(descriptor, 'wb') as handle:
-            handle.write(bytes(email))
+        # Existing directories can have permissive modes; never follow a symlink
+        # or publish a bearer link somewhere another local user can read it.
+        directory_fd=os.open(directory,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+        try:
+            if os.fstat(directory_fd).st_uid!=os.getuid():raise OSError('Unsafe outbox owner')
+            os.fchmod(directory_fd,0o700)
+            name=f'{secrets.token_hex(8)}.eml'
+            descriptor=os.open(name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=directory_fd)
+            with os.fdopen(descriptor,'wb') as handle:
+                handle.write(bytes(email));handle.flush();os.fsync(handle.fileno())
+            os.fsync(directory_fd)
+        finally:os.close(directory_fd)
 
     def _send_smtp(self, settings: EmailSettings, email: EmailMessage) -> None:
         context = ssl.create_default_context()

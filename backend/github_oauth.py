@@ -30,11 +30,12 @@ from uuid import UUID
 from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 import httpx
 from pydantic import BaseModel, Field, SecretStr, ValidationError, field_validator
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from account_models import GitHubConnection, GitHubOAuthState
-from auth_service import AuthError, AuthService, Principal, aware, digest
+from auth_models import User, UserSession
+from auth_service import AuthError, AuthService, Principal, SESSION_IDLE, aware, digest
 from database import session_scope
 from email_service import LOOPBACK, public_app_url
 
@@ -174,6 +175,9 @@ class GitHubOAuthService:
     def status(self, principal: Principal) -> ConnectionStatus:
         settings = self.settings()
         configured = bool(settings and settings.configured)
+        if configured:
+            try:settings.cipher()
+            except ValueError:configured = False
         with self.sessions() as session:
             available = self.auth.features_ready(session)
             row = session.get(GitHubConnection, principal.id) if available else None
@@ -216,7 +220,12 @@ class GitHubOAuthService:
                 return 'invalid', None
             if principal is None or row.user_id != principal.id or row.session_id != principal.session_id:
                 return 'session', None  # Never burn another session's state.
-            row.used_at = self.clock()
+            # A single conditional UPDATE wins even across processes. Reading then
+            # assigning alone allowed two callbacks to exchange the same code.
+            claimed=session.execute(update(GitHubOAuthState).where(
+                GitHubOAuthState.state_hash==row.state_hash,GitHubOAuthState.used_at.is_(None)
+            ).values(used_at=self.clock())).rowcount
+            if claimed!=1:return 'invalid',None
             session.commit()
             if aware(row.expires_at) <= self.clock():
                 return 'expired', None
@@ -248,11 +257,17 @@ class GitHubOAuthService:
                 return 'failed'
         except (httpx.HTTPError, GitHubOAuthError):
             return 'failed'
-        return await run_in_threadpool(self._store, principal, github_id, login, tokens, settings)
+        return await run_in_threadpool(self._store, principal, github_id, login, tokens, settings, digest(state))
 
-    def _store(self, principal: Principal, github_id: int, login: str, tokens: dict, settings: OAuthSettings) -> Outcome:
+    def _store(self, principal: Principal, github_id: int, login: str, tokens: dict, settings: OAuthSettings, state_hash: str) -> Outcome:
         cipher, now = settings.cipher(), self.clock()
         with self.sessions() as session:
+            user=session.scalar(select(User).where(User.id==principal.id).with_for_update())
+            state=session.scalar(select(GitHubOAuthState).where(GitHubOAuthState.state_hash==state_hash).with_for_update())
+            signed=session.get(UserSession,principal.session_id)
+            if (user is None or user.status!='active' or signed is None or signed.revoked_at is not None
+                or aware(signed.expires_at)<=now or aware(signed.last_seen_at)+SESSION_IDLE<=now):return 'session'
+            if state is None or state.used_at is None or state.session_id!=principal.session_id:return 'invalid'
             other = session.scalar(select(GitHubConnection.user_id).where(GitHubConnection.github_user_id == github_id))
             if other is not None and other != principal.id:
                 return 'already_linked'
@@ -276,7 +291,7 @@ class GitHubOAuthService:
             row.refresh_ciphertext = cipher.encrypt(refresh.encode()).decode()
             refresh_in = tokens.get('refresh_token_expires_in')
             row.refresh_expires_at = now + timedelta(seconds=refresh_in) if type(refresh_in) is int and refresh_in > 0 else None
-        elif row.token_expires_at is None:
+        else:
             row.refresh_ciphertext = row.refresh_expires_at = None
 
     @staticmethod
@@ -298,6 +313,17 @@ class GitHubOAuthService:
         token = (value or {}).get('access_token')
         if not isinstance(token, str) or not 10 <= len(token) <= 512 or (value or {}).get('error'):
             raise GitHubOAuthError(502, 'GitHub did not issue a token.')
+        if value.get('token_type','bearer')!='bearer' or not re.fullmatch(r'[A-Za-z0-9_.-]{10,512}',token):
+            raise GitHubOAuthError(502, 'GitHub returned invalid token metadata.')
+        if value.get('scope') is not None and (not isinstance(value['scope'],str) or len(value['scope'])>300):
+            raise GitHubOAuthError(502, 'GitHub returned invalid token metadata.')
+        for name in ('expires_in','refresh_token_expires_in'):
+            if name in value and (type(value[name]) is not int or not 0<value[name]<=366*86400):
+                raise GitHubOAuthError(502, 'GitHub returned invalid token metadata.')
+        if 'refresh_token' in value and (not isinstance(value['refresh_token'],str) or not re.fullmatch(r'[A-Za-z0-9_.-]{10,512}',value['refresh_token'])):
+            raise GitHubOAuthError(502, 'GitHub returned invalid token metadata.')
+        if fields.get('grant_type')=='refresh_token' and not (value.get('expires_in') and value.get('refresh_token') and value.get('refresh_token_expires_in')):
+            raise GitHubOAuthError(502, 'GitHub returned incomplete renewal metadata.')
         return value
 
     # ---------- use and removal ----------
@@ -328,6 +354,10 @@ class GitHubOAuthService:
             if not row.refresh_ciphertext or (row.refresh_expires_at and aware(row.refresh_expires_at) <= now):
                 raise GitHubOAuthError(409, 'Your GitHub connection expired. Reconnect GitHub in Account settings.')
             refresh = cipher.decrypt(row.refresh_ciphertext.encode()).decode()
+            # Refresh tokens work once. Claim durably before the network operation;
+            # an interrupted exchange must reconnect, never replay the old secret.
+            if not await run_in_threadpool(self._claim_refresh,user_id,row):
+                raise GitHubOAuthError(409,'GitHub renewal is already in progress. Refresh connection status before reconnecting.')
             tokens = await self._token_request(settings, {'grant_type': 'refresh_token', 'refresh_token': refresh})
         except (InvalidToken, ValueError):
             raise GitHubOAuthError(409, 'Your GitHub connection could not be read. Reconnect GitHub in Account settings.') from None
@@ -337,17 +367,29 @@ class GitHubOAuthService:
             if failure.status == 502:
                 raise GitHubOAuthError(409, 'Your GitHub connection expired. Reconnect GitHub in Account settings.') from None
             raise
-        await run_in_threadpool(self._save_refresh, user_id, tokens, settings)
+        if not await run_in_threadpool(self._save_refresh, user_id, tokens, settings, row.token_ciphertext):
+            raise GitHubOAuthError(409,'Your GitHub connection changed during renewal. Reconnect in Account settings.')
         return tokens['access_token']
 
-    def _save_refresh(self, user_id: UUID, tokens: dict, settings: OAuthSettings) -> None:
+    def _claim_refresh(self,user_id:UUID,old:GitHubConnection)->bool:
         with self.sessions() as session:
-            row = session.get(GitHubConnection, user_id)
-            if row is not None:
-                now = self.clock()
-                self._apply_tokens(row, tokens, settings.cipher(), now)
-                row.updated_at = now
-                session.commit()
+            changed=session.execute(update(GitHubConnection).where(
+                GitHubConnection.user_id==user_id,GitHubConnection.token_ciphertext==old.token_ciphertext,
+                GitHubConnection.refresh_ciphertext==old.refresh_ciphertext
+            ).values(refresh_ciphertext=None,refresh_expires_at=None)).rowcount
+            session.commit()
+            return changed==1
+
+    def _save_refresh(self, user_id: UUID, tokens: dict, settings: OAuthSettings, previous_token:str) -> bool:
+        with self.sessions() as session:
+            row = session.scalar(select(GitHubConnection).where(GitHubConnection.user_id==user_id).with_for_update())
+            if row is None or row.token_ciphertext!=previous_token or row.refresh_ciphertext is not None:
+                return False  # Disconnect/reconnect must never be undone by an old response.
+            now = self.clock()
+            self._apply_tokens(row, tokens, settings.cipher(), now)
+            row.updated_at = now
+            session.commit()
+            return True
 
     async def disconnect(self, principal: Principal, password: str, client: str) -> bool:
         """Delete the stored connection, then ask GitHub to revoke the grant (best effort)."""
@@ -376,8 +418,9 @@ class GitHubOAuthService:
         with self.sessions() as session:
             if not self.auth.features_ready(session):
                 return False
-            removed = session.execute(delete(GitHubConnection).where(GitHubConnection.user_id == principal.id)).rowcount
+            # Match callback's state-before-connection locking order.
             session.execute(delete(GitHubOAuthState).where(GitHubOAuthState.user_id == principal.id))
+            removed = session.execute(delete(GitHubConnection).where(GitHubConnection.user_id == principal.id)).rowcount
             if removed:
                 self.auth.event(session, 'github_disconnected', principal.id, principal.id)
             session.commit()

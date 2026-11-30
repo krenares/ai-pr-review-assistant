@@ -47,7 +47,7 @@ export default function PullRequestExplorer({policy,onReviewAttempted}:{policy?:
             {loading ? 'Fetching…' : 'Fetch Pull Request'}
           </button>
         </div>
-        <p className="input-help" id="pr-url-help">Public repositories only. Paste the main PR URL.</p>
+        <p className="input-help" id="pr-url-help">Paste the main PR URL. Private repositories require a GitHub connection in Account settings.</p>
         {loading && <p role="status" className="muted">Retrieving pull request details and changed files…</p>}
         {error && <p className="pr-error" role="alert">{error}</p>}
       </form>

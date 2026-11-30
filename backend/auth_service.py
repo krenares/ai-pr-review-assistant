@@ -219,7 +219,7 @@ def account_view(user: User) -> AccountView:
                        last_login_at=aware(user.last_login_at))
 
 
-BROWSERS = (('Edg/', 'Edge'), ('OPR/', 'Opera'), ('Firefox/', 'Firefox'), ('FxiOS/', 'Firefox'), ('CriOS/', 'Chrome'),
+BROWSERS = (('EdgiOS/', 'Edge'), ('EdgA/', 'Edge'), ('Edg/', 'Edge'), ('SamsungBrowser/', 'Samsung Internet'), ('OPiOS/', 'Opera'), ('OPR/', 'Opera'), ('Firefox/', 'Firefox'), ('FxiOS/', 'Firefox'), ('CriOS/', 'Chrome'),
             ('Chrome/', 'Chrome'), ('Safari/', 'Safari'))
 SYSTEMS = (('iPhone', 'iOS'), ('iPad', 'iPadOS'), ('Android', 'Android'), ('CrOS', 'ChromeOS'), ('Mac OS X', 'macOS'),
            ('Windows', 'Windows'), ('Linux', 'Linux'))
@@ -460,7 +460,7 @@ class AuthService:
         return session.execute(query.values(revoked_at=self.clock())).rowcount or 0
 
     # ---------- self-service account management ----------
-    def sessions_for(self, principal: Principal) -> list[SessionView]:
+    def sessions_for(self, principal: Principal, current_agent: str | None = None) -> list[SessionView]:
         with self.sessions() as session:
             now = self.clock()
             rows = session.scalars(select(UserSession).where(UserSession.user_id == principal.id,
@@ -471,7 +471,7 @@ class AuthService:
                 labels = dict(session.execute(select(SessionDevice.session_id, SessionDevice.label).where(
                     SessionDevice.session_id.in_([r.id for r in rows]))).all())
             return [SessionView(r.id, aware(r.created_at), aware(r.last_seen_at), aware(r.expires_at), r.id == principal.session_id,
-                                labels.get(r.id)) for r in rows]
+                                labels.get(r.id) or (device_label(current_agent) if r.id == principal.session_id else None)) for r in rows]
 
     def revoke_session(self, principal: Principal, session_id: UUID) -> bool:
         """Sign out one of the caller's own sessions. Returns True when it was the current one."""

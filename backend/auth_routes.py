@@ -340,10 +340,10 @@ account_router = APIRouter(prefix='/api/account', tags=['Account'])
 
 
 @account_router.get('/sessions', response_model=list[SessionItem])
-async def list_sessions(response: Response, principal: Principal = Depends(current_principal),
+async def list_sessions(request: Request, response: Response, principal: Principal = Depends(current_principal),
                         service: AuthService = Depends(get_auth_service)) -> list[SessionItem]:
     no_store(response)
-    return [SessionItem(**item.__dict__) for item in await call(service.sessions_for, principal)]
+    return [SessionItem(**item.__dict__) for item in await call(service.sessions_for, principal, user_agent(request))]
 
 
 @account_router.post('/sessions/revoke-others', response_model=MessageOut)

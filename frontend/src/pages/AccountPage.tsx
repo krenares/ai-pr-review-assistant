@@ -48,7 +48,7 @@ export function ConfirmWithPassword({ id, prompt, submitLabel, busy, danger, onC
 }
 
 function sessionName(item: SessionInfo) {
-  return item.device ?? 'Unknown device'
+  return item.device ?? 'Browser details unavailable'
 }
 
 export default function AccountPage() {
@@ -239,7 +239,7 @@ export default function AccountPage() {
         <FeedbackLine feedback={githubFeedback} />
         {github.status === 'loading' && <p className="muted" role="status">Loading GitHub connection…</p>}
         {github.status === 'error' && <p className="pr-error" role="alert">{github.error.message}</p>}
-        {github.status === 'ready' && (!github.data.available || !github.data.configured
+        {github.status === 'ready' && (!github.data.available || !github.data.configured && !github.data.connected
           ? <p className="muted">{!github.data.available ? 'GitHub connections become available after the server’s database is upgraded.'
             : 'GitHub connections are not configured on this server. Public pull requests remain available.'}</p>
           : github.data.connected ? <>
@@ -248,16 +248,18 @@ export default function AccountPage() {
               <div><dt>Connected</dt><dd>{github.data.connected_at ? <ReviewTimestamp value={github.data.connected_at} /> : '—'}</dd></div>
               <div><dt>Access</dt><dd>{github.data.scopes.length ? github.data.scopes.join(', ') : 'Set by the GitHub App installation'}</dd></div>
             </dl>
+            {!github.data.configured&&<p className="notice notice--warning">GitHub access is paused because server credentials are unavailable. You can still disconnect locally; manual revocation on GitHub may be required.</p>}
             <p className="input-help">Pull requests you fetch use this account, so repositories it can read — including private ones — can be reviewed. The token stays on the server, encrypted.</p>
             {githubStep === 'disconnect'
               ? <ConfirmWithPassword id="github-disconnect-password" busy={busy !== null} danger submitLabel={busy === 'github' ? 'Disconnecting…' : 'Disconnect GitHub'}
                 prompt="Disconnecting deletes the stored token and asks GitHub to revoke this app’s authorization."
                 onConfirm={removeGitHub} onCancel={() => setGithubStep(null)} />
               : <div className="row-actions">
-                <button type="button" className="button-secondary" disabled={busy !== null} onClick={() => void loadRepositories()}>
+                <button type="button" className="button-secondary" disabled={busy !== null || !github.data.configured} onClick={() => void loadRepositories()}>
                   {busy === 'github' ? 'Loading…' : repositories ? 'Refresh repositories' : 'Show accessible repositories'}</button>
                 <button type="button" className="button-secondary danger-action" disabled={busy !== null} onClick={() => setGithubStep('disconnect')}>Disconnect</button>
               </div>}
+            {repositories && <p className="input-help">Up to 100 recently updated repositories are shown. GitHub App access is limited to repositories selected at installation.</p>}
             {repositories && (repositories.length === 0 ? <p className="muted">No repositories are accessible with this connection.</p>
               : <ul className="file-list repo-list" aria-label="Accessible repositories">{repositories.map(repo => <li key={repo.full_name}>
                 <div className="pr-file-heading"><a className="text-link" href={repo.html_url} target="_blank" rel="noreferrer noopener">{repo.full_name}</a>
@@ -279,7 +281,7 @@ export default function AccountPage() {
             <button type="button" className="button-secondary danger-action" disabled={busy !== null || sessions.status !== 'ready'}
               onClick={() => setConfirmEverywhere(true)}>Sign out everywhere</button>
           </div></div>
-        <p className="input-help">Sessions end after 8 hours of inactivity and always within 7 days.</p>
+        <p className="input-help">Sessions end after 8 hours of inactivity and always within 7 days. Browser labels are approximate; older sessions may have no device details.</p>
         {confirmEverywhere && <div className="row-confirm" role="group" aria-label="Confirm signing out everywhere">
           <p>Sign out of every session, including this one?</p>
           <button type="button" className="button-primary danger-button" disabled={busy !== null} onClick={() => void signOutEverywhere()}>Sign out everywhere</button>

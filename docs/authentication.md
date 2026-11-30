@@ -12,7 +12,7 @@ scan belongs to exactly one account, and every read is scoped to the signed-in o
 | CSRF | Per-session token returned by `GET /api/auth/session`, required as `X-CSRF-Token` on every authenticated mutation, plus an origin allowlist for all `/api` mutations |
 | Throttling | Persistent in `login_throttles`: 5 failures per account and 100 per client per 15 minutes, 20 registrations per client per hour, 10 failed reset attempts per client per 15 minutes |
 | Registration | `POST /api/auth/register` creates a **pending** account; identical response for new and existing emails; never signs in |
-| Roles | `admin` and `user`. AI reviews, static scans, GitHub fetching, model discovery, readiness and GitHub comments are administrator-only |
+| Roles | `admin` and `user`. Administrators assign developer permissions and quotas for PR fetching, static scans and AI reviews; global provider flags still apply. GitHub comment preparation/publication remains administrator-only |
 | Privacy | Repositories have no unscoped reads. Other owners' records return 404. Administrators manage accounts but cannot read other accounts' reviews or scans |
 | Recovery | Single-use, 30-minute reset links: self-service by email (`/forgot-password`), issued by an administrator (emailed; shown to the administrator only if delivery fails), or `python -m auth_cli issue-reset`; links use the URL fragment; all sessions are revoked on reset |
 | Email verification | New registrations must confirm their address (24-hour, single-use link) before an administrator can approve them or they can sign in. Accounts created before `0008` are grandfathered |
@@ -67,15 +67,16 @@ public-only `github_service.py` (a frozen evaluation input that must not be edit
 | Flow | OAuth web flow with PKCE (S256) and `allow_signup=false`. Starting requires the current password |
 | State | Random, stored only as a SHA-256 hash, bound to the signed-in user **and** session, single-use, 10-minute expiry. Starting again invalidates older links. A callback from another browser or session never connects anything |
 | Callback | `GET /api/github/oauth/callback` always redirects to `/account?github=<fixed outcome>`; codes, states and GitHub error text are never reflected. `Referrer-Policy: no-referrer`, `Cache-Control: no-store` |
-| Token storage | Encrypted with Fernet (`GITHUB_TOKEN_ENCRYPTION_KEY`; comma-separate keys to rotate, the first encrypts). Never returned, logged or sent to the browser. Expiring GitHub App tokens are refreshed automatically |
+| Token storage | Encrypted with Fernet (`GITHUB_TOKEN_ENCRYPTION_KEY`; comma-separate keys to rotate, the first encrypts). Never returned, logged or sent to the browser. Expiring GitHub App tokens are refreshed on demand with a durable single-use claim; uncertain renewal requires reconnecting |
 | Permissions | No OAuth scopes by default. Recommended: a **GitHub App** with read-only *Contents* and *Pull requests* permissions, so access is limited to repositories where it is installed. An OAuth App may set `GITHUB_OAUTH_SCOPES=repo` for private repositories (GitHub offers no read-only private scope for OAuth Apps) |
 | Isolation | One GitHub account links to one user. A user's token is used only for that user's own requests |
 | Disconnect | Password-confirmed; deletes the stored token and asks GitHub to revoke the grant (best effort; the UI says if manual revocation is needed) |
 
 Setup: register the app with callback `PUBLIC_APP_URL` + `/api/github/oauth/callback`, then set
 `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET` and `GITHUB_TOKEN_ENCRYPTION_KEY` in
-`backend/.env` and restart FastAPI. Until all three are set, the Account page says connections are
-not configured.
+`backend/.env` and restart FastAPI. Until all three are valid, the Account page says connections are
+not configured. Follow the [local activation walkthrough](account-activation.md) for exact
+App permissions, installation, local email testing and deployment log redaction.
 
 ## Migrations
 

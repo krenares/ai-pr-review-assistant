@@ -8,7 +8,7 @@ const flush = async () => { for (let i = 0; i < 6; i++) await settle() }
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
 const SESSION_A = '00000000-0000-4000-8000-00000000000a'
 const SESSION_B = '00000000-0000-4000-8000-00000000000b'
-const AUTHORIZE = 'https://github.com/login/oauth/authorize?client_id=Iv1.synthetic&state=' + 's'.repeat(43) + '&code_challenge=abc&code_challenge_method=S256'
+const AUTHORIZE = 'https://github.com/login/oauth/authorize?client_id=Iv1.synthetic&state=' + 's'.repeat(43) + '&code_challenge=' + 'c'.repeat(43) + '&code_challenge_method=S256'
 const text = node => [node.props.children].flat(Infinity).filter(part => typeof part === 'string').join('')
 const button = (tree, label) => element(tree, n => n.type === 'button' && text(n) === label)
 
@@ -62,7 +62,7 @@ test('only GitHub’s own authorization endpoint is ever followed', async () => 
   const github = await loadFrontend('api/github.ts', async () => json({ authorization_url: AUTHORIZE }))
   assert.ok(github.isGitHubAuthorizationUrl(AUTHORIZE))
   for (const unsafe of ['http://github.com/login/oauth/authorize?state=x&code_challenge_method=S256', 'https://github.com.evil.example/login/oauth/authorize?state=x&code_challenge_method=S256',
-    'https://evil.example/login/oauth/authorize?state=x&code_challenge_method=S256', 'javascript:alert(1)', 'https://github.com/login/oauth/authorize?state=x',
+    'https://evil.example/login/oauth/authorize?state=x&code_challenge_method=S256', 'javascript:alert(1)',AUTHORIZE.replace('https://github.com','https://user@github.com'),AUTHORIZE+'#fragment',AUTHORIZE+'&state=second-state', 'https://github.com/login/oauth/authorize?state=x',
     'https://github.com/login/oauth/authorize?code_challenge_method=S256', 'https://user@github.com/login/oauth/authorize?state=x&code_challenge_method=S256x', null])
     assert.equal(github.isGitHubAuthorizationUrl(unsafe), false, String(unsafe))
   assert.equal(await github.startGitHubConnection('synthetic-passphrase'), AUTHORIZE)
@@ -138,9 +138,9 @@ test('account settings list devices and sign out one session or the current devi
   }, { refresh: () => { refreshed++ } })
   draw(); await flush(); let tree = draw()
   const html = renderFrontend(() => tree)
-  assert.match(html, /Chrome on macOS/); assert.match(html, /Unknown device/); assert.match(html, /This device/)
+  assert.match(html, /Chrome on macOS/); assert.match(html, /Browser details unavailable/); assert.match(html, /This device/)
   assert.match(html, /not configured on this server/)
-  element(tree, n => n.type === 'button' && n.props['aria-label'] === 'Sign out Unknown device').props.onClick(); await flush(); draw(); await flush(); tree = draw()
+  element(tree, n => n.type === 'button' && n.props['aria-label'] === 'Sign out Browser details unavailable').props.onClick(); await flush(); draw(); await flush(); tree = draw()
   assert.ok(calls.some(([url, method]) => url.endsWith(`/sessions/${SESSION_B}/revoke`) && method === 'POST'))
   assert.equal(refreshed, 0)
   element(tree, n => n.type === 'button' && n.props['aria-label'] === 'Sign out this device').props.onClick(); await settle()
@@ -251,4 +251,24 @@ test('administrators cannot approve unverified applicants and emailed resets nev
   const after = renderFrontend(() => tree)
   assert.match(after, /emailed to member@example.com/); assert.doesNotMatch(after, /Single-use reset link/)
   h.unmount()
+})
+
+test('a saved connection can still be disconnected locally when server OAuth credentials are unavailable',async()=>{
+  const calls=[]
+  const {draw,h}=await accountPage(async(url,init)=>{
+    calls.push([url,init?.method])
+    if(url.endsWith('/api/account/sessions'))return json(sessions)
+    if(url.endsWith('/api/account/email'))return json(emailStatus)
+    if(url.endsWith('/api/github/connection'))return json({configured:false,available:true,connected:true,login:'octo-dev',scopes:[],connected_at:'2026-11-30T00:00:00Z'})
+    if(url.endsWith('/disconnect'))return json({message:'GitHub disconnected here. Revoke access in your GitHub settings.',revoked_on_github:false})
+    throw new Error('Unexpected request')
+  })
+  draw();await flush();let tree=draw()
+  assert.match(renderFrontend(()=>tree),/server credentials are unavailable/)
+  assert.equal(button(tree,'Show accessible repositories').props.disabled,true)
+  button(tree,'Disconnect').props.onClick();tree=draw()
+  const confirmation=element(tree,n=>typeof n.type==='function'&&n.props?.id==='github-disconnect-password')
+  await confirmation.props.onConfirm('synthetic-passphrase');await flush();tree=draw()
+  assert.ok(calls.some(([u,m])=>u.endsWith('/disconnect')&&m==='POST'))
+  assert.match(renderFrontend(()=>tree),/Revoke access in your GitHub settings/);h.unmount()
 })

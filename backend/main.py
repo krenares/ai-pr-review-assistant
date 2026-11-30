@@ -1,3 +1,4 @@
+from account_logging import install_oauth_log_redaction
 from review_estimate import EstimateRequest, ReviewEstimate
 from review_pricing import resolve_price, PricingError
 from priced_transport import StandardReviewTransport
@@ -50,6 +51,7 @@ from quality_service import QualityAssessmentService, get_quality_service
 
 load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
 
+install_oauth_log_redaction()
 app = FastAPI()
 app.include_router(quota_router)
 app.include_router(auth_router)
