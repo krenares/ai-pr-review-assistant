@@ -12,6 +12,7 @@ from auth_routes import (
     OriginCheckMiddleware, account_router, admin_overview_router, admin_router, allowed_origins, auth_router, current_principal, require_admin,
 )
 from auth_service import Principal
+import os
 from pathlib import Path
 from typing import Annotated
 from uuid import UUID
@@ -34,6 +35,8 @@ from model_catalog import ModelCatalog, get_model_catalog, validate_model_choice
 from selected_review_adapter import selected_response
 from database import DatabaseError
 from analysis_readiness import AnalysisReadiness, analysis_readiness
+from readiness import readiness
+from security_headers import SecurityHeadersMiddleware
 from dashboard_schemas import DashboardSummary
 from dashboard_service import DashboardService, get_dashboard_service
 from persistence_schemas import ReviewPage, StoredReview
@@ -52,7 +55,10 @@ from quality_service import QualityAssessmentService, get_quality_service
 load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
 
 install_oauth_log_redaction()
-app = FastAPI()
+# Interactive API docs are on by default for local development; set API_DOCS_ENABLED=false in production.
+_docs = os.environ.get('API_DOCS_ENABLED', 'true').strip().lower() not in {'0', 'false', 'no', 'off'}
+app = FastAPI(docs_url='/docs' if _docs else None, redoc_url='/redoc' if _docs else None,
+              openapi_url='/openapi.json' if _docs else None)
 app.include_router(quota_router)
 app.include_router(auth_router)
 app.include_router(account_router)
@@ -62,6 +68,8 @@ app.include_router(github_comment_router)
 app.include_router(github_router)
 analysis_guard = AnalysisGuard()
 
+# Innermost: baseline security headers on every handler response.
+app.add_middleware(SecurityHeadersMiddleware)
 # Added first so it runs inside CORS: unexpected browser origins never reach a handler.
 app.add_middleware(OriginCheckMiddleware)
 app.add_middleware(
@@ -77,6 +85,15 @@ app.add_middleware(
 @app.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get('/health/ready')
+def health_ready(response: Response) -> dict[str, object]:
+    """Readiness for startup scripts and load balancers: database reachable and schema current."""
+    ready, checks = readiness()
+    response.status_code = 200 if ready else 503
+    response.headers['Cache-Control'] = 'no-store'
+    return {'status': 'ready' if ready else 'not_ready', 'checks': checks}
 
 
 @app.get('/api/analysis-readiness', response_model=AnalysisReadiness)

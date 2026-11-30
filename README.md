@@ -2,6 +2,26 @@
 
 A master's capstone project exploring how AI-assisted pull request reviews and static analysis can help developers improve code quality. The planned assistant will retrieve pull request information from GitHub, analyze proposed code changes, and present actionable review feedback through a web interface.
 
+## Quick start (local, macOS)
+
+```bash
+scripts/dev.sh start     # PostgreSQL 18 (Homebrew service), FastAPI :8000, Vite :5173 + health checks
+scripts/dev.sh status    # one line per component; exit 1 if anything is down
+scripts/dev.sh stop      # stop FastAPI and Vite (add --db to also stop PostgreSQL)
+```
+
+Open <http://127.0.0.1:5173>. Processes run detached (they survive closing the terminal); PIDs and
+logs are in the ignored `.run/` directory (`scripts/dev.sh logs backend`). The script never reads or
+prints `backend/.env`; a missing virtual environment, `node_modules`, `.env`, PostgreSQL service or a
+busy port produces a specific fix-it message. `GET /health` is liveness; `GET /health/ready` confirms
+the database is reachable and the schema is at the shipped migration head.
+`scripts/dev.sh backup` writes an owner-only `pg_dump` to `backups/`.
+
+- [Demonstration guide](docs/demo-guide.md): accounts, walkthrough, expected results, fallbacks.
+- [Security review and deployment readiness](docs/deployment.md): audit, blockers, checklist,
+  production examples (`backend/.env.production.example`, `frontend/.env.production.example`).
+- The manual per-terminal commands below still work.
+
 ## Authentication and private review history
 
 Accounts use PostgreSQL-backed server sessions (Argon2id passwords, HttpOnly cookies, CSRF tokens, persistent sign-in throttling). New registrations verify their email address and then require administrator approval; account settings support email changes, per-device session sign-out and an optional per-user GitHub connection for private repositories (see [docs/authentication.md](docs/authentication.md)); AI reviews, static scans, GitHub fetching and comments are administrator-only; every saved review and scan is private to its owner. Migrations `0005`/`0006` and the one-time `python -m auth_cli bootstrap-admin` transfer are tested on isolated databases but **not yet applied** to the local database: until the approved cutover, the API fails closed and sign-in reports that the migration is pending. See [authentication design and cutover runbook](docs/authentication.md).

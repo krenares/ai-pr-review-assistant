@@ -35,6 +35,10 @@ def reservation_input(pr,settings):
     bound=2*len((payload+INSTRUCTIONS+json.dumps(ModelReview.model_json_schema())).encode())+4096
     return payload,bound,coverage
 
+def plain_usd(value)->str:
+    """Plain fixed-point text; str(Decimal('0.00000000')) would be '0E-8', which clients reject."""
+    return format(Decimal(value),'f')
+
 class QuotaService:
     def __init__(self,sessions=session_scope,clock=lambda:datetime.now(timezone.utc)):
         self.sessions,self.clock=sessions,clock
@@ -57,7 +61,7 @@ class QuotaService:
             policy=PolicyInput() if p is None else PolicyInput(**{k:(p.providers.split(',') if p.providers else []) if k=='providers' else format(p.monthly_usd,'f') if k=='monthly_usd' else getattr(p,k) for k in PolicyInput.model_fields})
             month=self.clock().strftime('%Y-%m')
             count,hold=s.execute(select(func.count(),func.coalesce(func.sum(UsageReservation.hold_usd),0)).where(UsageReservation.user_id==user_id,UsageReservation.month==month)).one()
-            return dict(policy=policy.model_dump(),month=month,consumed_reviews=count,reserved_usd=str(hold),remaining_reviews=max(0,policy.monthly_reviews-count),remaining_usd=str(max(Decimal(0),Decimal(policy.monthly_usd)-hold)))
+            return dict(policy=policy.model_dump(),month=month,consumed_reviews=count,reserved_usd=plain_usd(hold),remaining_reviews=max(0,policy.monthly_reviews-count),remaining_usd=plain_usd(max(Decimal(0),Decimal(policy.monthly_usd)-Decimal(hold))))
     def assign(self,admin,user_id,data):
         if not admin.is_admin:raise QuotaError(403,'Administrator access is required.')
         with self.sessions() as s:
@@ -91,7 +95,7 @@ class QuotaService:
         except PricingError:hold=None;reasons.append('model_input_limit')
         if p and hold is not None and hold>Decimal(snapshot['remaining_usd']):reasons.append('spend_limit')
         return ReviewEstimate(repository=pr.repository,number=pr.number,provider=provider,model=model,
-            max_reservation_usd=str(hold) if hold is not None else None,input_token_bound=bound,
+            max_reservation_usd=plain_usd(hold) if hold is not None else None,input_token_bound=bound,
             input_allowance=p['input_tokens'] if p else None,output_token_cap=cap,
             quota_sufficient=not any(r not in ('provider_disabled','credential_missing') for r in reasons),
             blocking_reasons=reasons,provider_enabled=settings.enabled,planned_files=len(coverage.analyzed_files),

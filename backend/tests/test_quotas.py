@@ -53,6 +53,19 @@ class QuotaTests(unittest.TestCase):
   self.assertEqual(self.service.snapshot(OWNER)['remaining_reviews'],0)
   self.assertEqual(self.service.snapshot(OTHER)['remaining_reviews'],2)
   with self.assertRaises(QuotaError):self.service.check(self.user,'ai','gemini')
+ def test_money_fields_are_plain_decimals_the_client_accepts(self):
+  import re
+  plain=re.compile(r'^\d+(?:\.\d{1,8})?$')  # Same rule as frontend/src/api/allowances.ts.
+  self.service.assign(self.admin,OTHER,self.data)
+  def check():
+   snap=self.service.snapshot(OTHER)
+   for key in ('reserved_usd','remaining_usd'):self.assertRegex(snap[key],plain,key)
+   self.assertRegex(snap['policy']['monthly_usd'],plain)
+  check()  # No reservations: an empty SUM must not render as scientific notation (0E-8).
+  with self.factory() as s:
+   s.add(UsageReservation(user_id=OTHER,request_key=str(uuid4()),month='2026-11',provider='openai',model='gpt-6-luna',payload_hash='0'*64,
+                          hold_usd=0,input_bound=1,output_cap=1,pricing_json='{}'));s.commit()
+  check()  # Zero-valued hold.
  def test_exhaustion_duplicate_and_uncertain_holds_survive_restart(self):
   self.service.assign(self.admin,OTHER,self.data);key=str(uuid4());self.reserve(key)
   with self.assertRaises(QuotaError):self.reserve(key)

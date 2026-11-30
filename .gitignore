@@ -55,3 +55,6 @@ service-account*.json
 
 # Private, append-only GitHub comment publication claims
 /backend/.local/github-comment-publications/
+
+# Local start/stop script state: PIDs and logs (scripts/dev.sh)
+/.run/
