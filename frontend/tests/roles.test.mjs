@@ -16,7 +16,7 @@ test('administrators get Administration and My Workspace navigation; members kee
   const admin = navigationFor(true), member = navigationFor(false)
   assert.deepEqual(plain([...new Set(admin.map(item => item.group))]), ['Administration', 'My Workspace'])
   assert.deepEqual(plain(admin.slice(0, 3).map(item => [item.to, item.title])), [['/admin', 'Admin Dashboard'], ['/admin/users', 'Users'], ['/dashboard', 'My Dashboard']])
-  assert.ok(!member.some(item => item.to.startsWith('/admin') || item.to === '/reviews/new'))
+  assert.ok(!member.some(item => item.to.startsWith('/admin')))
   assert.equal(member[0].title, 'Dashboard')
   assert.equal(homePathFor('admin'), '/admin'); assert.equal(homePathFor('user'), '/dashboard'); assert.equal(homePathFor(undefined), '/dashboard')
 })

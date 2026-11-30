@@ -1,3 +1,4 @@
+import { PolicyEditor } from './DeveloperAllowance'
 import { useCallback, useState } from 'react'
 import { asResourceError, changeAccountRole, changeAccountStatus, fetchAccounts, issuePasswordReset } from '../api/auth'
 import type { AccountAction, AdminAccount, IssuedReset, Role } from '../api/auth'
@@ -90,6 +91,7 @@ export default function AccountManager({ initialFilter = 'pending', onChanged, t
           <div className="list-row-meta"><span>{account.email}</span>
             <span>Requested <ReviewTimestamp value={account.created_at} /></span>
             <span>{account.last_login_at ? <>Last sign-in <ReviewTimestamp value={account.last_login_at} /></> : 'Never signed in'}</span></div>
+          {account.role !== 'admin' && <PolicyEditor userId={account.id} />}
           {!self && !confirmingThis && <div className="row-actions">
             {account.status === 'pending' && <><button type="button" className="button-primary" disabled={busy !== null} onClick={() => request(account, { id: account.id, kind: 'approve' })}>Approve</button>
               <button type="button" className="button-secondary" disabled={busy !== null} onClick={() => request(account, { id: account.id, kind: 'reject' })}>Reject</button></>}

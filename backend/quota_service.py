@@ -1,0 +1,110 @@
+"""Fail-closed permissions; serialized, permanent pre-dispatch holds. No SDK clients."""
+import hashlib
+import json
+import os
+from datetime import datetime, timezone
+from decimal import Decimal, ROUND_UP
+from uuid import UUID
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
+from pydantic import BaseModel, ConfigDict, Field
+from typing import Literal
+from auth_models import User, AuthEvent
+from database import session_scope
+from quota_models import DeveloperPolicy, UsageReservation
+from review_common import INSTRUCTIONS, prepare_input
+from review_schemas import ModelReview
+
+class QuotaError(Exception):
+    def __init__(self,status,message):self.status,self.message=status,message;super().__init__(message)
+class PolicyInput(BaseModel):
+    model_config=ConfigDict(extra='forbid',strict=True)
+    fetch_enabled: bool=False
+    static_enabled: bool=False
+    ai_enabled: bool=False
+    providers: list[Literal['openai','claude','gemini']]=Field(default_factory=list,max_length=3)
+    monthly_reviews: int=Field(default=0,ge=0,le=10000)
+    monthly_usd: str=Field(default='0',pattern=r'^\d{1,5}(?:\.\d{1,8})?$')
+    input_tokens: int=Field(default=0,ge=0,le=250000)
+    output_tokens: int=Field(default=0,ge=0,le=4000)
+
+class QuotaService:
+    def __init__(self,sessions=session_scope,clock=lambda:datetime.now(timezone.utc)):
+        self.sessions,self.clock=sessions,clock
+    def user_lock(self,s,user_id):
+        # An UPDATE takes a real PostgreSQL row lock, and serializes SQLite writers too.
+        if s.execute(update(User).where(User.id==user_id,User.status=='active').values(updated_at=User.updated_at)).rowcount!=1:
+            raise QuotaError(403,'An active account is required.')
+    def policy(self,s,user_id):return s.get(DeveloperPolicy,user_id)
+    def check(self,principal,action,provider=None):
+        if principal.is_admin:return None
+        with self.sessions() as s:
+            p=self.policy(s,principal.id)
+            if not p or not getattr(p,action+'_enabled') or provider and provider not in p.providers.split(','):
+                raise QuotaError(403,'Your account does not have permission for this action or provider.')
+            return PolicyInput(**{k:(p.providers.split(',') if p.providers else []) if k=='providers' else format(p.monthly_usd,'f') if k=='monthly_usd' else getattr(p,k) for k in PolicyInput.model_fields})
+    def snapshot(self,user_id):
+        with self.sessions() as s:
+            if s.get(User,user_id) is None:raise QuotaError(404,'Account not found.')
+            p=self.policy(s,user_id)
+            policy=PolicyInput() if p is None else PolicyInput(**{k:(p.providers.split(',') if p.providers else []) if k=='providers' else format(p.monthly_usd,'f') if k=='monthly_usd' else getattr(p,k) for k in PolicyInput.model_fields})
+            month=self.clock().strftime('%Y-%m')
+            count,hold=s.execute(select(func.count(),func.coalesce(func.sum(UsageReservation.hold_usd),0)).where(UsageReservation.user_id==user_id,UsageReservation.month==month)).one()
+            return dict(policy=policy.model_dump(),month=month,consumed_reviews=count,reserved_usd=str(hold),remaining_reviews=max(0,policy.monthly_reviews-count),remaining_usd=str(max(Decimal(0),Decimal(policy.monthly_usd)-hold)))
+    def assign(self,admin,user_id,data):
+        if not admin.is_admin:raise QuotaError(403,'Administrator access is required.')
+        with self.sessions() as s:
+            actor=s.get(User,admin.id)
+            if not actor or actor.role!='admin' or actor.status!='active':raise QuotaError(403,'Active administrator access is required.')
+            # Lock the same row used by reservations, including pending target accounts.
+            if s.execute(update(User).where(User.id==user_id).values(updated_at=User.updated_at)).rowcount!=1:raise QuotaError(404,'Account not found.')
+            p=self.policy(s,user_id)
+            if p is None:p=DeveloperPolicy(user_id=user_id);s.add(p)
+            for k,v in data.model_dump().items():setattr(p,k,','.join(sorted(set(v))) if k=='providers' else Decimal(v) if k=='monthly_usd' else v)
+            s.add(AuthEvent(user_id=user_id,actor_id=admin.id,event='developer_policy_updated'));s.commit()
+        return self.snapshot(user_id)
+    def reserve(self,principal,provider,model,pr,settings,key):
+        if principal.is_admin:return None
+        try:key=str(UUID(key))
+        except (ValueError,TypeError,AttributeError):raise QuotaError(422,'A unique X-Review-Request-ID is required.') from None
+        selected,_=prepare_input(pr,settings)
+        payload=json.dumps(dict(repository=pr.repository,number=pr.number,files=selected),ensure_ascii=False)
+        # Overestimate rather than infer a cheap token count from character averages.
+        bound=2*len((payload+INSTRUCTIONS+json.dumps(ModelReview.model_json_schema())).encode())+4096
+        try:
+            rates=json.loads(os.getenv('DEVELOPER_REVIEW_PRICING_JSON','{}'))[provider+':'+model]
+            checked=datetime.fromisoformat(rates['checked_at']);expires=datetime.fromisoformat(rates['expires_at']);now=self.clock()
+            if not checked.tzinfo or not expires.tzinfo or not checked<=now<expires or (expires-checked).total_seconds()>86400:raise ValueError()
+            if not all(isinstance(rates[k],str) for k in ('input_per_million','output_per_million')):raise ValueError()
+            a,b=Decimal(rates['input_per_million']),Decimal(rates['output_per_million'])
+            if not all(v.is_finite() and 0<v<=10000 for v in (a,b)) or rates.get('accounting')!='all-input-and-combined-output':raise ValueError()
+        except (KeyError,ValueError,TypeError,ArithmeticError):raise QuotaError(503,'Fresh server-approved model pricing and token accounting are required.') from None
+        with self.sessions() as s:
+            self.user_lock(s,principal.id)
+            if not checked<=self.clock()<expires:raise QuotaError(503,'Pricing expired before reservation.')
+            p=self.policy(s,principal.id)
+            if not p or not p.fetch_enabled or not p.ai_enabled or provider not in p.providers.split(','):raise QuotaError(403,'AI review permission is unavailable.')
+            if bound>p.input_tokens or p.output_tokens<256:raise QuotaError(403,'The review exceeds your token allowance.')
+            cap=min(p.output_tokens,settings.max_output_tokens)
+            hold=((a*bound+b*cap)/Decimal(1000000)).quantize(Decimal('.00000001'),rounding=ROUND_UP)
+            if s.scalar(select(UsageReservation.id).where(UsageReservation.user_id==principal.id,UsageReservation.request_key==key)):raise QuotaError(409,'This request has already consumed a reservation. Do not retry.')
+            month=self.clock().strftime('%Y-%m')
+            count,total=s.execute(select(func.count(),func.coalesce(func.sum(UsageReservation.hold_usd),0)).where(UsageReservation.user_id==principal.id,UsageReservation.month==month)).one()
+            if count>=p.monthly_reviews or total+hold>p.monthly_usd:raise QuotaError(429,'Your monthly review or estimated spending allowance is exhausted.')
+            record=UsageReservation(user_id=principal.id,request_key=key,month=month,provider=provider,model=model,payload_hash=hashlib.sha256(payload.encode()).hexdigest(),hold_usd=hold,input_bound=bound,output_cap=cap,state='uncertain',pricing_json=json.dumps({k:rates[k] for k in ('input_per_million','output_per_million','checked_at','expires_at','accounting')}))
+            s.add(record);s.commit();return record.id,cap
+    def validate_usage(self,principal,reservation,usage):
+        if reservation is None:return
+        with self.sessions() as s:
+            record=s.get(UsageReservation,reservation[0])
+            if not record or record.user_id!=principal.id or not usage or usage.input_tokens>record.input_bound or usage.output_tokens>record.output_cap:
+                raise QuotaError(502,'Provider usage could not be verified within the reservation. Do not retry.')
+    def complete(self,principal,reservation,usage):
+        if reservation is None:return
+        with self.sessions() as s:
+            record=s.get(UsageReservation,reservation[0])
+            if not record or record.user_id!=principal.id or record.state!='uncertain':raise QuotaError(409,'Reservation verification failed.')
+            record.state='completed';record.usage_json=json.dumps(usage.model_dump() if usage else None)[:2000];s.commit()
+
+_service=QuotaService()
+def get_quota_service():return _service

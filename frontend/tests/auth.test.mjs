@@ -73,17 +73,17 @@ test('protected routes never render workspace data before a session is confirmed
   assert.match(unavailable, /Sign-in is unavailable/); assert.match(unavailable, /role="alert"/); assert.doesNotMatch(unavailable, /Main navigation/)
 })
 
-test('members get a private workspace without admin-only analysis, comments or user management', async () => {
+test('members get permission-gated analysis without admin comments or user management', async () => {
   const { default: App } = await loadFrontend('App.tsx', undefined, null, REAL_AUTH)
   const member = { status: 'authenticated', user: user('user') }
   const dashboard = renderFrontend(App, { initialAuth: member }, '/reviews/history')
   assert.match(dashboard, /aria-label="Main navigation"/)
-  assert.doesNotMatch(dashboard, /aria-label="New Review"|aria-label="Users"|topbar-new/)
+  assert.doesNotMatch(dashboard, /aria-label="Users"|topbar-new/)
   assert.match(dashboard, /aria-label="Account menu for Member Person"/)
-  for (const route of ['/reviews/new', '/admin/users', '/reviews/history/00000000-0000-0000-0000-000000000001/github-comments'])
+  for (const route of ['/admin/users', '/reviews/history/00000000-0000-0000-0000-000000000001/github-comments'])
     assert.match(renderFrontend(App, { initialAuth: member }, route), /Administrator access required/, route)
   const scans = renderFrontend(App, { initialAuth: member }, '/static-analysis')
-  assert.match(scans, /Scans are run by administrators/); assert.doesNotMatch(scans, /Run Static Analysis/)
+  assert.match(scans, /Monthly allowance/); assert.doesNotMatch(scans, /Run Static Analysis/)
   const admin = renderFrontend(App, { initialAuth: { status: 'authenticated', user: user('admin') } }, '/dashboard')
   assert.match(admin, /aria-label="New Review"/); assert.match(admin, /aria-label="Users"/); assert.match(admin, /topbar-new/)
 })

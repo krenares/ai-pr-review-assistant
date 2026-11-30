@@ -6,7 +6,7 @@ export type NavigationItem = { to: string; title: string; icon: IconName; group:
 /** Member navigation (also the source of the personal workspace items administrators see). */
 export const navigation: NavigationItem[] = [
   { to: '/dashboard', title: 'Dashboard', icon: 'dashboard', group: 'Overview' },
-  { to: '/reviews/new', title: 'New Review', icon: 'review', group: 'Reviews', adminOnly: true },
+  { to: '/reviews/new', title: 'New Review', icon: 'review', group: 'Reviews' },
   { to: '/reviews/history', title: 'Review History', icon: 'history', group: 'Reviews' },
   { to: '/comparison', title: 'AI Comparison', icon: 'comparison', group: 'Analysis' },
   { to: '/static-analysis', title: 'Static Analysis', icon: 'code', group: 'Analysis' },

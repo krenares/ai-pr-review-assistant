@@ -6,6 +6,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from database import DatabaseError, get_engine, verify_database_target
 from models import Base
+import auth_models
+import quota_models
 import static_models  # Register additive static metadata without changing AI models.
 
 target_metadata = Base.metadata

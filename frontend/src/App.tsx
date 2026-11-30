@@ -32,7 +32,7 @@ export default function App({ initialAuth }: { initialAuth?: AuthState }) {
         <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route element={<RequireAuth><DashboardLayout /></RequireAuth>}>
           <Route path="dashboard" element={<DashboardPage />} />
-          <Route path="reviews/new" element={<RequireAdmin><NewReviewPage /></RequireAdmin>} />
+          <Route path="reviews/new" element={<NewReviewPage />} />
           <Route path="reviews/history" element={<ReviewHistoryPage />} />
           <Route path="reviews/history/:reviewId" element={<ReviewDetailPage />} />
           <Route path="reviews/history/:reviewId/github-comments" element={<RequireAdmin><GitHubCommentsPage /></RequireAdmin>} />

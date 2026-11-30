@@ -2952,3 +2952,6 @@ a.theme-menu-item {
     padding:14px;
   }
 }
+
+.quota-editor { display:grid; gap:12px; max-width:600px; }
+.quota-editor label { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }

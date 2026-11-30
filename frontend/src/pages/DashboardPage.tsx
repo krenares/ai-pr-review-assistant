@@ -1,3 +1,4 @@
+import { DeveloperWorkspace } from '../components/DeveloperAllowance'
 import { useCallback } from 'react'
 import { Link } from 'react-router'
 import Icon from '../components/Icon'
@@ -85,6 +86,7 @@ export default function DashboardPage() {
       description={isAdmin ? 'Your personal review workspace. Only reviews and scans you own appear here.' : undefined}>
       <button type="button" className="button-secondary" disabled={state.status === 'loading'} onClick={refresh}>Refresh saved data</button>
     </PageHeader>
+    <DeveloperWorkspace />
     <div aria-busy={state.status === 'loading'}><DashboardOverview state={state} onRetry={refresh} /></div>
     <section className="dashboard-capabilities" aria-labelledby="dashboard-capabilities-title">
       <h2 id="dashboard-capabilities-title" className="section-title">Workflows</h2>

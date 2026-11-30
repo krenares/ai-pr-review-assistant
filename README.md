@@ -1191,3 +1191,50 @@ findings do not receive a green summary. Combined evidence stays neutral because
 historical AI revisions cannot be aligned with the static snapshot. Counts include
 duplicate reports and are never combined into a unique-defect or accuracy score.
 Stored findings, severity classifications and evaluation methods are unchanged.
+
+### Individual developer permissions and usage reservations (migration 0007 pending)
+
+Administrators can load and save each member's permissions from the account list
+in Admin Dashboard/Users. PR fetching, static scans and AI reviews default to
+disabled; absent policies also deny access. Monthly review/spend allowances and
+input/output caps default to zero, with no providers allowed. Members see only
+their own allowance and private results. GitHub comment preparation/publication
+remains admin-only. Admin execution retains its existing global safeguards and is
+not charged to developer allowances.
+
+`GET /api/account/allowance` returns the signed-in user's UTC calendar-month
+allowance; admin-only GET/POST `/api/admin/allowances/{user_id}` manages policies.
+Session, CSRF, active-account checks and global provider flags remain mandatory.
+New Review and Static Analysis are permission-gated; the backend is authoritative.
+
+Developer AI calls require a unique `X-Review-Request-ID`, an approved compatible
+model, and fresh server-operated `DEVELOPER_REVIEW_PRICING_JSON` metadata keyed by
+`provider:model`. Each entry requires decimal-string `input_per_million` and
+`output_per_million`, timezone-aware `checked_at`/`expires_at` (maximum 24 hours),
+and `accounting: "all-input-and-combined-output"`. An operator must verify that
+rates cover full-price input and combined response/thinking output for that model
+and account. No default rates or model-price assumptions are invented. Missing,
+expired or invalid pricing blocks developer generation. This does not verify
+provider account access or guarantee an invoice ceiling.
+
+Before dispatch a transaction locks the account row, rechecks permissions and
+monthly counts/holds, and commits a permanent reservation with request/payload
+hashes, model, token bounds, rates and USD hold. Input is conservatively bounded
+by twice serialized UTF-8 prompt/schema bytes plus 4,096 overhead tokens; input
+above the user's cap is rejected. Output is capped at the smaller server/user
+limit. Holds use full rates and round upward; no cache discounts are assumed.
+Reservations begin `uncertain`, so failures, cancellations and crashes never
+refund/recycle allowance. Successful persistence and verified usage mark completion.
+Unknown/over-limit usage is rejected before review persistence. A consumed request
+key cannot be replayed, even in a new month. There is no automatic retry or reset
+endpoint; policy changes do not rewrite historical holds.
+
+Migration `0007_developer_quotas` only adds `developer_policies` and
+`usage_reservations`; it neither changes accounts/ownership nor backfills reviews.
+It has **not** been applied to the real database. Before applying: create a fresh
+custom-format PostgreSQL 18 backup, verify isolated restoration and record counts,
+obtain explicit owner approval, then upgrade only the verified local target.
+Until then developer policy endpoints fail closed with 503; existing admin/private
+history workflows remain available on revision 0006. Automatic downgrade refuses
+to erase accounting evidence. Review deployment settings and approved pricing
+before deliberately enabling any globally disabled provider.

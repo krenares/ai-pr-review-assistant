@@ -197,7 +197,7 @@ class AuthService:
         with self.sessions() as session:
             self.verify_target(session.connection())
             version = session.execute(text('SELECT version_num FROM alembic_version')).scalar_one_or_none()
-            if version != AUTH_REVISION:
+            if version not in (AUTH_REVISION, '0007_developer_quotas'):
                 raise DatabaseError('Account storage requires the approved authentication migration.')
 
     def event(self, session: Session, event: str, user_id: UUID | None = None, actor_id: UUID | None = None) -> None:
@@ -547,7 +547,7 @@ class AuthService:
             report: dict[str, object] = {'revision': version}
             report['reviews'] = session.scalar(select(func.count()).select_from(Review)) or 0
             report['static_runs'] = session.scalar(select(func.count()).select_from(StaticAnalysisRun)) or 0
-            if version in (TRANSFER_REVISION, AUTH_REVISION):
+            if version in (TRANSFER_REVISION, AUTH_REVISION, '0007_developer_quotas'):
                 report['unowned_reviews'] = session.scalar(select(func.count()).select_from(Review).where(Review.user_id.is_(None))) or 0
                 report['unowned_static_runs'] = session.scalar(select(func.count()).select_from(StaticAnalysisRun).where(StaticAnalysisRun.user_id.is_(None))) or 0
                 report['accounts_by_status'] = dict(session.execute(select(User.status, func.count()).group_by(User.status)).all())

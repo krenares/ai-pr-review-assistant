@@ -52,7 +52,7 @@ class ReviewPersistenceService:
             verify_database_target(session.connection())
             revision = session.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
             # Ownership must be enforced before any new review can be saved.
-            if revision != OWNERSHIP_REVISION:
+            if revision not in (OWNERSHIP_REVISION, '0007_developer_quotas'):
                 raise DatabaseError("The review database requires the expected migration.")
             if require_model_identity:
                 session.execute(select(Review.requested_model_value).limit(0))

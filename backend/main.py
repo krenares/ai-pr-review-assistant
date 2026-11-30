@@ -1,3 +1,5 @@
+from quota_routes import router as quota_router, fetch_permission, static_permission, ai_permission
+from quota_service import get_quota_service, QuotaError
 from github_comment_routes import router as github_comment_router
 from auth_routes import (
     OriginCheckMiddleware, account_router, admin_overview_router, admin_router, allowed_origins, auth_router, current_principal, require_admin,
@@ -8,7 +10,7 @@ from typing import Annotated
 from uuid import UUID
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException, Query, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Response, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
@@ -43,6 +45,7 @@ from quality_service import QualityAssessmentService, get_quality_service
 load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
 
 app = FastAPI()
+app.include_router(quota_router)
 app.include_router(auth_router)
 app.include_router(account_router)
 app.include_router(admin_router)
@@ -57,7 +60,7 @@ app.add_middleware(
     allow_origins=allowed_origins(),
     allow_credentials=True,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "X-GitHub-Comment-Confirmation", "X-CSRF-Token"],
+    allow_headers=["Content-Type", "X-GitHub-Comment-Confirmation", "X-CSRF-Token", "X-Review-Request-ID"],
     expose_headers=["Location"],
 )
 
@@ -68,9 +71,20 @@ async def health() -> dict[str, str]:
 
 
 @app.get('/api/analysis-readiness', response_model=AnalysisReadiness)
-def get_analysis_readiness(response: Response, admin: Principal = Depends(require_admin)) -> AnalysisReadiness:
+def get_analysis_readiness(response: Response, admin: Principal = Depends(ai_permission)) -> AnalysisReadiness:
     response.headers['Cache-Control'] = 'no-store'
-    return analysis_readiness(analysis_guard)
+    result = analysis_readiness(analysis_guard)
+    if not admin.is_admin:
+        try:
+            snapshot = get_quota_service().snapshot(admin.id)
+            policy = snapshot['policy']
+            for provider in result.providers:
+                if not policy['fetch_enabled'] or provider.provider not in policy['providers'] or snapshot['remaining_reviews'] == 0 or float(snapshot['remaining_usd']) <= 0:
+                    provider.can_initiate = False
+                    provider.status = 'unavailable'
+        except DatabaseError:
+            raise HTTPException(503,'Developer permissions are unavailable.') from None
+    return result
 
 
 @app.get('/api/dashboard', response_model=DashboardSummary)
@@ -84,7 +98,7 @@ def dashboard_summary(service: DashboardService = Depends(get_dashboard_service)
 
 @app.post("/api/pull-requests/fetch", response_model=PullRequestMetricsResponse | PullRequestResponse)
 async def fetch_pull_request(request: FetchPullRequestRequest, include_metrics: bool = Query(default=False),
-                             admin: Principal = Depends(require_admin)) -> PullRequestResponse:
+                             admin: Principal = Depends(fetch_permission)) -> PullRequestResponse:
     try:
         settings = Settings.from_environment()
     except ValidationError:
@@ -99,7 +113,7 @@ async def fetch_pull_request(request: FetchPullRequestRequest, include_metrics: 
 @app.post('/api/static-analyses', response_model=SavedStaticAnalysisResponse)
 async def analyze_static(request: FetchPullRequestRequest, response: Response,
     store: StaticPersistenceService = Depends(get_static_store),
-    admin: Principal = Depends(require_admin)) -> StaticAnalysisResponse:
+    admin: Principal = Depends(static_permission)) -> StaticAnalysisResponse:
     scanned = False
     try:
         await run_in_threadpool(store.check_ready)
@@ -108,6 +122,8 @@ async def analyze_static(request: FetchPullRequestRequest, response: Response,
         scan_id = await run_in_threadpool(lambda: store.save(request.url, result, user_id=admin.id))
         response.headers['Location'] = f'/api/static-analyses/{scan_id}'
         return result.model_copy(update={'scan_id': scan_id})
+    except QuotaError as error:
+        raise HTTPException(error.status,error.message) from None
     except DatabaseError:
         message = ('Static analysis completed but could not be saved. No automatic retry was made.' if scanned else
             'Static-analysis storage is unavailable or its migration is pending. No static scan was started.')
@@ -143,7 +159,13 @@ def get_static_analysis(scan_id: UUID, store: StaticPersistenceService = Depends
 
 @app.get('/api/models', response_model=ModelCatalogResponse)
 async def available_models(provider: ProviderChoice = Query(default='openai'),
-    catalog: ModelCatalog = Depends(get_model_catalog), admin: Principal = Depends(require_admin)) -> ModelCatalogResponse:
+    catalog: ModelCatalog = Depends(get_model_catalog), admin: Principal = Depends(ai_permission)) -> ModelCatalogResponse:
+    try:
+        await run_in_threadpool(get_quota_service().check, admin, 'ai', provider)
+    except QuotaError as error:
+        raise HTTPException(error.status,error.message) from None
+    except DatabaseError:
+        raise HTTPException(503,'Developer permissions are unavailable.') from None
     return await catalog.get(provider)
 
 
@@ -153,9 +175,12 @@ async def analyze_pull_request(
     response: Response,
     store: ReviewPersistenceService = Depends(get_review_store),
     catalog: ModelCatalog = Depends(get_model_catalog),
-    admin: Principal = Depends(require_admin),
+    admin: Principal = Depends(ai_permission),
+    quota=Depends(get_quota_service),
+    request_key: str | None = Header(default=None,alias='X-Review-Request-ID'),
 ) -> AnalysisResponse:
     acquired = False
+    reservation = None
     analysis_completed = False
     provider_name = {'openai': 'OpenAI', 'claude': 'Claude', 'gemini': 'Gemini'}[request.provider]
     try:
@@ -164,6 +189,8 @@ async def analyze_pull_request(
         settings = (GeminiSettings.from_environment() if request.provider == 'gemini' else
                     ClaudeSettings.from_environment() if request.provider == 'claude' else ReviewSettings.from_environment())
         settings.require_enabled()
+        await run_in_threadpool(quota.check, admin, 'fetch')
+        await run_in_threadpool(quota.check, admin, 'ai', request.provider)
         selected_model = await catalog.resolve(request.provider, request.model, settings.model)
         settings = settings.model_copy(update={'model': selected_model})
         github_settings = Settings.from_environment()
@@ -173,14 +200,21 @@ async def analyze_pull_request(
         prepare_input(pr, settings)
         if request.provider == 'gemini':
             await run_in_threadpool(store.check_ready, 'Gemini', require_model_identity=True)
+            reservation = await run_in_threadpool(quota.reserve, admin, request.provider, selected_model, pr, settings, request_key)
+            if reservation is not None: settings = settings.model_copy(update={'max_output_tokens': reservation[1]})
             result = await GeminiReviewService(settings).analyze(pr)
         elif request.provider == 'claude':
             await run_in_threadpool(store.check_ready, 'Anthropic', require_model_identity=True)
+            reservation = await run_in_threadpool(quota.reserve, admin, request.provider, selected_model, pr, settings, request_key)
+            if reservation is not None: settings = settings.model_copy(update={'max_output_tokens': reservation[1]})
             result = await ClaudeReviewService(settings).analyze(pr)
         else:
             await run_in_threadpool(store.check_ready, require_model_identity=True)
+            reservation = await run_in_threadpool(quota.reserve, admin, request.provider, selected_model, pr, settings, request_key)
+            if reservation is not None: settings = settings.model_copy(update={'max_output_tokens': reservation[1]})
             result = await OpenAIReviewService(settings).analyze(pr)
         result = selected_response(result, selected_model, explicit=request.model is not None)
+        await run_in_threadpool(quota.validate_usage, admin, reservation, result.usage)
         analysis_completed = True
         if request.provider == 'gemini':
             review_id = await run_in_threadpool(lambda: store.save(request.url, pr, result, user_id=admin.id, provider='Gemini', requested_model_identifier=selected_model))
@@ -188,8 +222,11 @@ async def analyze_pull_request(
             review_id = await run_in_threadpool(lambda: store.save(request.url, pr, result, user_id=admin.id, provider='Anthropic', requested_model_identifier=selected_model))
         else:
             review_id = await run_in_threadpool(lambda: store.save(request.url, pr, result, user_id=admin.id, requested_model_identifier=selected_model))
+        await run_in_threadpool(quota.complete, admin, reservation, result.usage)
         response.headers["Location"] = f"/api/reviews/{review_id}"
         return result
+    except QuotaError as error:
+        raise HTTPException(error.status,error.message) from None
     except DatabaseError:
         message = (
             "Analysis completed but could not be saved. No automatic retry was made; "
