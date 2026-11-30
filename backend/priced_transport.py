@@ -53,7 +53,10 @@ class StandardReviewTransport(httpx2.AsyncBaseTransport):
                 aliases={'claude-haiku-4-5':'claude-haiku-4-5-20251001','claude-opus-4-5':'claude-opus-4-5-20251101'}
                 if not isinstance(actual,str) or actual not in (self.model,aliases.get(self.model)):raise ValueError()
             except (KeyError,ValueError,TypeError,AttributeError):raise AnalysisError(502,'The returned model, usage or service tier has unverified billing. No retry was made.') from None
-        return httpx2.Response(response.status_code,headers=response.headers,content=bytes(data),request=request,extensions=response.extensions)
+        # aiter_bytes() already decoded gzip/deflate bodies. Forwarding the original transfer headers
+        # would make the SDK decode plain JSON again (DecodingError, reported as "unreachable").
+        headers=[(k,v) for k,v in response.headers.multi_items() if k.lower() not in ('content-encoding','content-length','transfer-encoding')]
+        return httpx2.Response(response.status_code,headers=headers,content=bytes(data),request=request,extensions=response.extensions)
     def validate_usage(self,value):
         """Verify billing counters before SDK normalization discards cache detail."""
         def count(d,key,optional=False):

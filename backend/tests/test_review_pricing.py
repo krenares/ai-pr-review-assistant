@@ -135,6 +135,48 @@ class BillingEnvelopeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result.usage.input_tokens,100);self.assertEqual(result.usage.output_tokens,50)
             self.assertTrue(result.coverage.partial);self.assertIsNone(result.findings[0].diff_line)
             self.assertEqual(len(seen),1)
+    async def test_compressed_provider_responses_reach_the_sdks_intact(self):
+        """Regression: re-wrapped bodies are already decoded, so stale Content-Encoding must not be forwarded.
+
+        Previously a gzip-compressed 200 reply was decoded twice and the SDK reported "OpenAI is unreachable"
+        after the provider had already completed (and billed) the request."""
+        import gzip, zlib
+        from openai_review_service import OpenAIReviewService
+        from claude_review_service import ClaudeReviewService
+        from gemini_review_service import GeminiReviewService
+        from test_openai_reviews import pull_request,settings as os_,provider_response
+        from test_claude_reviews import settings as cs,response as cr
+        from test_gemini_reviews import settings as gs,response as gr
+        encoders={'gzip':gzip.compress,'deflate':zlib.compress}
+        for p,service,settings,response in [('openai',OpenAIReviewService,os_,provider_response()),('claude',ClaudeReviewService,cs,cr()),('gemini',GeminiReviewService,gs,gr(modelVersion=MODELS['gemini']))]:
+            response['usageMetadata' if p=='gemini' else 'usage']=response_for(p)['usageMetadata' if p=='gemini' else 'usage']
+            for encoding,encode in encoders.items():
+                with self.subTest(provider=p,encoding=encoding):
+                    seen=[]
+                    def handler(r,response=response,encoding=encoding,encode=encode):
+                        seen.append(1)
+                        return httpx2.Response(200,headers={'content-encoding':encoding,'content-type':'application/json'},content=encode(json.dumps(response).encode()))
+                    t=StandardReviewTransport(p,MODELS[p],1000,httpx2.MockTransport(handler))
+                    result=await service(settings(max_output_tokens=1000),t).analyze(pull_request())
+                    self.assertEqual(result.model,MODELS[p]);self.assertEqual(result.usage.total_tokens,150)
+                    self.assertEqual(len(seen),1)
+
+    async def test_rewrapped_response_drops_transfer_headers_and_keeps_errors_distinct(self):
+        import gzip
+        from openai_review_service import OpenAIReviewService
+        from test_openai_reviews import pull_request,settings as os_
+        body=json.dumps(response_for('openai')).encode()
+        t=StandardReviewTransport('openai',MODELS['openai'],1000,httpx2.MockTransport(lambda r:httpx2.Response(200,headers={'content-encoding':'gzip','content-type':'application/json','x-request-id':'req_synthetic'},content=gzip.compress(body))))
+        r=await t.handle_async_request(request_for('openai'));await r.aread()
+        self.assertNotIn('content-encoding',r.headers);self.assertEqual(r.headers['content-length'],str(len(body)))
+        self.assertEqual(r.headers['x-request-id'],'req_synthetic');self.assertEqual(json.loads(r.content),response_for('openai'))
+        # A compressed provider error must surface as a provider error, never as "unreachable".
+        error=gzip.compress(json.dumps({'error':{'message':'synthetic','type':'invalid_request_error'}}).encode())
+        t=StandardReviewTransport('openai',MODELS['openai'],1000,httpx2.MockTransport(lambda r:httpx2.Response(400,headers={'content-encoding':'gzip','content-type':'application/json'},content=error)))
+        with self.assertRaises(AnalysisError) as failure:await OpenAIReviewService(os_(max_output_tokens=1000),t).analyze(pull_request())
+        self.assertEqual(failure.exception.status_code,502);self.assertIn('could not process',failure.exception.message)
+        self.assertNotIn('unreachable',failure.exception.message)
+
     async def test_standard_tiers_are_pinned_once_and_no_second_dispatch(self):
         for p in MODELS:
             seen=[]
