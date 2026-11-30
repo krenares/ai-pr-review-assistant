@@ -92,3 +92,10 @@ Approval/rejection succeeds even if notification delivery fails; the administrat
 sees the delivery outcome. Registration/reset responses remain generic. With SMTP
 instead, configure verified TLS delivery separately; local outbox tests do not
 establish SMTP deliverability.
+
+## Private pull request fetch check
+
+After connecting GitHub, open **New Review**, paste the URL of an open pull request
+in a private repository the GitHub App is installed on, and select **Fetch Pull
+Request**. The title, author, branches and changed files should load through your
+connected account. Fetching is read-only: do not select Analyze or run a static scan.
