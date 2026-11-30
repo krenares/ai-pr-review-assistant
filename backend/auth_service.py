@@ -14,12 +14,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 import hashlib
 import os
 import re
 import secrets
+from typing import Literal
 from uuid import UUID
 
 from pwdlib import PasswordHash
@@ -27,10 +28,12 @@ from pwdlib.hashers.argon2 import Argon2Hasher
 from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
+from account_models import EmailVerification, SessionDevice
 from auth_models import AuthEvent, LoginThrottle, PasswordResetToken, User, UserSession
 from database import DatabaseError, session_scope, verify_database_target
 from models import Review
 from static_models import StaticAnalysisRun
+from schema_revisions import ACCOUNT_FEATURES, OWNERSHIP_ENFORCED
 
 AUTH_REVISION = '0006_require_ownership'
 TRANSFER_REVISION = '0005_auth_and_ownership'
@@ -38,6 +41,8 @@ SESSION_IDLE = timedelta(hours=8)
 SESSION_ABSOLUTE = timedelta(days=7)
 LAST_SEEN_RESOLUTION = timedelta(minutes=5)
 RESET_LIFETIME = timedelta(minutes=30)
+VERIFY_LIFETIME = timedelta(hours=24)
+RESEND_COOLDOWN = timedelta(seconds=60)
 THROTTLE_WINDOW = timedelta(minutes=15)
 # (failures allowed in the window, lock duration). The client limit is deliberately high
 # because local deployments see every request from the development proxy address.
@@ -78,6 +83,7 @@ class AccountView:
     created_at: datetime
     approved_at: datetime | None = None
     last_login_at: datetime | None = None
+    email_verified: bool | None = None  # None: verification is not active on this schema.
 
 
 @dataclass(frozen=True)
@@ -109,12 +115,41 @@ class SessionView:
     last_seen_at: datetime
     expires_at: datetime
     current: bool
+    device: str | None = None
 
 
 @dataclass(frozen=True)
 class IssuedReset:
-    token: str
+    token: str = field(repr=False)
     expires_at: datetime
+    email: str = ''
+    name: str = ''
+
+
+@dataclass(frozen=True)
+class Notice:
+    """An email to deliver after a committed change. Tokens live only in memory."""
+    kind: Literal['verify', 'email_change', 'email_changed', 'already_registered', 'approved', 'rejected',
+                  'reset', 'password_changed']
+    to: str
+    name: str
+    user_id: UUID | None = None
+    token: str | None = field(default=None, repr=False)
+    detail: str | None = None
+
+
+@dataclass(frozen=True)
+class VerificationResult:
+    status: Literal['verified', 'already_verified', 'email_changed']
+    notice: Notice | None = None
+
+
+@dataclass(frozen=True)
+class EmailStatus:
+    email: str
+    verified: bool
+    pending_email: str | None
+    available: bool
 
 
 @dataclass(frozen=True)
@@ -184,6 +219,22 @@ def account_view(user: User) -> AccountView:
                        last_login_at=aware(user.last_login_at))
 
 
+BROWSERS = (('Edg/', 'Edge'), ('OPR/', 'Opera'), ('Firefox/', 'Firefox'), ('FxiOS/', 'Firefox'), ('CriOS/', 'Chrome'),
+            ('Chrome/', 'Chrome'), ('Safari/', 'Safari'))
+SYSTEMS = (('iPhone', 'iOS'), ('iPad', 'iPadOS'), ('Android', 'Android'), ('CrOS', 'ChromeOS'), ('Mac OS X', 'macOS'),
+           ('Windows', 'Windows'), ('Linux', 'Linux'))
+
+
+def device_label(user_agent: str | None) -> str | None:
+    """Coarse, fixed-vocabulary label. The raw user agent is never stored."""
+    agent = (user_agent or '')[:512]
+    browser = next((name for token, name in BROWSERS if token in agent), None)
+    system = next((name for token, name in SYSTEMS if token in agent), None)
+    if browser and system:
+        return f'{browser} on {system}'
+    return browser or system
+
+
 class AuthService:
     def __init__(self, sessions: Callable[[], AbstractContextManager[Session]] = session_scope,
                  clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
@@ -197,11 +248,70 @@ class AuthService:
         with self.sessions() as session:
             self.verify_target(session.connection())
             version = session.execute(text('SELECT version_num FROM alembic_version')).scalar_one_or_none()
-            if version not in (AUTH_REVISION, '0007_developer_quotas'):
+            if version not in OWNERSHIP_ENFORCED:
                 raise DatabaseError('Account storage requires the approved authentication migration.')
 
     def event(self, session: Session, event: str, user_id: UUID | None = None, actor_id: UUID | None = None) -> None:
         session.add(AuthEvent(event=event, user_id=user_id, actor_id=actor_id, created_at=self.clock()))
+
+    # ---------- account features gated on migration 0008 ----------
+    @staticmethod
+    def features_ready(session: Session) -> bool:
+        return session.execute(text('SELECT version_num FROM alembic_version')).scalar_one_or_none() in ACCOUNT_FEATURES
+
+    def verification_enabled(self) -> bool:
+        with self.sessions() as session:
+            return self.features_ready(session)
+
+    def _require_features(self, session: Session) -> None:
+        if not self.features_ready(session):
+            raise AuthError(503, 'This feature needs the 0008_account_integrations database migration.')
+
+    @staticmethod
+    def _unverified(session: Session, user: User) -> bool:
+        row = session.get(EmailVerification, user.id)
+        return bool(row and row.verified_at is None and row.email == user.email)
+
+    def _new_verification(self, session: Session, user: User, email: str, now: datetime) -> str:
+        """Rotate the single outstanding link; any earlier link stops working."""
+        token = secrets.token_urlsafe(32)
+        row = session.get(EmailVerification, user.id)
+        if row is None:
+            row = EmailVerification(user_id=user.id, email=email, created_at=now)
+            session.add(row)
+        row.email, row.token_hash, row.token_expires_at = email, digest(token), now + VERIFY_LIFETIME
+        row.sent_at, row.verified_at = now, None
+        return token
+
+    def _recent_event(self, session: Session, user_id: UUID, event: str, within: timedelta) -> bool:
+        return bool(session.scalar(select(func.count()).select_from(AuthEvent).where(
+            AuthEvent.user_id == user_id, AuthEvent.event == event, AuthEvent.created_at > self.clock() - within)))
+
+    def _reauthenticate(self, session: Session, principal: Principal, password: str, client: str) -> User:
+        """Password confirmation for sensitive changes, throttled like sign-in."""
+        if self._locked(session, 'account', principal.user.email) or self._locked(session, 'ip', client):
+            raise AuthError(429, 'Too many attempts. Try again later.')
+        user = session.get(User, principal.id)
+        valid, _ = verify_password(password if isinstance(password, str) else '', user.password_hash if user else None)
+        if not valid or user is None or user.status != 'active':
+            self._fail(session, 'account', principal.user.email)
+            self._fail(session, 'ip', client)
+            self.event(session, 'reauth_failed', principal.id)
+            session.commit()
+            raise AuthError(400, 'The current password is incorrect.')
+        return user
+
+    def reauthenticate(self, principal: Principal, password: str, client: str) -> None:
+        with self.sessions() as session:
+            self._reauthenticate(session, principal, password, client)
+            self.event(session, 'reauthenticated', principal.id, principal.id)
+            session.commit()
+
+    def record_delivery(self, user_id: UUID, kind: str, outcome: str) -> None:
+        """Audit only the outcome and kind; never addresses, links or bodies."""
+        with self.sessions() as session:
+            self.event(session, f'email_{outcome}_{kind}'[:40], user_id)
+            session.commit()
 
     # ---------- persistent throttling ----------
     def _throttle_key(self, scope: str, value: str) -> str:
@@ -230,8 +340,11 @@ class AuthService:
             session.delete(row)
 
     # ---------- registration and sign-in ----------
-    def register(self, email: str, display_name: str, password: str, client: str) -> None:
-        """Always the same outcome for new and existing emails; never auto-activates."""
+    def register(self, email: str, display_name: str, password: str, client: str) -> Notice | None:
+        """Always the same response for new and existing emails; never auto-activates.
+
+        With verification active, a new account gets a verification link and an existing
+        address gets a notice (at most hourly) instead, so the response reveals nothing."""
         email = normalize_email(email)
         name = clean_display_name(display_name)
         validate_password(password, email)
@@ -240,17 +353,28 @@ class AuthService:
             if self._locked(session, 'register', client):
                 raise AuthError(429, 'Too many requests. Try again later.')
             self._fail(session, 'register', client)  # Counts every attempt from this client.
-            existing = session.scalar(select(User.id).where(User.email == email))
+            existing = session.scalar(select(User).where(User.email == email))
+            ready, now, notice = self.features_ready(session), self.clock(), None
             if existing is None:
-                now = self.clock()
                 user = User(email=email, display_name=name, password_hash=password_hash, role='user', status='pending',
                             created_at=now, updated_at=now, password_changed_at=now)
                 session.add(user)
                 session.flush()
                 self.event(session, 'registration_requested', user.id)
+                if ready:
+                    notice = Notice('verify', email, name, user.id, self._new_verification(session, user, email, now))
+            elif ready and existing.status in ('pending', 'active'):
+                row = session.get(EmailVerification, existing.id)
+                if self._unverified(session, existing) and (row.sent_at is None or aware(row.sent_at) + RESEND_COOLDOWN <= now):
+                    notice = Notice('verify', existing.email, existing.display_name, existing.id,
+                                    self._new_verification(session, existing, existing.email, now))
+                elif not self._recent_event(session, existing.id, 'existing_email_notice', timedelta(hours=1)):
+                    self.event(session, 'existing_email_notice', existing.id)
+                    notice = Notice('already_registered', existing.email, existing.display_name, existing.id)
             session.commit()
+            return notice
 
-    def login(self, email: str, password: str, client: str) -> IssuedSession:
+    def login(self, email: str, password: str, client: str, device: str | None = None) -> IssuedSession:
         generic = AuthError(401, 'Invalid email or password.')
         try:
             email = normalize_email(email)
@@ -268,6 +392,10 @@ class AuthService:
                 self.event(session, 'login_failed', user.id if user else None)
                 session.commit()
                 raise generic
+            if user.status in ('pending', 'active') and self.features_ready(session) and self._unverified(session, user):
+                self.event(session, 'login_blocked', user.id)
+                session.commit()
+                raise AuthError(403, 'Verify your email address before signing in. Use the link we sent, or request a new one.')
             if user.status != 'active':
                 self.event(session, 'login_blocked', user.id)
                 session.commit()
@@ -278,17 +406,20 @@ class AuthService:
             if updated_hash:
                 user.password_hash = updated_hash
             user.last_login_at = now
-            issued = self._issue_session(session, user, now)
+            issued = self._issue_session(session, user, now, device)
             self.event(session, 'login', user.id)
             session.commit()
             return issued
 
-    def _issue_session(self, session: Session, user: User, now: datetime) -> IssuedSession:
+    def _issue_session(self, session: Session, user: User, now: datetime, device: str | None = None) -> IssuedSession:
         token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
         record = UserSession(user_id=user.id, token_hash=digest(token), csrf_token=csrf, created_at=now,
                              last_seen_at=now, expires_at=now + SESSION_ABSOLUTE)
         session.add(record)
         session.flush()
+        label = device_label(device)
+        if label and self.features_ready(session):
+            session.add(SessionDevice(session_id=record.id, label=label))
         return IssuedSession(token=token, principal=Principal(account_view(user), record.id, csrf),
                              expires_at=record.expires_at)
 
@@ -334,8 +465,32 @@ class AuthService:
             now = self.clock()
             rows = session.scalars(select(UserSession).where(UserSession.user_id == principal.id,
                 UserSession.revoked_at.is_(None)).order_by(UserSession.created_at.desc())).all()
-            return [SessionView(r.id, aware(r.created_at), aware(r.last_seen_at), aware(r.expires_at), r.id == principal.session_id)
-                    for r in rows if aware(r.expires_at) > now and aware(r.last_seen_at) + SESSION_IDLE > now]
+            rows = [r for r in rows if aware(r.expires_at) > now and aware(r.last_seen_at) + SESSION_IDLE > now]
+            labels = {}
+            if rows and self.features_ready(session):
+                labels = dict(session.execute(select(SessionDevice.session_id, SessionDevice.label).where(
+                    SessionDevice.session_id.in_([r.id for r in rows]))).all())
+            return [SessionView(r.id, aware(r.created_at), aware(r.last_seen_at), aware(r.expires_at), r.id == principal.session_id,
+                                labels.get(r.id)) for r in rows]
+
+    def revoke_session(self, principal: Principal, session_id: UUID) -> bool:
+        """Sign out one of the caller's own sessions. Returns True when it was the current one."""
+        with self.sessions() as session:
+            changed = session.execute(update(UserSession).where(UserSession.id == session_id, UserSession.user_id == principal.id,
+                UserSession.revoked_at.is_(None)).values(revoked_at=self.clock())).rowcount
+            if not changed:
+                raise AuthError(404, 'That session is no longer active.')
+            self.event(session, 'session_revoked', principal.id, principal.id)
+            session.commit()
+            return session_id == principal.session_id
+
+    def revoke_all_sessions(self, principal: Principal) -> int:
+        """Sign out everywhere, including this device."""
+        with self.sessions() as session:
+            count = self._revoke_all(session, principal.id)
+            self.event(session, 'sessions_revoked_all', principal.id, principal.id)
+            session.commit()
+            return count
 
     def revoke_other_sessions(self, principal: Principal) -> int:
         with self.sessions() as session:
@@ -353,7 +508,7 @@ class AuthService:
             session.commit()
             return account_view(user)
 
-    def change_password(self, principal: Principal, current: str, new: str, client: str) -> IssuedSession:
+    def change_password(self, principal: Principal, current: str, new: str, client: str, device: str | None = None) -> IssuedSession:
         """Rotates the caller's session and signs out every other session."""
         with self.sessions() as session:
             if self._locked(session, 'account', principal.user.email):
@@ -371,7 +526,7 @@ class AuthService:
             now = self.clock()
             user.password_hash, user.password_changed_at, user.updated_at = hash_password(new), now, now
             self._revoke_all(session, user.id)
-            issued = self._issue_session(session, user, now)
+            issued = self._issue_session(session, user, now, device)
             self.event(session, 'password_changed', user.id, user.id)
             session.commit()
             return issued
@@ -380,7 +535,11 @@ class AuthService:
     def list_accounts(self, admin: Principal) -> list[AccountView]:
         with self.sessions() as session:
             order = func.coalesce(func.nullif(User.status, 'pending'), '')  # Pending first.
-            return [account_view(u) for u in session.scalars(select(User).order_by(order, User.created_at.desc()))]
+            users = session.scalars(select(User).order_by(order, User.created_at.desc())).all()
+            if not self.features_ready(session):
+                return [account_view(u) for u in users]
+            pending = {row.user_id: row.email for row in session.scalars(select(EmailVerification).where(EmailVerification.verified_at.is_(None)))}
+            return [replace(account_view(u), email_verified=pending.get(u.id) != u.email) for u in users]
 
     def account_summary(self, admin: Principal) -> dict[str, int]:
         """Aggregate account counts for administrators: no names, emails or review content."""
@@ -418,6 +577,8 @@ class AuthService:
                 raise AuthError(409, 'You cannot change the status of your own account.')
             if user.status not in allowed:
                 raise AuthError(409, f'This account is {user.status} and cannot be {past[action]}.')
+            if action == 'approve' and self.features_ready(session) and self._unverified(session, user):
+                raise AuthError(409, 'This applicant has not verified their email address yet.')
             if action == 'deactivate' and user.role == 'admin' and self._active_admins(session) <= 1:
                 raise AuthError(409, 'At least one active administrator is required.')
             now = self.clock()
@@ -464,7 +625,7 @@ class AuthService:
             session.add(record)
             self.event(session, 'reset_issued', user.id, issued_by)
             session.commit()
-            return IssuedReset(token, record.expires_at)
+            return IssuedReset(token, record.expires_at, user.email, user.display_name)
 
     def issue_reset_for_email(self, email: str) -> IssuedReset:
         email = normalize_email(email)
@@ -474,7 +635,7 @@ class AuthService:
             raise AuthError(404, 'Account not found.')
         return self.issue_reset(user_id, None)
 
-    def confirm_reset(self, token: str, password: str, client: str) -> None:
+    def confirm_reset(self, token: str, password: str, client: str) -> Notice:
         invalid = AuthError(400, 'This reset link is invalid or has expired. Ask an administrator for a new one.')
         with self.sessions() as session:
             if self._locked(session, 'reset', client):
@@ -495,6 +656,125 @@ class AuthService:
             self._clear(session, 'account', user.email)
             self.event(session, 'password_reset', user.id)
             session.commit()
+            return Notice('password_changed', user.email, user.display_name, user.id)
+
+    # ---------- email verification, email change and self-service resets ----------
+    def verify_email(self, token: str, client: str) -> VerificationResult:
+        invalid = AuthError(400, 'This verification link is invalid or has expired. Request a new one from the sign-in page.')
+        key = f'verify:{client}'
+        with self.sessions() as session:
+            self._require_features(session)
+            if self._locked(session, 'reset', key):
+                raise AuthError(429, 'Too many attempts. Try again later.')
+            row = None
+            if isinstance(token, str) and 20 <= len(token) <= 128:
+                row = session.scalar(select(EmailVerification).where(EmailVerification.token_hash == digest(token)))
+            user = session.get(User, row.user_id) if row is not None else None
+            if row is not None and user is not None and row.verified_at is not None:
+                return VerificationResult('already_verified')  # Repeat clicks are harmless.
+            now = self.clock()
+            if row is None or user is None or aware(row.token_expires_at) <= now or user.status in ('deactivated', 'rejected'):
+                self._fail(session, 'reset', key)
+                session.commit()
+                raise invalid
+            if row.email == user.email:
+                row.verified_at = now
+                self.event(session, 'email_verified', user.id)
+                session.commit()
+                return VerificationResult('verified')
+            # Confirmed address change: re-check availability, then sign out everywhere.
+            if session.scalar(select(User.id).where(User.email == row.email)) is not None:
+                row.token_hash = row.token_expires_at = None
+                session.commit()
+                raise AuthError(409, 'That email address is no longer available. Request the change again with a different address.')
+            previous = user.email
+            user.email, user.updated_at, row.verified_at = row.email, now, now
+            self._revoke_all(session, user.id)
+            session.execute(update(PasswordResetToken).where(PasswordResetToken.user_id == user.id,
+                PasswordResetToken.used_at.is_(None)).values(used_at=now))  # Older links went to the old address.
+            self._clear(session, 'account', previous)
+            self.event(session, 'email_changed', user.id, user.id)
+            session.commit()
+            return VerificationResult('email_changed', Notice('email_changed', previous, user.display_name, user.id, detail=user.email))
+
+    def resend_verification(self, email: str, client: str) -> Notice | None:
+        """Generic outcome for every address; at most one link per account per minute."""
+        key = f'resend:{client}'
+        with self.sessions() as session:
+            self._require_features(session)
+            if self._locked(session, 'register', key):
+                raise AuthError(429, 'Too many requests. Try again later.')
+            self._fail(session, 'register', key)
+            try:
+                address = normalize_email(email)
+            except AuthError:
+                session.commit()
+                return None
+            user, notice, now = session.scalar(select(User).where(User.email == address)), None, self.clock()
+            if user is not None and user.status in ('pending', 'active') and self._unverified(session, user):
+                row = session.get(EmailVerification, user.id)
+                if row.sent_at is None or aware(row.sent_at) + RESEND_COOLDOWN <= now:
+                    notice = Notice('verify', user.email, user.display_name, user.id, self._new_verification(session, user, user.email, now))
+            session.commit()
+            return notice
+
+    def request_password_reset(self, email: str, client: str) -> Notice | None:
+        """Self-service reset by email. Generic outcome; one link per account per minute."""
+        key = f'forgot:{client}'
+        with self.sessions() as session:
+            self._require_features(session)
+            if self._locked(session, 'register', key):
+                raise AuthError(429, 'Too many requests. Try again later.')
+            self._fail(session, 'register', key)
+            try:
+                address = normalize_email(email)
+            except AuthError:
+                session.commit()
+                return None
+            user = session.scalar(select(User).where(User.email == address))
+            eligible = user is not None and user.status == 'active' and not self._unverified(session, user)
+            if eligible:
+                latest = session.scalar(select(func.max(PasswordResetToken.created_at)).where(PasswordResetToken.user_id == user.id))
+                eligible = latest is None or aware(latest) + RESEND_COOLDOWN <= self.clock()
+            user_id = user.id if eligible else None
+            session.commit()
+        if user_id is None:
+            return None
+        issued = self.issue_reset(user_id, None)
+        return Notice('reset', issued.email, issued.name, user_id, issued.token)
+
+    def request_email_change(self, principal: Principal, new_email: str, password: str, client: str) -> Notice | None:
+        """Password-confirmed. The current address stays until the new one is confirmed.
+
+        An address that already belongs to an account gets no message and the caller sees the
+        same response, so this cannot be used to discover registered addresses."""
+        address = normalize_email(new_email)
+        with self.sessions() as session:
+            self._require_features(session)
+            user = self._reauthenticate(session, principal, password, client)
+            if address == user.email:
+                raise AuthError(422, 'Enter an address different from your current email.')
+            now = self.clock()
+            row = session.get(EmailVerification, user.id)
+            if row is not None and row.email == address and row.verified_at is None and row.sent_at and aware(row.sent_at) + RESEND_COOLDOWN > now:
+                raise AuthError(429, 'A confirmation was just sent to that address. Wait a minute before requesting another.')
+            self.event(session, 'email_change_requested', user.id, user.id)
+            if session.scalar(select(User.id).where(User.email == address)) is not None:
+                session.commit()
+                return None
+            token = self._new_verification(session, user, address, now)
+            session.commit()
+            return Notice('email_change', address, user.display_name, user.id, token)
+
+    def email_status(self, principal: Principal) -> EmailStatus:
+        with self.sessions() as session:
+            user = session.get(User, principal.id)
+            if not self.features_ready(session):
+                return EmailStatus(user.email, True, None, False)
+            row, now = session.get(EmailVerification, user.id), self.clock()
+            pending = (row.email if row is not None and row.email != user.email and row.verified_at is None
+                       and row.token_expires_at is not None and aware(row.token_expires_at) > now else None)
+            return EmailStatus(user.email, not self._unverified(session, user), pending, True)
 
     # ---------- one-time administrator bootstrap and historical ownership transfer ----------
     def bootstrap_admin(self, email: str, display_name: str, password: str, *,
@@ -547,7 +827,7 @@ class AuthService:
             report: dict[str, object] = {'revision': version}
             report['reviews'] = session.scalar(select(func.count()).select_from(Review)) or 0
             report['static_runs'] = session.scalar(select(func.count()).select_from(StaticAnalysisRun)) or 0
-            if version in (TRANSFER_REVISION, AUTH_REVISION, '0007_developer_quotas'):
+            if version == TRANSFER_REVISION or version in OWNERSHIP_ENFORCED:
                 report['unowned_reviews'] = session.scalar(select(func.count()).select_from(Review).where(Review.user_id.is_(None))) or 0
                 report['unowned_static_runs'] = session.scalar(select(func.count()).select_from(StaticAnalysisRun).where(StaticAnalysisRun.user_id.is_(None))) or 0
                 report['accounts_by_status'] = dict(session.execute(select(User.status, func.count()).group_by(User.status)).all())

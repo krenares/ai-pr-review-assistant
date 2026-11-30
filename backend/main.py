@@ -4,6 +4,9 @@ from priced_transport import StandardReviewTransport
 from quota_routes import router as quota_router, fetch_permission, static_permission, ai_permission
 from quota_service import get_quota_service, QuotaError
 from github_comment_routes import router as github_comment_router
+from github_routes import router as github_router, get_github_oauth_service, github_token_for
+from user_github_service import UserGitHubService
+from github_oauth import GitHubOAuthService
 from auth_routes import (
     OriginCheckMiddleware, account_router, admin_overview_router, admin_router, allowed_origins, auth_router, current_principal, require_admin,
 )
@@ -54,6 +57,7 @@ app.include_router(account_router)
 app.include_router(admin_router)
 app.include_router(admin_overview_router)
 app.include_router(github_comment_router)
+app.include_router(github_router)
 analysis_guard = AnalysisGuard()
 
 # Added first so it runs inside CORS: unexpected browser origins never reach a handler.
@@ -99,15 +103,23 @@ def dashboard_summary(service: DashboardService = Depends(get_dashboard_service)
         raise HTTPException(503, 'Saved dashboard data is unavailable. Check FastAPI and PostgreSQL, then try again.') from None
 
 
+async def github_service_for(principal: Principal, oauth: GitHubOAuthService) -> GitHubService:
+    """Public-only retrieval with server defaults, or the caller's own connected GitHub account."""
+    settings = Settings.from_environment()
+    token = await github_token_for(principal, oauth)
+    return UserGitHubService(settings.model_copy(update={'token': token})) if token else GitHubService(settings)
+
+
 @app.post("/api/pull-requests/fetch", response_model=PullRequestMetricsResponse | PullRequestResponse)
 async def fetch_pull_request(request: FetchPullRequestRequest, include_metrics: bool = Query(default=False),
-                             admin: Principal = Depends(fetch_permission)) -> PullRequestResponse:
+                             admin: Principal = Depends(fetch_permission),
+                             oauth: GitHubOAuthService = Depends(get_github_oauth_service)) -> PullRequestResponse:
     try:
-        settings = Settings.from_environment()
+        github = await github_service_for(admin, oauth)
     except ValidationError:
         raise HTTPException(503, "Invalid GitHub timeout configuration on the server.") from None
     try:
-        pr = await GitHubService(settings).fetch(request.url)
+        pr = await github.fetch(request.url)
         return PullRequestMetricsResponse(**pr.model_dump(), change_metrics=change_metrics(pr=pr)) if include_metrics else pr
     except GitHubError as error:
         raise HTTPException(error.status_code, error.message) from None
@@ -175,7 +187,7 @@ async def available_models(provider: ProviderChoice = Query(default='openai'),
 @app.post('/api/reviews/estimate',response_model=ReviewEstimate)
 async def estimate_review(request:EstimateRequest,response:Response,
     principal:Principal=Depends(ai_permission),quota=Depends(get_quota_service),
-    catalog:ModelCatalog=Depends(get_model_catalog)):
+    catalog:ModelCatalog=Depends(get_model_catalog),oauth:GitHubOAuthService=Depends(get_github_oauth_service)):
     response.headers['Cache-Control']='no-store'
     try:
         await run_in_threadpool(quota.check,principal,'fetch')
@@ -185,7 +197,7 @@ async def estimate_review(request:EstimateRequest,response:Response,
                   ClaudeSettings.from_environment() if request.provider=='claude' else ReviewSettings.from_environment())
         model=await catalog.resolve(request.provider,request.model,settings.model)
         price=resolve_price(request.provider,model)
-        pr=await GitHubService(Settings.from_environment()).fetch(request.url)
+        pr=await (await github_service_for(principal,oauth)).fetch(request.url)
         return await run_in_threadpool(quota.preview,principal,request.provider,model,pr,settings,price)
     except PricingError:
         raise HTTPException(503,'Fresh verified pricing is unavailable. No AI request or reservation was made.') from None
@@ -204,6 +216,7 @@ async def analyze_pull_request(
     admin: Principal = Depends(ai_permission),
     quota=Depends(get_quota_service),
     request_key: str | None = Header(default=None,alias='X-Review-Request-ID'),
+    oauth: GitHubOAuthService = Depends(get_github_oauth_service),
 ) -> AnalysisResponse:
     acquired = False
     reservation = None
@@ -220,10 +233,10 @@ async def analyze_pull_request(
         selected_model = await catalog.resolve(request.provider, request.model, settings.model)
         price = resolve_price(request.provider,selected_model)
         settings = settings.model_copy(update={'model': selected_model})
-        github_settings = Settings.from_environment()
+        github = await github_service_for(admin, oauth)
         analysis_guard.acquire()
         acquired = True
-        pr = await GitHubService(github_settings).fetch(request.url)
+        pr = await github.fetch(request.url)
         prepare_input(pr, settings)
         if request.provider == 'gemini':
             await run_in_threadpool(store.check_ready, 'Gemini', require_model_identity=True)

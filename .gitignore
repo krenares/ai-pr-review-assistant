@@ -29,6 +29,9 @@ coverage/
 !.env.example
 !.env.*.example
 
+# Local development email outbox (verification and reset links)
+.mail-outbox/
+
 # Local credentials and private keys
 .secrets/
 .aws/

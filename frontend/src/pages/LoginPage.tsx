@@ -40,10 +40,11 @@ export default function LoginPage() {
           onChange={event => setEmail(event.target.value)} disabled={pending} aria-describedby={error ? 'login-error' : undefined} /></div>
       <PasswordField id="login-password" label="Password" value={password} onChange={setPassword}
         autoComplete="current-password" disabled={pending} describedBy={error ? 'login-error' : undefined} />
-      {error && <p className="pr-error" id="login-error" role="alert">{error}</p>}
+      {error && <p className="pr-error" id="login-error" role="alert">{error}
+        {error.startsWith('Verify your email') && <> <Link className="text-link" to="/verify-email">Send a new link</Link></>}</p>}
       <button type="submit" className="button-primary auth-submit" disabled={pending || !email.trim() || !password}>
         {pending ? 'Signing in…' : 'Sign in'}</button>
     </form>
-    <p className="auth-help">Forgot your password? Ask an administrator for a single-use reset link.</p>
+    <p className="auth-help"><Link className="text-link" to="/forgot-password">Forgot your password?</Link></p>
   </AuthLayout>
 }

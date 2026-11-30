@@ -13,7 +13,7 @@ const confirmText: Record<string, string> = {
   reject: 'Reject this request? The person will not be able to sign in.',
   deactivate: 'Deactivate this account? All of its sessions end immediately. Saved data is kept.',
   role: 'Change this account’s role? Its sessions end so the new access applies on next sign-in.',
-  reset: 'Issue a single-use reset link? Any earlier unused link stops working.',
+  reset: 'Send a single-use reset link? It is emailed when email delivery works, otherwise shown here once. Any earlier unused link stops working.',
 }
 
 /** Account administration only: no review, scan or finding content is requested or shown. */
@@ -38,11 +38,15 @@ export default function AccountManager({ initialFilter = 'pending', onChanged, t
     setBusy(account.id); setFeedback(null); setConfirming(null)
     try {
       if (pending.kind === 'reset') {
-        setReset({ account, issued: await issuePasswordReset(account.id) }); setCopied(false)
+        const issued = await issuePasswordReset(account.id)
+        if (issued.reset_token) { setReset({ account, issued }); setCopied(false) }
+        else setFeedback({ tone: 'success', text: `A single-use reset link was emailed to ${account.email}. It expires in 30 minutes.` })
       } else {
         const updated = pending.kind === 'role' ? await changeAccountRole(account.id, pending.role!) : await changeAccountStatus(account.id, pending.kind)
         const outcome = pending.kind === 'role' ? (updated.role === 'admin' ? 'an administrator' : 'a member') : updated.status
-        setFeedback({ tone: 'success', text: `${updated.display_name} is now ${outcome}.` })
+        const note = updated.notification === 'sent' ? ' They were notified by email.'
+          : updated.notification === 'failed' ? ' The notification email could not be sent.' : ''
+        setFeedback({ tone: updated.notification === 'failed' ? 'error' : 'success', text: `${updated.display_name} is now ${outcome}.${note}` })
         refresh(); onChanged?.()
       }
     } catch (error) { setFeedback({ tone: 'error', text: error instanceof Error ? error.message : 'The change could not be saved.' }) }
@@ -65,7 +69,8 @@ export default function AccountManager({ initialFilter = 'pending', onChanged, t
     {reset && <section className="panel reset-panel" aria-labelledby="reset-title">
       <div className="section-heading"><h3 id="reset-title">Reset link for {reset.account.display_name}</h3>
         <button type="button" className="button-secondary" onClick={() => setReset(null)}>Done</button></div>
-      <p className="input-help">Shown once. Share it only with {reset.account.email}. It works one time and expires <ReviewTimestamp value={reset.issued.expires_at} />.</p>
+      <p className="input-help">{reset.issued.notification === 'failed' ? 'The reset email could not be sent, so the link is shown here instead. ' : ''}
+        Shown once. Share it only with {reset.account.email}. It works one time and expires <ReviewTimestamp value={reset.issued.expires_at} />.</p>
       <div className="reset-link"><input aria-label="Single-use reset link" readOnly value={resetLink} onFocus={event => event.currentTarget.select()} />
         <button type="button" className="button-primary" onClick={() => void copyLink()}>{copied ? 'Copied' : 'Copy link'}</button></div>
     </section>}
@@ -87,13 +92,16 @@ export default function AccountManager({ initialFilter = 'pending', onChanged, t
         return <li className="list-row account-row" key={account.id}>
           <div className="list-row-heading"><h3 className="list-row-title account-name">{account.display_name}{self && <span className="you-tag"> (you)</span>}</h3>
             <div className="list-row-tags">{account.role === 'admin' && <span className="provider-chip">Administrator</span>}
+              {account.email_verified === false && <span className="status-tag status-tag--warning">Email unverified</span>}
               <span className={`status-tag review-status ${statusTone[account.status]}`}>{account.status}</span></div></div>
           <div className="list-row-meta"><span>{account.email}</span>
             <span>Requested <ReviewTimestamp value={account.created_at} /></span>
             <span>{account.last_login_at ? <>Last sign-in <ReviewTimestamp value={account.last_login_at} /></> : 'Never signed in'}</span></div>
           {account.role !== 'admin' && <PolicyEditor userId={account.id} />}
           {!self && !confirmingThis && <div className="row-actions">
-            {account.status === 'pending' && <><button type="button" className="button-primary" disabled={busy !== null} onClick={() => request(account, { id: account.id, kind: 'approve' })}>Approve</button>
+            {account.status === 'pending' && <><button type="button" className="button-primary" disabled={busy !== null || account.email_verified === false}
+              title={account.email_verified === false ? 'The applicant must verify their email address first.' : undefined}
+              onClick={() => request(account, { id: account.id, kind: 'approve' })}>Approve</button>
               <button type="button" className="button-secondary" disabled={busy !== null} onClick={() => request(account, { id: account.id, kind: 'reject' })}>Reject</button></>}
             {account.status === 'rejected' && <button type="button" className="button-secondary" disabled={busy !== null} onClick={() => request(account, { id: account.id, kind: 'approve' })}>Approve</button>}
             {account.status === 'deactivated' && <button type="button" className="button-secondary" disabled={busy !== null} onClick={() => request(account, { id: account.id, kind: 'reactivate' })}>Reactivate</button>}

@@ -16,6 +16,7 @@ from static_repository import StaticAnalysisRepository
 from static_schemas import StaticAnalysisResponse
 
 STATIC_REVISION = '0006_require_ownership'  # Ownership must be enforced before saving scans.
+from schema_revisions import OWNERSHIP_ENFORCED
 
 
 def stored_static_run(record: StaticAnalysisRun) -> StoredStaticRun:
@@ -34,7 +35,7 @@ class StaticPersistenceService:
         with self.sessions() as session:
             verify_database_target(session.connection())
             version = session.execute(text('SELECT version_num FROM alembic_version')).scalar_one_or_none()
-            if version not in (STATIC_REVISION, '0007_developer_quotas'):
+            if version not in OWNERSHIP_ENFORCED:
                 raise DatabaseError('Static-analysis migration approval and application are required.')
             for model in (StaticAnalysisRun, StaticFindingRecord, StaticAnalyzedFile):
                 session.execute(select(model).limit(0))

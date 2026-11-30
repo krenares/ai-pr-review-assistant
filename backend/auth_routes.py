@@ -8,16 +8,18 @@ import secrets
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from auth_service import (
-    SESSION_ABSOLUTE, AccountView, AuthError, AuthService, IssuedSession, Principal, get_auth_service, session_cookie_secure,
+    SESSION_ABSOLUTE, AccountView, AuthError, AuthService, IssuedSession, Notice, Principal, get_auth_service, session_cookie_secure,
 )
 from database import DatabaseError
+from email_service import Mailer, get_mailer
+from notifications import deliver
 
 SESSION_COOKIE = 'prr_session'
 CSRF_HEADER = 'X-CSRF-Token'
@@ -59,6 +61,10 @@ def tokens_match(supplied: str | None, expected: str) -> bool:
 
 def client_address(request: Request) -> str:
     return request.client.host if request.client else 'unknown'
+
+
+def user_agent(request: Request) -> str | None:
+    return request.headers.get('user-agent')
 
 
 def unavailable() -> HTTPException:
@@ -120,6 +126,19 @@ class ProfileInput(Strict):
     display_name: str = Field(max_length=100)
 
 
+class TokenInput(Strict):
+    token: str = Field(max_length=128)
+
+
+class EmailInput(Strict):
+    email: str = Field(max_length=254)
+
+
+class EmailChangeInput(Strict):
+    new_email: str = Field(max_length=254)
+    current_password: str = Field(max_length=256)
+
+
 class RoleInput(Strict):
     role: Literal['admin', 'user']
 
@@ -133,9 +152,14 @@ class AccountOut(BaseModel):
     created_at: datetime
 
 
+Delivery = Literal['sent', 'failed', 'skipped']
+
+
 class AdminAccountOut(AccountOut):
     approved_at: datetime | None
     last_login_at: datetime | None
+    email_verified: bool | None = None
+    notification: Delivery | None = None
 
 
 class SessionOut(BaseModel):
@@ -149,10 +173,28 @@ class SessionItem(BaseModel):
     last_seen_at: datetime
     expires_at: datetime
     current: bool
+    device: str | None = None
 
 
 class MessageOut(BaseModel):
     message: str
+
+
+class VerificationOut(BaseModel):
+    status: Literal['verified', 'already_verified', 'email_changed']
+    message: str
+
+
+class EmailStatusOut(BaseModel):
+    email: str
+    verified: bool
+    pending_email: str | None
+    available: bool
+
+
+class EmailChangeOut(BaseModel):
+    message: str
+    delivery: Delivery
 
 
 class AccountSummaryOut(BaseModel):
@@ -166,8 +208,10 @@ class AccountSummaryOut(BaseModel):
 
 
 class ResetIssued(BaseModel):
-    reset_token: str
+    # Returned only when the link could not be emailed, so the administrator can hand it over.
+    reset_token: str | None
     expires_at: datetime
+    notification: Delivery = 'skipped'
 
 
 def account_out(view: AccountView) -> AccountOut:
@@ -192,6 +236,12 @@ def no_store(response: Response) -> None:
     response.headers['Cache-Control'] = 'no-store'
 
 
+def notify_later(tasks: BackgroundTasks, notice: Notice | None, mailer: Mailer, service: AuthService) -> None:
+    """Deliver after the response so timing never reveals whether an account exists."""
+    if notice is not None:
+        tasks.add_task(deliver, notice, mailer, service)
+
+
 async def call(service_method, *args):
     try:
         return await run_in_threadpool(service_method, *args)
@@ -206,15 +256,49 @@ auth_router = APIRouter(prefix='/api/auth', tags=['Authentication'])
 
 
 @auth_router.post('/register', status_code=202, response_model=MessageOut)
-async def register(body: RegisterInput, request: Request, service: AuthService = Depends(get_auth_service)) -> MessageOut:
-    await call(service.register, body.email, body.display_name, body.password, client_address(request))
+async def register(body: RegisterInput, request: Request, tasks: BackgroundTasks,
+                   service: AuthService = Depends(get_auth_service), mailer: Mailer = Depends(get_mailer)) -> MessageOut:
+    notice = await call(service.register, body.email, body.display_name, body.password, client_address(request))
+    notify_later(tasks, notice, mailer, service)
+    if await call(service.verification_enabled):
+        return MessageOut(message='Request received. Check your email for a verification link; after you verify, '
+                                  'an administrator must approve the account before you can sign in.')
     return MessageOut(message='Request received. An administrator must approve the account before you can sign in.')
+
+
+@auth_router.post('/verify-email', response_model=VerificationOut)
+async def verify_email(body: TokenInput, request: Request, response: Response,
+                       service: AuthService = Depends(get_auth_service), mailer: Mailer = Depends(get_mailer)) -> VerificationOut:
+    result = await call(service.verify_email, body.token, client_address(request))
+    no_store(response)
+    if result.status == 'email_changed':
+        await run_in_threadpool(deliver, result.notice, mailer, service)  # Tell the previous address.
+        clear_session_cookie(response)
+        return VerificationOut(status=result.status, message='Email address changed. Every session was signed out; sign in with your new address.')
+    if result.status == 'already_verified':
+        return VerificationOut(status=result.status, message='This email address is already verified.')
+    return VerificationOut(status=result.status, message='Email verified. An administrator will review your account; '
+                                                         'you can sign in once it is approved.')
+
+
+@auth_router.post('/verify-email/resend', status_code=202, response_model=MessageOut)
+async def resend_verification(body: EmailInput, request: Request, tasks: BackgroundTasks,
+                              service: AuthService = Depends(get_auth_service), mailer: Mailer = Depends(get_mailer)) -> MessageOut:
+    notify_later(tasks, await call(service.resend_verification, body.email, client_address(request)), mailer, service)
+    return MessageOut(message='If that address has an unverified account, a new link is on its way. Earlier links stop working.')
+
+
+@auth_router.post('/password-reset/request', status_code=202, response_model=MessageOut)
+async def request_reset(body: EmailInput, request: Request, tasks: BackgroundTasks,
+                        service: AuthService = Depends(get_auth_service), mailer: Mailer = Depends(get_mailer)) -> MessageOut:
+    notify_later(tasks, await call(service.request_password_reset, body.email, client_address(request)), mailer, service)
+    return MessageOut(message='If that address belongs to an active account, a reset link is on its way. It expires in 30 minutes.')
 
 
 @auth_router.post('/login', response_model=SessionOut)
 async def login(body: LoginInput, request: Request, response: Response,
                 service: AuthService = Depends(get_auth_service)) -> SessionOut:
-    issued = await call(service.login, body.email, body.password, client_address(request))
+    issued = await call(service.login, body.email, body.password, client_address(request), user_agent(request))
     set_session_cookie(response, issued)
     no_store(response)
     return session_out(issued.principal)
@@ -245,9 +329,9 @@ async def logout(request: Request, service: AuthService = Depends(get_auth_servi
 
 
 @auth_router.post('/password-reset/confirm', response_model=MessageOut)
-async def confirm_reset(body: ResetConfirmInput, request: Request,
-                        service: AuthService = Depends(get_auth_service)) -> MessageOut:
-    await call(service.confirm_reset, body.token, body.password, client_address(request))
+async def confirm_reset(body: ResetConfirmInput, request: Request, tasks: BackgroundTasks,
+                        service: AuthService = Depends(get_auth_service), mailer: Mailer = Depends(get_mailer)) -> MessageOut:
+    notify_later(tasks, await call(service.confirm_reset, body.token, body.password, client_address(request)), mailer, service)
     return MessageOut(message='Password updated. Sign in with your new password.')
 
 
@@ -269,6 +353,47 @@ async def revoke_others(principal: Principal = Depends(current_principal),
     return MessageOut(message=f'Signed out of {count} other {"session" if count == 1 else "sessions"}.')
 
 
+@account_router.post('/sessions/revoke-all', response_model=MessageOut)
+async def revoke_all(response: Response, principal: Principal = Depends(current_principal),
+                     service: AuthService = Depends(get_auth_service)) -> MessageOut:
+    count = await call(service.revoke_all_sessions, principal)
+    clear_session_cookie(response)
+    return MessageOut(message=f'Signed out of {count} {"session" if count == 1 else "sessions"}, including this one.')
+
+
+@account_router.post('/sessions/{session_id}/revoke', response_model=MessageOut)
+async def revoke_one(session_id: UUID, response: Response, principal: Principal = Depends(current_principal),
+                     service: AuthService = Depends(get_auth_service)) -> MessageOut:
+    current = await call(service.revoke_session, principal, session_id)
+    if current:
+        clear_session_cookie(response)
+        return MessageOut(message='Signed out of this device.')
+    return MessageOut(message='Session signed out.')
+
+
+@account_router.get('/email', response_model=EmailStatusOut)
+async def email_status(response: Response, principal: Principal = Depends(current_principal),
+                       service: AuthService = Depends(get_auth_service)) -> EmailStatusOut:
+    no_store(response)
+    return EmailStatusOut(**(await call(service.email_status, principal)).__dict__)
+
+
+@account_router.post('/email', response_model=EmailChangeOut)
+async def change_email(body: EmailChangeInput, request: Request, principal: Principal = Depends(current_principal),
+                       service: AuthService = Depends(get_auth_service), mailer: Mailer = Depends(get_mailer)) -> EmailChangeOut:
+    notice = await call(service.request_email_change, principal, body.new_email, body.current_password, client_address(request))
+    # An address already in use gets no message, but the caller sees the same outcome.
+    delivery = await run_in_threadpool(deliver, notice, mailer, service) if notice is not None else 'sent'
+    if delivery == 'failed':
+        return EmailChangeOut(message='The confirmation email could not be sent. Your email address was not changed; try again later.',
+                              delivery=delivery)
+    if delivery == 'skipped':
+        return EmailChangeOut(message='Email delivery is disabled on this server, so the change cannot be confirmed. '
+                                      'Your email address was not changed.', delivery=delivery)
+    return EmailChangeOut(message='Check the new address for a confirmation link. Your current address stays active until you confirm.',
+                          delivery=delivery)
+
+
 @account_router.post('/profile', response_model=AccountOut)
 async def update_profile(body: ProfileInput, principal: Principal = Depends(current_principal),
                          service: AuthService = Depends(get_auth_service)) -> AccountOut:
@@ -276,10 +401,13 @@ async def update_profile(body: ProfileInput, principal: Principal = Depends(curr
 
 
 @account_router.post('/password', response_model=SessionOut)
-async def change_password(body: PasswordChangeInput, request: Request, response: Response,
+async def change_password(body: PasswordChangeInput, request: Request, response: Response, tasks: BackgroundTasks,
                           principal: Principal = Depends(current_principal),
-                          service: AuthService = Depends(get_auth_service)) -> SessionOut:
-    issued = await call(service.change_password, principal, body.current_password, body.new_password, client_address(request))
+                          service: AuthService = Depends(get_auth_service), mailer: Mailer = Depends(get_mailer)) -> SessionOut:
+    issued = await call(service.change_password, principal, body.current_password, body.new_password, client_address(request),
+                        user_agent(request))
+    notify_later(tasks, Notice('password_changed', issued.principal.user.email, issued.principal.user.display_name, principal.id),
+                 mailer, service)
     set_session_cookie(response, issued)
     no_store(response)
     return session_out(issued.principal)
@@ -289,8 +417,9 @@ async def change_password(body: PasswordChangeInput, request: Request, response:
 admin_router = APIRouter(prefix='/api/admin/users', tags=['Account administration'])
 
 
-def admin_out(view: AccountView) -> AdminAccountOut:
-    return AdminAccountOut(**account_out(view).model_dump(), approved_at=view.approved_at, last_login_at=view.last_login_at)
+def admin_out(view: AccountView, notification: str | None = None) -> AdminAccountOut:
+    return AdminAccountOut(**account_out(view).model_dump(), approved_at=view.approved_at, last_login_at=view.last_login_at,
+                           email_verified=view.email_verified, notification=notification)
 
 
 @admin_router.get('', response_model=list[AdminAccountOut])
@@ -308,18 +437,24 @@ async def change_role(user_id: UUID, body: RoleInput, admin: Principal = Depends
 
 @admin_router.post('/{user_id}/password-reset', response_model=ResetIssued)
 async def issue_reset(user_id: UUID, response: Response, admin: Principal = Depends(require_admin),
-                      service: AuthService = Depends(get_auth_service)) -> ResetIssued:
+                      service: AuthService = Depends(get_auth_service), mailer: Mailer = Depends(get_mailer)) -> ResetIssued:
     no_store(response)
     issued = await call(service.issue_reset, user_id, admin.id)
-    return ResetIssued(reset_token=issued.token, expires_at=issued.expires_at)
+    delivery = await run_in_threadpool(deliver, Notice('reset', issued.email, issued.name, user_id, issued.token), mailer, service)
+    # Once emailed, the administrator never sees the link.
+    return ResetIssued(reset_token=None if delivery == 'sent' else issued.token, expires_at=issued.expires_at, notification=delivery)
 
 
 # Registered last so the literal /role and /password-reset paths match first.
 @admin_router.post('/{user_id}/{action}', response_model=AdminAccountOut)
 async def change_status(user_id: UUID, action: Literal['approve', 'reject', 'deactivate', 'reactivate'],
                         admin: Principal = Depends(require_admin),
-                        service: AuthService = Depends(get_auth_service)) -> AdminAccountOut:
-    return admin_out(await call(service.set_status, admin, user_id, action))
+                        service: AuthService = Depends(get_auth_service), mailer: Mailer = Depends(get_mailer)) -> AdminAccountOut:
+    view = await call(service.set_status, admin, user_id, action)
+    if action not in ('approve', 'reject'):
+        return admin_out(view)
+    notice = Notice('approved' if action == 'approve' else 'rejected', view.email, view.display_name, view.id)
+    return admin_out(view, await run_in_threadpool(deliver, notice, mailer, service))
 
 
 # Aggregate counts only; separate prefix so it never collides with per-account routes.

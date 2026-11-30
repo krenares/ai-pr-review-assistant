@@ -5,9 +5,17 @@ import { HistoryRequestError } from './reviewHistory'
 export type Role = 'admin' | 'user'
 export type AccountStatus = 'pending' | 'active' | 'deactivated' | 'rejected'
 export interface Account { id: string; email: string; display_name: string; role: Role; status: AccountStatus; created_at: string }
-export interface AdminAccount extends Account { approved_at: string | null; last_login_at: string | null }
-export interface SessionInfo { id: string; created_at: string; last_seen_at: string; expires_at: string; current: boolean }
-export interface IssuedReset { reset_token: string; expires_at: string }
+export type Delivery = 'sent' | 'failed' | 'skipped'
+export interface AdminAccount extends Account {
+  approved_at: string | null; last_login_at: string | null
+  /** null when email verification is not active on the server's schema. */
+  email_verified?: boolean | null; notification?: Delivery | null
+}
+export interface SessionInfo { id: string; created_at: string; last_seen_at: string; expires_at: string; current: boolean; device?: string | null }
+/** The token is returned only when the link could not be emailed. */
+export interface IssuedReset { reset_token: string | null; expires_at: string; notification: Delivery }
+export interface EmailStatus { email: string; verified: boolean; pending_email: string | null; available: boolean }
+export type VerificationStatus = 'verified' | 'already_verified' | 'email_changed'
 export type AccountAction = 'approve' | 'reject' | 'deactivate' | 'reactivate'
 
 export class AuthRequestError extends Error {
@@ -63,6 +71,8 @@ const isSession = (value: unknown): value is { user: Account; csrf_token: string
   record(value) && isAccount(value.user) && typeof value.csrf_token === 'string' && value.csrf_token.length >= 32
 const isMessage = (value: unknown): value is { message: string } => record(value) && typeof value.message === 'string'
 const isNothing = (value: unknown): value is null => value === null
+const isDelivery = (value: unknown): value is Delivery => value === 'sent' || value === 'failed' || value === 'skipped'
+const optionalString = (value: unknown) => value === undefined || value === null || typeof value === 'string'
 
 function remember(session: { user: Account; csrf_token: string }): Account {
   setCsrfToken(session.csrf_token)
@@ -81,6 +91,35 @@ export async function logout(): Promise<void> {
 export async function register(email: string, displayName: string, password: string): Promise<string> {
   return (await request('/api/auth/register', post({ email, display_name: displayName, password }), isMessage)).message
 }
+export async function verifyEmail(token: string): Promise<{ status: VerificationStatus; message: string }> {
+  const isResult = (value: unknown): value is { status: VerificationStatus; message: string } => isMessage(value)
+    && ['verified', 'already_verified', 'email_changed'].includes((value as Record<string, unknown>).status as string)
+  const result = await request('/api/auth/verify-email', post({ token }), isResult)
+  if (result.status === 'email_changed') setCsrfToken(null)  // Every session was signed out.
+  return result
+}
+export async function resendVerification(email: string): Promise<string> {
+  return (await request('/api/auth/verify-email/resend', post({ email }), isMessage)).message
+}
+export async function requestPasswordReset(email: string): Promise<string> {
+  return (await request('/api/auth/password-reset/request', post({ email }), isMessage)).message
+}
+export async function fetchEmailStatus(signal?: AbortSignal): Promise<EmailStatus> {
+  const isStatus = (value: unknown): value is EmailStatus => record(value) && typeof value.email === 'string' && typeof value.verified === 'boolean'
+    && (value.pending_email === null || typeof value.pending_email === 'string') && typeof value.available === 'boolean'
+  return request('/api/account/email', { method: 'GET' }, isStatus, signal)
+}
+export async function changeEmail(newEmail: string, currentPassword: string): Promise<{ message: string; delivery: Delivery }> {
+  const isResult = (value: unknown): value is { message: string; delivery: Delivery } => isMessage(value) && isDelivery((value as Record<string, unknown>).delivery)
+  return request('/api/account/email', post({ new_email: newEmail, current_password: currentPassword }), isResult)
+}
+export async function revokeSession(id: string): Promise<string> {
+  if (!uuid.test(id)) throw new AuthRequestError('Invalid session.', 400)
+  return (await request(`/api/account/sessions/${id}/revoke`, post(), isMessage)).message
+}
+export async function revokeAllSessions(): Promise<string> {
+  try { return (await request('/api/account/sessions/revoke-all', post(), isMessage)).message } finally { setCsrfToken(null) }
+}
 export async function confirmPasswordReset(token: string, password: string): Promise<string> {
   return (await request('/api/auth/password-reset/confirm', post({ token, password }), isMessage)).message
 }
@@ -92,7 +131,8 @@ export async function updateProfile(displayName: string): Promise<Account> {
 }
 export async function fetchSessions(signal?: AbortSignal): Promise<SessionInfo[]> {
   const isList = (value: unknown): value is SessionInfo[] => Array.isArray(value) && value.every(item => record(item)
-    && typeof item.id === 'string' && timestamp(item.created_at) && timestamp(item.last_seen_at) && timestamp(item.expires_at) && typeof item.current === 'boolean')
+    && typeof item.id === 'string' && timestamp(item.created_at) && timestamp(item.last_seen_at) && timestamp(item.expires_at) && typeof item.current === 'boolean'
+    && optionalString(item.device))
   return request('/api/account/sessions', { method: 'GET' }, isList, signal)
 }
 export async function revokeOtherSessions(): Promise<string> {
@@ -115,14 +155,15 @@ export async function changeAccountRole(id: string, role: Role): Promise<AdminAc
 }
 export async function issuePasswordReset(id: string): Promise<IssuedReset> {
   if (!uuid.test(id)) throw new AuthRequestError('Invalid account.', 400)
-  const isReset = (value: unknown): value is IssuedReset => record(value) && typeof value.reset_token === 'string' && timestamp(value.expires_at)
+  const isReset = (value: unknown): value is IssuedReset => record(value) && (value.reset_token === null || typeof value.reset_token === 'string')
+    && timestamp(value.expires_at) && isDelivery(value.notification)
   return request(`/api/admin/users/${id}/password-reset`, post(), isReset)
 }
 
 /** Only same-app relative paths are accepted as post-login destinations. */
 export function safeNextPath(value: string | null, fallback = '/dashboard'): string {
   if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\') || /[\u0000-\u001f]/.test(value)) return fallback
-  if (/^\/(login|signup|reset-password)(\/|\?|#|$)/.test(value)) return fallback
+  if (/^\/(login|signup|reset-password|forgot-password|verify-email)(\/|\?|#|$)/.test(value)) return fallback
   return value
 }
 

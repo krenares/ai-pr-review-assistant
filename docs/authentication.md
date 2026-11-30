@@ -14,13 +14,68 @@ scan belongs to exactly one account, and every read is scoped to the signed-in o
 | Registration | `POST /api/auth/register` creates a **pending** account; identical response for new and existing emails; never signs in |
 | Roles | `admin` and `user`. AI reviews, static scans, GitHub fetching, model discovery, readiness and GitHub comments are administrator-only |
 | Privacy | Repositories have no unscoped reads. Other owners' records return 404. Administrators manage accounts but cannot read other accounts' reviews or scans |
-| Recovery | Single-use, 30-minute reset links issued by an administrator (UI) or `python -m auth_cli issue-reset`; links use the URL fragment; all sessions are revoked on reset |
+| Recovery | Single-use, 30-minute reset links: self-service by email (`/forgot-password`), issued by an administrator (emailed; shown to the administrator only if delivery fails), or `python -m auth_cli issue-reset`; links use the URL fragment; all sessions are revoked on reset |
+| Email verification | New registrations must confirm their address (24-hour, single-use link) before an administrator can approve them or they can sign in. Accounts created before `0008` are grandfathered |
+| Reauthentication | Changing email, connecting or disconnecting GitHub, and changing the password require the current password, throttled like sign-in |
+| Sessions | Account settings list each session with a coarse device label (for example "Chrome on macOS", never the raw user agent or IP) and can sign out one session, all others, or every session |
 | Accounts | Deactivated, never deleted (ownership foreign keys use `RESTRICT`) |
 | Audit | `auth_events` records sign-ins, failures, approvals, role and password changes without IP addresses, tokens or passwords |
 
 Configuration: `SESSION_COOKIE_SECURE` (default `true`; set `false` only for plain-HTTP local
 development) and `APP_ALLOWED_ORIGINS` (default `http://localhost:5173,http://127.0.0.1:5173`).
 The Vite dev server proxies `/api` and `/health` to FastAPI so cookies stay first-party.
+
+## Email verification and notifications
+
+| Event | Email |
+| --- | --- |
+| Registration | Verification link (`/verify-email#token=…`); an existing address instead receives an "account already exists" notice at most hourly, so the response never reveals which addresses are registered |
+| Approval / rejection | Notice to the applicant; the administrator sees whether it was sent, failed or skipped. The status change applies either way |
+| Password reset | Link to `/reset-password#token=…`; once emailed, the administrator response omits the token |
+| Password changed or reset | Notice to the account address |
+| Email change | Confirmation link to the new address (the current address stays active until confirmed); on confirmation, a masked notice to the old address and every session is signed out |
+
+Verification pages require an explicit **Confirm email address** click, so mail scanners that
+prefetch links cannot use them. Repeat clicks report "already verified"; expired or invalid links
+are throttled per client (10 failures / 15 min). Resend and forgot-password requests always return
+the same message, send at most one link per account per minute, and are limited to 20 per client
+per hour. Registration and recovery emails are sent after the response, so timing does not reveal
+whether an account exists. Delivery failures never fail the action; `auth_events` records only
+`email_<sent|failed|skipped>_<kind>`, never addresses, links or bodies.
+
+Delivery is configured with `EMAIL_DELIVERY` (see `backend/.env.example`):
+
+- `outbox` (default) writes each message as an owner-only (`0600`) `.eml` file in
+  `backend/.mail-outbox/` (ignored by Git). Nothing leaves the machine; open the file to follow a
+  link during local development, and delete old files when done — they contain live links.
+- `smtp` sends through `SMTP_HOST` with STARTTLS (587) or implicit TLS (465), certificate
+  verification and a timeout. Plain SMTP is accepted only for a loopback relay.
+- `disabled` sends nothing. Registrations then cannot be verified, so use it only for tests.
+
+`PUBLIC_APP_URL` sets the origin used in links (https is required outside localhost).
+
+## GitHub account connections
+
+Each user can connect their own GitHub account in **Account → GitHub** and review pull requests
+from repositories that account can read, including private ones. Without a connection, fetching
+stays public-only exactly as before. Static analysis remains public-only.
+Connected-account retrieval lives in `backend/user_github_service.py`, which extends the
+public-only `github_service.py` (a frozen evaluation input that must not be edited).
+
+| Property | Implementation |
+| --- | --- |
+| Flow | OAuth web flow with PKCE (S256) and `allow_signup=false`. Starting requires the current password |
+| State | Random, stored only as a SHA-256 hash, bound to the signed-in user **and** session, single-use, 10-minute expiry. Starting again invalidates older links. A callback from another browser or session never connects anything |
+| Callback | `GET /api/github/oauth/callback` always redirects to `/account?github=<fixed outcome>`; codes, states and GitHub error text are never reflected. `Referrer-Policy: no-referrer`, `Cache-Control: no-store` |
+| Token storage | Encrypted with Fernet (`GITHUB_TOKEN_ENCRYPTION_KEY`; comma-separate keys to rotate, the first encrypts). Never returned, logged or sent to the browser. Expiring GitHub App tokens are refreshed automatically |
+| Permissions | No OAuth scopes by default. Recommended: a **GitHub App** with read-only *Contents* and *Pull requests* permissions, so access is limited to repositories where it is installed. An OAuth App may set `GITHUB_OAUTH_SCOPES=repo` for private repositories (GitHub offers no read-only private scope for OAuth Apps) |
+| Isolation | One GitHub account links to one user. A user's token is used only for that user's own requests |
+| Disconnect | Password-confirmed; deletes the stored token and asks GitHub to revoke the grant (best effort; the UI says if manual revocation is needed) |
+
+Setup: register the app with callback `PUBLIC_APP_URL` + `/api/github/oauth/callback`, then set
+`GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET` and `GITHUB_TOKEN_ENCRYPTION_KEY` in
+`backend/.env` and restart FastAPI. Until all three are set, the Account page says connections are
+not configured.
 
 ## Migrations
 
@@ -37,6 +92,13 @@ expected counts. It writes nothing except `user_id`.
 Until 0006 is applied, the API fails closed: `/health` works, protected routes return 401
 without a session and 503 when account storage is needed.
 
+- `0008_account_integrations` — additive: creates `email_verifications`, `github_connections`,
+  `github_oauth_states` and `session_devices`. It changes no existing row and backfills nothing,
+  so every existing account is treated as verified. Downgrading drops only these four tables
+  (stored GitHub connections and pending verifications are discarded). Before `0008` is applied,
+  the application keeps its previous behaviour and the new account features report that the
+  migration is pending.
+
 ## Verified behaviour
 
 `backend/tests/test_auth_migrations.py` runs the full cutover on SQLite and, when
@@ -44,6 +106,11 @@ without a session and 503 when account storage is needed.
 replaying the real 0001–0006 chain: 15 reviews and 5 scans with child rows keep identical
 content checksums, only ownership changes, mismatched expectations change nothing, 0006 refuses
 unassigned rows, and downgrades keep every record. The test refuses the application database.
+
+`backend/tests/test_account_features.py` covers verification, notifications, email changes,
+session management and GitHub connections against SQLite, an in-memory mailer and a mocked
+GitHub. With `AUTH_MIGRATION_TEST_PG_URL` it also runs `0007 → 0008 → 0007 → 0008` on PostgreSQL
+with populated tables and checks every existing table's content checksum is unchanged.
 
 ## Cutover runbook (requires explicit approval)
 

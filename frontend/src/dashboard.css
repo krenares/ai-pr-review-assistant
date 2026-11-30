@@ -2329,9 +2329,58 @@ a.theme-menu-item {
   margin-top:0;
 }
 
-.account-sessions {
+.account-sessions,.account-wide {
   grid-column:1 / -1;
 }
+
+.account-email {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px;
+  overflow-wrap:anywhere;
+}
+
+.account-subsection {
+  display:grid;
+  gap:12px;
+  margin-top:18px;
+  padding-top:16px;
+  border-top:1px solid var(--border);
+}
+
+.account-subsection > button {
+  justify-self:start;
+}
+
+.reauth-form {
+  margin-top:0;
+  padding:12px 14px;
+  border-radius:8px;
+  background:var(--surface-raised);
+}
+
+.reauth-form .row-actions {
+  margin-top:0;
+}
+
+.section-actions {
+  margin-top:0;
+}
+
+.session-name {
+  display:inline-flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  font-weight:600;
+}
+
+.session-meta {
+  margin:4px 0 0;
+  font-size:13px;
+}
+
 
 .account-facts {
   grid-template-columns:repeat(3,minmax(0,1fr));
@@ -2955,3 +3004,39 @@ a.theme-menu-item {
 
 .quota-editor { display:grid; gap:12px; max-width:600px; }
 .quota-editor label { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+
+/* ---------- Account: sessions, GitHub and email ---------- */
+.button-small {
+  min-height:30px;
+  padding:4px 10px;
+  font-size:12px;
+}
+
+.account-wide .section-heading {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+
+.session-list > li,.repo-list > li {
+  padding:10px 0;
+  font-size:13px;
+}
+
+.session-list .pr-file-heading,.repo-list .pr-file-heading {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  gap:8px;
+}
+
+@media (max-width:650px) {
+  .account-wide .section-actions {
+    width:100%;
+  }
+  .account-wide .section-actions button {
+    flex:1 1 auto;
+  }
+}

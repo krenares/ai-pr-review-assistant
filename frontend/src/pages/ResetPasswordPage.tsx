@@ -38,7 +38,8 @@ export default function ResetPasswordPage() {
     <p className="notice notice--info" role="status">{done}</p>
   </AuthLayout>
   if (!token) return <AuthLayout title="Reset link required" footer={<Link className="text-link" to="/login">Back to sign in</Link>}>
-    <p className="muted">Open the complete single-use link an administrator gave you. Links expire after 30 minutes.</p>
+    <p className="muted">Open the complete single-use link from your email or from an administrator. Links expire after 30 minutes.</p>
+    <p className="auth-help"><Link className="text-link" to="/forgot-password">Request a new link</Link></p>
   </AuthLayout>
   return <AuthLayout title="Choose a new password" subtitle="This link works once. Every existing session will be signed out."
     footer={<Link className="text-link" to="/login">Back to sign in</Link>}>

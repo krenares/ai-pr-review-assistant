@@ -4,7 +4,7 @@ A master's capstone project exploring how AI-assisted pull request reviews and s
 
 ## Authentication and private review history
 
-Accounts use PostgreSQL-backed server sessions (Argon2id passwords, HttpOnly cookies, CSRF tokens, persistent sign-in throttling). Registration requires administrator approval; AI reviews, static scans, GitHub fetching and comments are administrator-only; every saved review and scan is private to its owner. Migrations `0005`/`0006` and the one-time `python -m auth_cli bootstrap-admin` transfer are tested on isolated databases but **not yet applied** to the local database: until the approved cutover, the API fails closed and sign-in reports that the migration is pending. See [authentication design and cutover runbook](docs/authentication.md).
+Accounts use PostgreSQL-backed server sessions (Argon2id passwords, HttpOnly cookies, CSRF tokens, persistent sign-in throttling). New registrations verify their email address and then require administrator approval; account settings support email changes, per-device session sign-out and an optional per-user GitHub connection for private repositories (see [docs/authentication.md](docs/authentication.md)); AI reviews, static scans, GitHub fetching and comments are administrator-only; every saved review and scan is private to its owner. Migrations `0005`/`0006` and the one-time `python -m auth_cli bootstrap-admin` transfer are tested on isolated databases but **not yet applied** to the local database: until the approved cutover, the API fails closed and sign-in reports that the migration is pending. See [authentication design and cutover runbook](docs/authentication.md).
 
 ## Combined Software Quality Assessment (Step 13.4)
 

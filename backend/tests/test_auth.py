@@ -283,7 +283,7 @@ class ApiFixture(AuthFixture):
             self.addCleanup(patcher.stop)
         main.app.dependency_overrides[get_auth_service] = lambda: self.service
         self.addCleanup(main.app.dependency_overrides.pop, get_auth_service, None)
-        self.env = patch.dict(os.environ, {'PYTHON_DOTENV_DISABLED': '1'})
+        self.env = patch.dict(os.environ, {'PYTHON_DOTENV_DISABLED': '1', 'EMAIL_DELIVERY': 'disabled'})
         self.env.start()
         self.addCleanup(self.env.stop)
 

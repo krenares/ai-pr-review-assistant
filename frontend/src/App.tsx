@@ -15,6 +15,8 @@ import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
 import SignupPage from './pages/SignupPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
+import VerifyEmailPage from './pages/VerifyEmailPage'
 import AccountPage from './pages/AccountPage'
 import AdminUsersPage from './pages/AdminUsersPage'
 import AdminDashboardPage from './pages/AdminDashboardPage'
@@ -30,6 +32,8 @@ export default function App({ initialAuth }: { initialAuth?: AuthState }) {
         <Route path="login" element={<PublicOnly><LoginPage /></PublicOnly>} />
         <Route path="signup" element={<PublicOnly><SignupPage /></PublicOnly>} />
         <Route path="reset-password" element={<ResetPasswordPage />} />
+        <Route path="forgot-password" element={<PublicOnly><ForgotPasswordPage /></PublicOnly>} />
+        <Route path="verify-email" element={<VerifyEmailPage />} />
         <Route element={<RequireAuth><DashboardLayout /></RequireAuth>}>
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="reviews/new" element={<NewReviewPage />} />

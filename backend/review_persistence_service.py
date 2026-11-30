@@ -18,6 +18,7 @@ from schemas import PullRequestResponse, parse_pull_request_url
 
 
 OWNERSHIP_REVISION = '0006_require_ownership'
+from schema_revisions import OWNERSHIP_ENFORCED
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
@@ -52,7 +53,7 @@ class ReviewPersistenceService:
             verify_database_target(session.connection())
             revision = session.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
             # Ownership must be enforced before any new review can be saved.
-            if revision not in (OWNERSHIP_REVISION, '0007_developer_quotas'):
+            if revision not in OWNERSHIP_ENFORCED:
                 raise DatabaseError("The review database requires the expected migration.")
             if require_model_identity:
                 session.execute(select(Review.requested_model_value).limit(0))

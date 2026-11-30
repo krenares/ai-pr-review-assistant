@@ -75,7 +75,7 @@ export function hookHarness() {
     reset: () => { cursor = 0 },
     unmount: () => { for (const entry of effects) entry.cleanup?.() },
     hooks: {
-      useState(initial) { const i = cursor++; if (!(i in values)) values[i] = initial; return [values[i], value => { values[i] = typeof value === 'function' ? value(values[i]) : value }] },
+      useState(initial) { const i = cursor++; if (!(i in values)) values[i] = typeof initial === 'function' ? initial() : initial; return [values[i], value => { values[i] = typeof value === 'function' ? value(values[i]) : value }] },
       useRef(initial) { const i = cursor++; if (!(i in values)) values[i] = { current: initial }; return values[i] },
       useCallback(callback, deps) { const i = cursor++; if (!values[i] || !same(values[i].deps, deps)) values[i] = { callback, deps }; return values[i].callback },
       useEffect(effect, deps) {
