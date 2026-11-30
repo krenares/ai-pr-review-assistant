@@ -23,6 +23,13 @@ def sign_in(test, app=None, user_id: UUID = OWNER, role: str = 'admin') -> Princ
     if app is None:
         import main
         app = main.app
+    from unittest.mock import patch
+    from review_pricing import resolve_price, CATALOG
+    import json
+    from datetime import timedelta
+    fixed=datetime.fromisoformat(json.loads(CATALOG.read_text())['checked_at'])+timedelta(seconds=1)
+    price_patch=patch('main.resolve_price',lambda provider,model:resolve_price(provider,model,fixed))
+    price_patch.start();test.addCleanup(price_patch.stop)
     signed_in = principal(user_id, role)
     app.dependency_overrides[current_principal] = lambda: signed_in
     test.addCleanup(app.dependency_overrides.pop, current_principal, None)

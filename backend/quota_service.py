@@ -1,9 +1,8 @@
 """Fail-closed permissions; serialized, permanent pre-dispatch holds. No SDK clients."""
 import hashlib
 import json
-import os
 from datetime import datetime, timezone
-from decimal import Decimal, ROUND_UP
+from decimal import Decimal
 from uuid import UUID
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
@@ -13,6 +12,7 @@ from auth_models import User, AuthEvent
 from database import session_scope
 from quota_models import DeveloperPolicy, UsageReservation
 from review_common import INSTRUCTIONS, prepare_input
+from review_pricing import resolve_price, Price, PricingError
 from review_schemas import ModelReview
 
 class QuotaError(Exception):
@@ -63,7 +63,7 @@ class QuotaService:
             for k,v in data.model_dump().items():setattr(p,k,','.join(sorted(set(v))) if k=='providers' else Decimal(v) if k=='monthly_usd' else v)
             s.add(AuthEvent(user_id=user_id,actor_id=admin.id,event='developer_policy_updated'));s.commit()
         return self.snapshot(user_id)
-    def reserve(self,principal,provider,model,pr,settings,key):
+    def reserve(self,principal,provider,model,pr,settings,key,expected_price_hash=None):
         if principal.is_admin:return None
         try:key=str(UUID(key))
         except (ValueError,TypeError,AttributeError):raise QuotaError(422,'A unique X-Review-Request-ID is required.') from None
@@ -71,40 +71,48 @@ class QuotaService:
         payload=json.dumps(dict(repository=pr.repository,number=pr.number,files=selected),ensure_ascii=False)
         # Overestimate rather than infer a cheap token count from character averages.
         bound=2*len((payload+INSTRUCTIONS+json.dumps(ModelReview.model_json_schema())).encode())+4096
-        try:
-            rates=json.loads(os.getenv('DEVELOPER_REVIEW_PRICING_JSON','{}'))[provider+':'+model]
-            checked=datetime.fromisoformat(rates['checked_at']);expires=datetime.fromisoformat(rates['expires_at']);now=self.clock()
-            if not checked.tzinfo or not expires.tzinfo or not checked<=now<expires or (expires-checked).total_seconds()>86400:raise ValueError()
-            if not all(isinstance(rates[k],str) for k in ('input_per_million','output_per_million')):raise ValueError()
-            a,b=Decimal(rates['input_per_million']),Decimal(rates['output_per_million'])
-            if not all(v.is_finite() and 0<v<=10000 for v in (a,b)) or rates.get('accounting')!='all-input-and-combined-output':raise ValueError()
-        except (KeyError,ValueError,TypeError,ArithmeticError):raise QuotaError(503,'Fresh server-approved model pricing and token accounting are required.') from None
+        try:price=resolve_price(provider,model,self.clock())
+        except PricingError:raise QuotaError(503,'Fresh verified pricing is unavailable for this exact model.') from None
+        if expected_price_hash is not None and price.catalog_hash!=expected_price_hash:raise QuotaError(503,'Pricing changed before reservation. No provider request was made.')
         with self.sessions() as s:
             self.user_lock(s,principal.id)
-            if not checked<=self.clock()<expires:raise QuotaError(503,'Pricing expired before reservation.')
+            try:price.valid(self.clock())
+            except PricingError:raise QuotaError(503,'Pricing expired before reservation.') from None
             p=self.policy(s,principal.id)
             if not p or not p.fetch_enabled or not p.ai_enabled or provider not in p.providers.split(','):raise QuotaError(403,'AI review permission is unavailable.')
             if bound>p.input_tokens or p.output_tokens<256:raise QuotaError(403,'The review exceeds your token allowance.')
             cap=min(p.output_tokens,settings.max_output_tokens)
-            hold=((a*bound+b*cap)/Decimal(1000000)).quantize(Decimal('.00000001'),rounding=ROUND_UP)
+
+            try:hold=price.reservation(bound,cap)
+            except PricingError:raise QuotaError(403,'Input or output exceeds the priced model scope.') from None
             if s.scalar(select(UsageReservation.id).where(UsageReservation.user_id==principal.id,UsageReservation.request_key==key)):raise QuotaError(409,'This request has already consumed a reservation. Do not retry.')
             month=self.clock().strftime('%Y-%m')
             count,total=s.execute(select(func.count(),func.coalesce(func.sum(UsageReservation.hold_usd),0)).where(UsageReservation.user_id==principal.id,UsageReservation.month==month)).one()
             if count>=p.monthly_reviews or total+hold>p.monthly_usd:raise QuotaError(429,'Your monthly review or estimated spending allowance is exhausted.')
-            record=UsageReservation(user_id=principal.id,request_key=key,month=month,provider=provider,model=model,payload_hash=hashlib.sha256(payload.encode()).hexdigest(),hold_usd=hold,input_bound=bound,output_cap=cap,state='uncertain',pricing_json=json.dumps({k:rates[k] for k in ('input_per_million','output_per_million','checked_at','expires_at','accounting')}))
+            record=UsageReservation(user_id=principal.id,request_key=key,month=month,provider=provider,model=model,payload_hash=hashlib.sha256(payload.encode()).hexdigest(),hold_usd=hold,input_bound=bound,output_cap=cap,state='uncertain',pricing_json=json.dumps(price.snapshot()))
             s.add(record);s.commit();return record.id,cap
     def validate_usage(self,principal,reservation,usage):
         if reservation is None:return
         with self.sessions() as s:
             record=s.get(UsageReservation,reservation[0])
-            if not record or record.user_id!=principal.id or not usage or usage.input_tokens>record.input_bound or usage.output_tokens>record.output_cap:
+            if not record or record.user_id!=principal.id or record.state!='uncertain' or not usage or usage.input_tokens>record.input_bound or usage.output_tokens>record.output_cap or usage.total_tokens!=usage.input_tokens+usage.output_tokens:
                 raise QuotaError(502,'Provider usage could not be verified within the reservation. Do not retry.')
     def complete(self,principal,reservation,usage):
         if reservation is None:return
+        self.validate_usage(principal,reservation,usage)
         with self.sessions() as s:
+            self.user_lock(s,principal.id)
             record=s.get(UsageReservation,reservation[0])
             if not record or record.user_id!=principal.id or record.state!='uncertain':raise QuotaError(409,'Reservation verification failed.')
-            record.state='completed';record.usage_json=json.dumps(usage.model_dump() if usage else None)[:2000];s.commit()
+            snapshot=json.loads(record.pricing_json)
+            if snapshot.get('schema_version')!=2:raise QuotaError(409,'Historical reservation requires its original accounting policy.')
+            price=Price(snapshot,snapshot['checked_at'],snapshot['expires_at'],snapshot['catalog_hash'])
+            try:estimate=price.reservation(usage.input_tokens,usage.output_tokens)
+            except PricingError:raise QuotaError(502,'Billable usage could not be estimated.') from None
+            if estimate>record.hold_usd:raise QuotaError(502,'Usage exceeds its reserved estimate. Do not retry.')
+            record.state='completed'
+            record.usage_json=json.dumps(dict(**usage.model_dump(),estimate_usd=str(estimate),estimate_kind='usage_based_upper_bound',cache_breakdown='unavailable_in_normalized_result',output_accounting='response_and_thinking_combined'))
+            s.commit()
 
 _service=QuotaService()
 def get_quota_service():return _service

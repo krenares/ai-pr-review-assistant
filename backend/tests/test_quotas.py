@@ -38,7 +38,8 @@ class QuotaTests(unittest.TestCase):
   self.clock=[datetime(2026,11,29,tzinfo=timezone.utc)]
   self.service=QuotaService(sessions,lambda:self.clock[0]);self.admin=principal();self.user=principal(OTHER,'user')
   self.data=PolicyInput(fetch_enabled=True,static_enabled=True,ai_enabled=True,providers=['openai'],monthly_reviews=2,monthly_usd='1',input_tokens=250000,output_tokens=1000)
-  rates={'openai:gpt-6-luna':dict(input_per_million='1',output_per_million='2',checked_at='2026-11-29T00:00:00+00:00',expires_at='2026-11-30T00:00:00+00:00',accounting='all-input-and-combined-output')}
+  from review_pricing import CATALOG
+  rates=json.loads(CATALOG.read_text());rates['checked_at']='2026-11-29T00:00:00+00:00';rates['expires_at']='2026-11-30T00:00:00+00:00'
   self.patch=patch.dict(os.environ,{'DEVELOPER_REVIEW_PRICING_JSON':json.dumps(rates)});self.patch.start();self.addCleanup(self.patch.stop)
  def reserve(self,key=None):return self.service.reserve(self.user,'openai','gpt-6-luna',pull_request(),ReviewSettings(),key or str(uuid4()))
  def test_defaults_zero_and_all_actions_denied(self):
@@ -106,10 +107,54 @@ class QuotaTests(unittest.TestCase):
   with self.assertRaises(QuotaError):self.reserve(key)
   self.assertEqual(self.service.snapshot(OTHER)['reserved_usd'],old)
   self.clock[0]=datetime(2026,12,1,tzinfo=timezone.utc)
-  rates={'openai:gpt-6-luna':dict(input_per_million='1',output_per_million='2',checked_at='2026-12-01T00:00:00+00:00',expires_at='2026-12-02T00:00:00+00:00',accounting='all-input-and-combined-output')}
+  from review_pricing import CATALOG
+  rates=json.loads(CATALOG.read_text());rates['checked_at']='2026-12-01T00:00:00+00:00';rates['expires_at']='2026-12-02T00:00:00+00:00'
   with patch.dict(os.environ,{'DEVELOPER_REVIEW_PRICING_JSON':json.dumps(rates)}):
    with self.assertRaises(QuotaError) as e:self.reserve(key)
    self.assertEqual(e.exception.status,409)
+ def test_each_provider_reserves_exact_model_and_pins_price_snapshot(self):
+  self.service.assign(self.admin,OTHER,self.data.model_copy(update={'providers':['openai','claude','gemini'],'monthly_reviews':10}))
+  for provider,model in [('openai','gpt-6-luna'),('claude','claude-haiku-5-5'),('gemini','gemini-3.6-flash')]:
+   with self.subTest(provider=provider):
+    r=self.service.reserve(self.user,provider,model,pull_request(),ReviewSettings(),str(uuid4()))
+    with self.factory() as s:
+     stored=s.get(UsageReservation,r[0]);snapshot=json.loads(stored.pricing_json)
+     self.assertEqual(snapshot['model'],model);self.assertEqual(snapshot['provider'],provider)
+     self.assertEqual(snapshot['schema_version'],2);self.assertGreater(stored.hold_usd,0)
+    # Completion uses the reserved snapshot, even when the live catalog is unavailable.
+    with patch.dict(os.environ,{'DEVELOPER_REVIEW_PRICING_JSON':'{}'}):
+     self.service.complete(self.user,r,TokenUsage(input_tokens=100,output_tokens=20,total_tokens=120))
+    with self.factory() as s:
+     stored=s.get(UsageReservation,r[0]);usage=json.loads(stored.usage_json)
+     self.assertEqual(usage['estimate_kind'],'usage_based_upper_bound')
+     self.assertEqual(usage['cache_breakdown'],'unavailable_in_normalized_result')
+     self.assertLessEqual(__import__('decimal').Decimal(usage['estimate_usd']),stored.hold_usd)
+ def test_missing_or_inconsistent_usage_stays_uncertain_and_never_refunds(self):
+  self.service.assign(self.admin,OTHER,self.data);r=self.reserve();before=self.service.snapshot(OTHER)
+  for usage in [None,TokenUsage(input_tokens=1,output_tokens=1,total_tokens=3),TokenUsage(input_tokens=1,output_tokens=1001,total_tokens=1002)]:
+   with self.assertRaises(QuotaError):self.service.complete(self.user,r,usage)
+  with self.factory() as s:self.assertEqual(s.get(UsageReservation,r[0]).state,'uncertain')
+  self.assertEqual(self.service.snapshot(OTHER)['reserved_usd'],before['reserved_usd'])
+ def test_price_change_between_preflight_and_reservation_never_consumes_allowance(self):
+  self.service.assign(self.admin,OTHER,self.data)
+  with self.assertRaises(QuotaError):self.service.reserve(self.user,'openai','gpt-6-luna',pull_request(),ReviewSettings(),str(uuid4()),'different-price-hash')
+  self.assertEqual(self.service.snapshot(OTHER)['consumed_reviews'],0)
+ def test_model_prices_change_hold_without_changing_allowance_or_releasing_old_holds(self):
+  self.service.assign(self.admin,OTHER,self.data)
+  cheap=self.reserve()
+  costly=self.service.reserve(self.user,'openai','gpt-6.2-astra',pull_request(),ReviewSettings(),str(uuid4()))
+  with self.factory() as s:
+   a,b=(s.get(UsageReservation,r[0]).hold_usd for r in [cheap,costly]);self.assertGreater(b,a)
+  self.assertEqual(self.service.snapshot(OTHER)['policy']['monthly_usd'],'1.00000000')
+ def test_concurrent_spend_limit_is_atomic_for_model_specific_holds(self):
+  self.service.assign(self.admin,OTHER,self.data);r=self.reserve()
+  with self.factory() as s:hold=s.get(UsageReservation,r[0]).hold_usd
+  self.service.assign(self.admin,OTHER,self.data.model_copy(update={'monthly_reviews':10,'monthly_usd':str(hold*2)}))
+  def attempt(_):
+   try:self.reserve();return True
+   except QuotaError:return False
+  with ThreadPoolExecutor(max_workers=6) as pool:self.assertEqual(sum(pool.map(attempt,range(6))),1)
+  self.assertEqual(self.service.snapshot(OTHER)['consumed_reviews'],2)
  def test_additive_migration_preserves_existing_users(self):
   import importlib.util
   from alembic.migration import MigrationContext
@@ -158,7 +203,7 @@ class QuotaRoutes(unittest.IsolatedAsyncioTestCase):
       self.assertEqual(fixture.service.snapshot(OTHER)['consumed_reviews'],1)
       if failure=='provider':raise AnalysisError(503,'Synthetic provider failure.')
       return result().model_copy(update={'model':'gpt-6-luna'})
-     with patch('main.analysis_guard',AnalysisGuard(0)),patch('main.ReviewSettings.from_environment',return_value=ReviewSettings(enabled=True,api_key='synthetic-nonfunctional')),patch('main.GitHubService.fetch',AsyncMock(return_value=pull_request())),patch('main.OpenAIReviewService.analyze',AsyncMock(side_effect=generated)) as sdk:
+     with patch('main.resolve_price',lambda provider,model: __import__('review_pricing').resolve_price(provider,model,fixture.clock[0])),patch('main.analysis_guard',AnalysisGuard(0)),patch('main.ReviewSettings.from_environment',return_value=ReviewSettings(enabled=True,api_key='synthetic-nonfunctional')),patch('main.GitHubService.fetch',AsyncMock(return_value=pull_request())),patch('main.OpenAIReviewService.analyze',AsyncMock(side_effect=generated)) as sdk:
       async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app),base_url='http://test') as client:
        key=str(uuid4());body={'url':'https://github.com/example/project/pull/42','provider':'openai','model':'gpt-6-luna'}
        response=await client.post('/api/reviews/analyze',json=body,headers={'X-Review-Request-ID':key})

@@ -1192,7 +1192,7 @@ historical AI revisions cannot be aligned with the static snapshot. Counts inclu
 duplicate reports and are never combined into a unique-defect or accuracy score.
 Stored findings, severity classifications and evaluation methods are unchanged.
 
-### Individual developer permissions and usage reservations (migration 0007 pending)
+### Individual developer permissions and usage reservations
 
 Administrators can load and save each member's permissions from the account list
 in Admin Dashboard/Users. PR fetching, static scans and AI reviews default to
@@ -1208,21 +1208,25 @@ Session, CSRF, active-account checks and global provider flags remain mandatory.
 New Review and Static Analysis are permission-gated; the backend is authoritative.
 
 Developer AI calls require a unique `X-Review-Request-ID`, an approved compatible
-model, and fresh server-operated `DEVELOPER_REVIEW_PRICING_JSON` metadata keyed by
-`provider:model`. Each entry requires decimal-string `input_per_million` and
-`output_per_million`, timezone-aware `checked_at`/`expires_at` (maximum 24 hours),
-and `accounting: "all-input-and-combined-output"`. An operator must verify that
-rates cover full-price input and combined response/thinking output for that model
-and account. No default rates or model-price assumptions are invented. Missing,
-expired or invalid pricing blocks developer generation. This does not verify
-provider account access or guarantee an invoice ceiling.
+model and fresh model-specific pricing. The version-2 catalog in
+[backend/pricing/models.json](backend/pricing/models.json) covers every currently
+approved active adapter ID; missing, expired, malformed or unsupported billing
+metadata blocks generation, including admin generation. Verification is valid
+for at most 24 hours and does not verify provider account access or guarantee
+an invoice ceiling. See [pricing and maintenance instructions](backend/pricing/README.md)
+for exact USD rates, official sources, cache-write/read billing, context tiers,
+announced changes, standard-tier enforcement and operator refresh procedures.
+An optional complete `DEVELOPER_REVIEW_PRICING_JSON` document overrides the bundled
+catalog; legacy metadata fails closed. Authenticated `GET /api/pricing` reports
+sanitized metadata without provider calls.
 
 Before dispatch a transaction locks the account row, rechecks permissions and
 monthly counts/holds, and commits a permanent reservation with request/payload
 hashes, model, token bounds, rates and USD hold. Input is conservatively bounded
 by twice serialized UTF-8 prompt/schema bytes plus 4,096 overhead tokens; input
 above the user's cap is rejected. Output is capped at the smaller server/user
-limit. Holds use full rates and round upward; no cache discounts are assumed.
+limit. Holds use the maximum applicable input/cache-write rate and combined output
+rates, rounded upward. Missing cache partitions receive no invented discount.
 Reservations begin `uncertain`, so failures, cancellations and crashes never
 refund/recycle allowance. Successful persistence and verified usage mark completion.
 Unknown/over-limit usage is rejected before review persistence. A consumed request
@@ -1231,10 +1235,11 @@ endpoint; policy changes do not rewrite historical holds.
 
 Migration `0007_developer_quotas` only adds `developer_policies` and
 `usage_reservations`; it neither changes accounts/ownership nor backfills reviews.
-It has **not** been applied to the real database. Before applying: create a fresh
-custom-format PostgreSQL 18 backup, verify isolated restoration and record counts,
-obtain explicit owner approval, then upgrade only the verified local target.
-Until then developer policy endpoints fail closed with 503; existing admin/private
-history workflows remain available on revision 0006. Automatic downgrade refuses
-to erase accounting evidence. Review deployment settings and approved pricing
-before deliberately enabling any globally disabled provider.
+The local database is at revision 0007 after the separately authorized,
+backup-verified cutover. This pricing feature changes no schema, allowance,
+previous reservation or saved review. New completions store conservative usage
+estimates in existing accounting JSON fields; failed or uncertain attempts retain
+all holds. Automatic downgrade refuses to erase accounting evidence. Fresh price
+verification, explicit administrator-assigned permissions/allowances and separate
+operator approval are still required before deliberately enabling globally
+disabled providers.

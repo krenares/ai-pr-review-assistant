@@ -1,3 +1,5 @@
+from review_pricing import resolve_price, PricingError
+from priced_transport import StandardReviewTransport
 from quota_routes import router as quota_router, fetch_permission, static_permission, ai_permission
 from quota_service import get_quota_service, QuotaError
 from github_comment_routes import router as github_comment_router
@@ -192,6 +194,7 @@ async def analyze_pull_request(
         await run_in_threadpool(quota.check, admin, 'fetch')
         await run_in_threadpool(quota.check, admin, 'ai', request.provider)
         selected_model = await catalog.resolve(request.provider, request.model, settings.model)
+        price = resolve_price(request.provider,selected_model)
         settings = settings.model_copy(update={'model': selected_model})
         github_settings = Settings.from_environment()
         analysis_guard.acquire()
@@ -200,19 +203,19 @@ async def analyze_pull_request(
         prepare_input(pr, settings)
         if request.provider == 'gemini':
             await run_in_threadpool(store.check_ready, 'Gemini', require_model_identity=True)
-            reservation = await run_in_threadpool(quota.reserve, admin, request.provider, selected_model, pr, settings, request_key)
+            reservation = await run_in_threadpool(quota.reserve, admin, request.provider, selected_model, pr, settings, request_key, price.catalog_hash)
             if reservation is not None: settings = settings.model_copy(update={'max_output_tokens': reservation[1]})
-            result = await GeminiReviewService(settings).analyze(pr)
+            result = await GeminiReviewService(settings, transport=StandardReviewTransport(request.provider,selected_model,settings.max_output_tokens,expected_hash=price.catalog_hash)).analyze(pr)
         elif request.provider == 'claude':
             await run_in_threadpool(store.check_ready, 'Anthropic', require_model_identity=True)
-            reservation = await run_in_threadpool(quota.reserve, admin, request.provider, selected_model, pr, settings, request_key)
+            reservation = await run_in_threadpool(quota.reserve, admin, request.provider, selected_model, pr, settings, request_key, price.catalog_hash)
             if reservation is not None: settings = settings.model_copy(update={'max_output_tokens': reservation[1]})
-            result = await ClaudeReviewService(settings).analyze(pr)
+            result = await ClaudeReviewService(settings, transport=StandardReviewTransport(request.provider,selected_model,settings.max_output_tokens,expected_hash=price.catalog_hash)).analyze(pr)
         else:
             await run_in_threadpool(store.check_ready, require_model_identity=True)
-            reservation = await run_in_threadpool(quota.reserve, admin, request.provider, selected_model, pr, settings, request_key)
+            reservation = await run_in_threadpool(quota.reserve, admin, request.provider, selected_model, pr, settings, request_key, price.catalog_hash)
             if reservation is not None: settings = settings.model_copy(update={'max_output_tokens': reservation[1]})
-            result = await OpenAIReviewService(settings).analyze(pr)
+            result = await OpenAIReviewService(settings, transport=StandardReviewTransport(request.provider,selected_model,settings.max_output_tokens,expected_hash=price.catalog_hash)).analyze(pr)
         result = selected_response(result, selected_model, explicit=request.model is not None)
         await run_in_threadpool(quota.validate_usage, admin, reservation, result.usage)
         analysis_completed = True
@@ -225,6 +228,8 @@ async def analyze_pull_request(
         await run_in_threadpool(quota.complete, admin, reservation, result.usage)
         response.headers["Location"] = f"/api/reviews/{review_id}"
         return result
+    except PricingError:
+        raise HTTPException(503,'Fresh verified pricing is unavailable for this exact model. No provider request was made.') from None
     except QuotaError as error:
         raise HTTPException(error.status,error.message) from None
     except DatabaseError:
@@ -299,3 +304,18 @@ def get_review(
     if review is None:
         raise HTTPException(404, "Review not found.")
     return review
+
+
+@app.get('/api/pricing')
+def review_prices(response:Response,provider:ProviderChoice=Query(default='openai'),principal:Principal=Depends(current_principal)):
+    response.headers['Cache-Control']='no-store'
+    from model_catalog import APPROVED
+    from model_catalog_policy import static_exclusion
+    entries=[]
+    for model in APPROVED[provider]:
+        if static_exclusion(provider,model):continue
+        try:
+            price=resolve_price(provider,model)
+            entries.append(dict(status='verified',**price.snapshot()))
+        except PricingError:entries.append(dict(model=model,status='unavailable'))
+    return dict(currency='USD',estimate_kind='conservative_upper_bound_not_invoice',models=entries)
