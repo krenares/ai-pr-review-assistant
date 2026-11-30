@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import React from 'react'
+import { withEstimates,preparePreview } from './helpers/reviewEstimate.mjs'
 import { loadFrontend as loadBase, hookHarness, element, renderFrontend } from './helpers/renderFrontend.mjs'
 
 const response = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json', ...headers } })
@@ -8,7 +9,7 @@ const response = (value, status = 200, headers = {}) => new Response(JSON.string
 const ready = () => ({ scope: 'local_configuration_and_guard', generation_verified: false,
   providers: ['openai', 'claude', 'gemini'].map(provider => ({ provider, enabled: true,
     credential_present: true, can_initiate: true, status: 'ready', retry_after_seconds: null })) })
-const loadFrontend = (file, fetch, ...args) => loadBase(file, fetch && ((url, init) =>
+const loadFrontend = (file, fetch, ...args) => loadBase(file, fetch && withEstimates((url, init) =>
   url.endsWith('/api/analysis-readiness') ? response(ready()) : fetch(url, init)), ...args)
 const defaults = { openai: 'gpt-6-luna', claude: 'claude-haiku-5-5', gemini: 'gemini-3.6-flash' }
 const catalog = (provider = 'openai', status = 'discovered') => ({
@@ -92,7 +93,7 @@ test('actual form click uses selected model and renders returned identity', asyn
   const draw = () => { h.reset(); return module.default({ url: 'https://github.com/example/project/pull/1' }) }
   draw(); await settle(); let tree = draw()
   byId(tree, 'review-model').props.onChange({ target: { value: 'gpt-6.2-sol' } })
-  tree = draw(); assert.equal(analyzeButton(tree).props.disabled, false)
+  tree = await preparePreview(draw); assert.equal(analyzeButton(tree).props.disabled, false)
   analyzeButton(tree).props.onClick(); await settle(); await settle(); tree = draw()
   const posts = calls.filter(([, init]) => init.method === 'POST')
   assert.equal(posts.length, 1); assert.equal(JSON.parse(posts[0][1].body).model, 'gpt-6.2-sol')
@@ -215,7 +216,7 @@ test('recommended selection sends only the explicitly chosen model and does not 
   const draw = () => { h.reset(); return module.default({ url: 'https://github.com/example/project/pull/1' }) }
   draw(); await settle(); let tree = draw(); assert.equal(calls.length,1); assert.equal(calls[0][1].method,'GET')
   byId(tree,'review-model').props.onChange({ target: { value: 'gpt-6.2-sol' } })
-  tree = draw(); analyzeButton(tree).props.onClick(); await settle(); await settle()
+  tree = await preparePreview(draw); analyzeButton(tree).props.onClick(); await settle(); await settle()
   assert.equal(calls.length,2); assert.equal(JSON.parse(calls[1][1].body).model,'gpt-6.2-sol')
   h.unmount()
 })

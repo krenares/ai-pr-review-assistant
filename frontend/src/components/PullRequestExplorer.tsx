@@ -3,8 +3,9 @@ import type { FormEvent } from 'react'
 import { fetchPullRequest } from '../api/pullRequests'
 import type { PullRequest } from '../api/pullRequests'
 import ReviewAnalysis from './ReviewAnalysis'
+import type { Policy } from '../api/allowances'
 
-export default function PullRequestExplorer() {
+export default function PullRequestExplorer({policy,onReviewAttempted}:{policy?:Policy;onReviewAttempted?:()=>void}={}) {
   const [url, setUrl] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -76,7 +77,7 @@ export default function PullRequestExplorer() {
           <div className="panel">
             <h3 className="step-title"><span className="step-number" aria-hidden="true">2</span>AI review</h3>
             <ReviewAnalysis key={`${result.repository}#${result.number}`}
-              url={`https://github.com/${result.repository}/pull/${result.number}`} />
+              url={`https://github.com/${result.repository}/pull/${result.number}`} policy={policy} onReviewAttempted={onReviewAttempted} />
           </div>
           <section className="panel" aria-labelledby="changed-files-title">
             <div className="section-heading"><h3 id="changed-files-title">Changed files ({result.files.length} of {result.changed_files})</h3>

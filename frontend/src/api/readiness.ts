@@ -51,10 +51,10 @@ export async function fetchAnalysisReadiness(signal: AbortSignal): Promise<Analy
 export function readinessMessage(item: ProviderReadiness): string {
   switch (item.status) {
     case 'ready': return 'Local prerequisites are satisfied. Select a supported model and explicitly click Analyze; API charges may apply.'
-    case 'disabled': return 'Live analysis is disabled for this provider. Explicit approval and server-side enabling are required.'
+    case 'disabled': return 'Live analysis is disabled for this provider. Your allowance cannot override this setting. Contact your administrator.'
     case 'missing_credentials': return 'The selected provider is missing backend credentials. Configure them securely on the server.'
     case 'busy': return 'An analysis is already running. Wait for it to finish, then refresh readiness.'
     case 'cooldown': return `The analysis cooldown is active. Wait at least ${item.retry_after_seconds} seconds, then refresh readiness.`
-    case 'unavailable': return 'Analysis is unavailable because the backend configuration is invalid. Check server configuration.'
+    case 'unavailable': return 'Analysis is unavailable. Check your allowance or contact your administrator.'
   }
 }

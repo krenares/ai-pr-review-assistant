@@ -105,6 +105,47 @@ upgraded. Estimates and token bounds are **not guaranteed provider invoice caps*
 Provider overhead, account-specific contracts and billing reconciliation still
 require operator review.
 
+## Reservation preview before AI analysis
+
+`POST /api/reviews/estimate` (same `ai` permission as analysis) returns an advisory,
+read-only preview. It runs the permission checks first, fetches the PR, and computes
+the input bound with the same `reservation_input()` function the atomic reservation
+uses. It takes no row lock and writes no reservation, audit event or refund. The
+response states the maximum hold (not a final charge), the input bound, the output cap,
+planned files and explicit blocking reasons (`provider_disabled`, `credential_missing`,
+`permission_denied`, `input_limit`, `output_limit`, `review_limit`, `spend_limit`,
+`model_input_limit`). It expires after 60 seconds or at price expiry, whichever is first.
+
+The New Review page requires a current, non-blocked preview for the exact PR, provider and
+model before **Analyze** is enabled. Any change of PR, provider, model or allowance
+invalidates it. An expired preview shows a warning and disables analysis even if the expiry
+timer has not yet fired (for example, after a sleeping browser tab). A second click while
+an analysis is in flight is ignored, and the allowance refreshes after every attempt. The
+server re-checks everything at reservation time; the preview never grants dispatch.
+
+## Choosing a developer input-token limit
+
+The reservation bound is `2 × UTF-8 bytes(PR payload + instructions + JSON schema) + 4096`.
+The fixed part (instructions, schema and margin) is **9,092 tokens**, so any cap below that
+blocks every review regardless of PR size. A 5,000-token cap therefore always reports
+`input_limit`. Measured bounds for ASCII diffs with the current code:
+
+| Scope | Bound |
+| --- | ---: |
+| 1 file, 500 diff characters | 10,350 |
+| 1 file, 2,000 diff characters | 13,400 |
+| Claude/Gemini default maximum (2 files, 5,000 characters) | ~19,500 |
+| OpenAI default maximum (10 files, 30,000 characters) | ~71,100 |
+
+**Recommended developer cap: 25,000.** It covers the full Claude/Gemini default scope and
+OpenAI diffs up to about 7,000 characters; larger OpenAI PRs are refused before any request
+with a clear `input_limit` message. With a 1,500-token output cap it reserves at most
+**$0.007** per `gpt-6-luna` review and **$0.14** per `gpt-6.2-sol` review, so five reviews fit
+a $1.00 monthly budget on either model (40,000 would not for `gpt-6.2-sol`). Non-ASCII or
+heavily escaped diffs produce larger bounds. To review larger OpenAI PRs, raise the cap
+together with the budget, or lower `OPENAI_MAX_DIFF_CHARACTERS`. Changing a live policy is an
+administrator decision; this documentation does not change any stored quota.
+
 ## Sources and maintenance
 
 Official sources checked on the date above:

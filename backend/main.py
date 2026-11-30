@@ -1,3 +1,4 @@
+from review_estimate import EstimateRequest, ReviewEstimate
 from review_pricing import resolve_price, PricingError
 from priced_transport import StandardReviewTransport
 from quota_routes import router as quota_router, fetch_permission, static_permission, ai_permission
@@ -169,6 +170,29 @@ async def available_models(provider: ProviderChoice = Query(default='openai'),
     except DatabaseError:
         raise HTTPException(503,'Developer permissions are unavailable.') from None
     return await catalog.get(provider)
+
+
+@app.post('/api/reviews/estimate',response_model=ReviewEstimate)
+async def estimate_review(request:EstimateRequest,response:Response,
+    principal:Principal=Depends(ai_permission),quota=Depends(get_quota_service),
+    catalog:ModelCatalog=Depends(get_model_catalog)):
+    response.headers['Cache-Control']='no-store'
+    try:
+        await run_in_threadpool(quota.check,principal,'fetch')
+        await run_in_threadpool(quota.check,principal,'ai',request.provider)
+        validate_model_choice(request.provider,request.model)
+        settings=(GeminiSettings.from_environment() if request.provider=='gemini' else
+                  ClaudeSettings.from_environment() if request.provider=='claude' else ReviewSettings.from_environment())
+        model=await catalog.resolve(request.provider,request.model,settings.model)
+        price=resolve_price(request.provider,model)
+        pr=await GitHubService(Settings.from_environment()).fetch(request.url)
+        return await run_in_threadpool(quota.preview,principal,request.provider,model,pr,settings,price)
+    except PricingError:
+        raise HTTPException(503,'Fresh verified pricing is unavailable. No AI request or reservation was made.') from None
+    except QuotaError as error:raise HTTPException(error.status,error.message) from None
+    except (GitHubError,AnalysisError) as error:raise HTTPException(error.status_code,error.message) from None
+    except (DatabaseError,ValidationError):
+        raise HTTPException(503,'The reservation preview is unavailable. No AI request or reservation was made.') from None
 
 
 @app.post("/api/reviews/analyze", response_model=SelectedReviewResponse, response_model_exclude_unset=True)

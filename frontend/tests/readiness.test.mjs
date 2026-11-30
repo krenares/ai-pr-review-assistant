@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { loadFrontend, hookHarness, element, renderFrontend } from './helpers/renderFrontend.mjs'
+import { loadFrontend as loadBase, hookHarness, element, renderFrontend } from './helpers/renderFrontend.mjs'
+import { withEstimates,preparePreview } from './helpers/reviewEstimate.mjs'
+const loadFrontend=(file,fetch,...args)=>loadBase(file,fetch&&withEstimates(fetch),...args)
 const response = (data, status=200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type':'application/json' } })
 const defaults={openai:'gpt-6-luna',claude:'claude-haiku-5-5',gemini:'gemini-3.6-flash'}
 const ready = (status='ready') => ({scope:'local_configuration_and_guard',generation_verified:false,
@@ -47,7 +49,7 @@ test('readiness loading blocks analysis regardless of catalog availability',asyn
  const module=await loadFrontend('components/ReviewAnalysis.tsx',async url=>url.includes('/api/models')?response(catalog('openai')):pending,h.hooks)
  const draw=drawFor(h,module);draw();await settle();let tree=draw()
  assert.equal(button(tree).props.disabled,true);assert.match(renderFrontend(()=>tree),/Checking local safeguards/)
- release(response(ready()));await settle();tree=draw();assert.equal(button(tree).props.disabled,false);h.unmount()
+ release(response(ready()));await settle();tree=await preparePreview(draw);assert.equal(button(tree).props.disabled,false);h.unmount()
 })
 test('endpoint failure and unknown readiness sanitize details and require manual refresh',async()=>{
  let fail=true;const calls=[],h=hookHarness()
@@ -59,7 +61,7 @@ test('endpoint failure and unknown readiness sanitize details and require manual
  let html=renderFrontend(()=>tree);assert.match(html,/unknown/);assert.doesNotMatch(html,/private-server-detail/)
  button(tree).props.onClick();await settle();assert.ok(calls.every(([,method])=>method==='GET'))
  fail=false;element(tree,n=>n.type==='button'&&n.props.children==='Refresh readiness').props.onClick()
- draw();await settle();tree=draw();assert.equal(button(tree).props.disabled,false);h.unmount()
+ draw();await settle();tree=await preparePreview(draw);assert.equal(button(tree).props.disabled,false);h.unmount()
 })
 test('network or invalid readiness responses stay fail closed',async()=>{
  for(const fetch of [async()=>{throw new Error('private-network-detail')},async()=>response({})]){
@@ -71,7 +73,7 @@ test('invalid selected model cannot dispatch even when local prerequisites are r
  const h=hookHarness(),calls=[]
  const module=await loadFrontend('components/ReviewAnalysis.tsx',async(url,init)=>{calls.push(init.method);return response(url.includes('/api/models')?catalog('openai'):ready())},h.hooks)
  const draw=drawFor(h,module);draw();await settle();let tree=draw()
- assert.equal(button(tree).props.disabled,false)
+ tree=await preparePreview(draw);assert.equal(button(tree).props.disabled,false)
  byId(tree,'review-model').props.onChange({target:{value:'unapproved-model'}});tree=draw()
  assert.equal(button(tree).props.disabled,true);button(tree).props.onClick();await settle()
  assert.ok(calls.every(method=>method==='GET'));assert.match(renderFrontend(()=>tree),/Select a supported, available model/);h.unmount()

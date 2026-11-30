@@ -1,7 +1,7 @@
 """Fail-closed permissions; serialized, permanent pre-dispatch holds. No SDK clients."""
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from decimal import Decimal
 from uuid import UUID
 from sqlalchemy import func, select, update
@@ -27,6 +27,13 @@ class PolicyInput(BaseModel):
     monthly_usd: str=Field(default='0',pattern=r'^\d{1,5}(?:\.\d{1,8})?$')
     input_tokens: int=Field(default=0,ge=0,le=250000)
     output_tokens: int=Field(default=0,ge=0,le=4000)
+
+def reservation_input(pr,settings):
+    """One input-bound calculation shared by preview and atomic reservation."""
+    selected,coverage=prepare_input(pr,settings)
+    payload=json.dumps(dict(repository=pr.repository,number=pr.number,files=selected),ensure_ascii=False)
+    bound=2*len((payload+INSTRUCTIONS+json.dumps(ModelReview.model_json_schema())).encode())+4096
+    return payload,bound,coverage
 
 class QuotaService:
     def __init__(self,sessions=session_scope,clock=lambda:datetime.now(timezone.utc)):
@@ -63,14 +70,38 @@ class QuotaService:
             for k,v in data.model_dump().items():setattr(p,k,','.join(sorted(set(v))) if k=='providers' else Decimal(v) if k=='monthly_usd' else v)
             s.add(AuthEvent(user_id=user_id,actor_id=admin.id,event='developer_policy_updated'));s.commit()
         return self.snapshot(user_id)
+    def preview(self,principal,provider,model,pr,settings,price):
+        """SELECT-only snapshot: no row lock, audit event, reservation or refund."""
+        from review_estimate import ReviewEstimate
+        now=self.clock();price.valid(now)
+        if price.data['provider']!=provider or price.data['model']!=model:raise PricingError('Price identity mismatch.')
+        _,bound,coverage=reservation_input(pr,settings)
+        reasons=[]
+        if not settings.enabled:reasons.append('provider_disabled')
+        if not settings.api_key.get_secret_value().strip():reasons.append('credential_missing')
+        snapshot=None if principal.is_admin else self.snapshot(principal.id)
+        p=snapshot['policy'] if snapshot else None
+        cap=min(settings.max_output_tokens,p['output_tokens']) if p else settings.max_output_tokens
+        if p:
+            if not p['fetch_enabled'] or not p['ai_enabled'] or provider not in p['providers']:reasons.append('permission_denied')
+            if bound>p['input_tokens']:reasons.append('input_limit')
+            if cap<256:reasons.append('output_limit')
+            if snapshot['remaining_reviews']==0:reasons.append('review_limit')
+        try:hold=price.reservation(bound,cap)
+        except PricingError:hold=None;reasons.append('model_input_limit')
+        if p and hold is not None and hold>Decimal(snapshot['remaining_usd']):reasons.append('spend_limit')
+        return ReviewEstimate(repository=pr.repository,number=pr.number,provider=provider,model=model,
+            max_reservation_usd=str(hold) if hold is not None else None,input_token_bound=bound,
+            input_allowance=p['input_tokens'] if p else None,output_token_cap=cap,
+            quota_sufficient=not any(r not in ('provider_disabled','credential_missing') for r in reasons),
+            blocking_reasons=reasons,provider_enabled=settings.enabled,planned_files=len(coverage.analyzed_files),
+            partial=coverage.partial,pricing_checked_at=price.checked_at,pricing_expires_at=price.expires_at,
+            pricing_hash=price.catalog_hash,valid_until=min(now+timedelta(seconds=60),datetime.fromisoformat(price.expires_at)))
     def reserve(self,principal,provider,model,pr,settings,key,expected_price_hash=None):
         if principal.is_admin:return None
         try:key=str(UUID(key))
         except (ValueError,TypeError,AttributeError):raise QuotaError(422,'A unique X-Review-Request-ID is required.') from None
-        selected,_=prepare_input(pr,settings)
-        payload=json.dumps(dict(repository=pr.repository,number=pr.number,files=selected),ensure_ascii=False)
-        # Overestimate rather than infer a cheap token count from character averages.
-        bound=2*len((payload+INSTRUCTIONS+json.dumps(ModelReview.model_json_schema())).encode())+4096
+        payload,bound,_=reservation_input(pr,settings)
         try:price=resolve_price(provider,model,self.clock())
         except PricingError:raise QuotaError(503,'Fresh verified pricing is unavailable for this exact model.') from None
         if expected_price_hash is not None and price.catalog_hash!=expected_price_hash:raise QuotaError(503,'Pricing changed before reservation. No provider request was made.')

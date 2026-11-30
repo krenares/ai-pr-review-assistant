@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
-import { loadFrontend, renderFrontend, hookHarness, element } from './helpers/renderFrontend.mjs'
+import { loadFrontend as loadBase, renderFrontend, hookHarness, element } from './helpers/renderFrontend.mjs'
+import {withEstimates,preparePreview} from './helpers/reviewEstimate.mjs'
+const loadFrontend=(file,fetch,...args)=>loadBase(file,fetch&&withEstimates(fetch),...args)
 const settle = () => new Promise(resolve => setImmediate(resolve))
 const response = data => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } })
 const id = '00000000-0000-0000-0000-000000000001'
@@ -67,7 +69,7 @@ test('live results retain Partial warning and finding content with no invented p
     calls.push([url, init.method]); return response(url.endsWith('/api/analysis-readiness') ? ready : url.includes('/api/models') ? catalog : review)
   }, h.hooks)
   const draw = () => { h.reset(); return module.default({ url: 'https://github.com/example/project/pull/1' }) }
-  draw(); await settle(); await settle(); let tree = draw()
+  draw(); await settle(); await settle(); let tree = await preparePreview(draw)
   const button = element(tree, n => n.type === 'button' && n.props.className?.includes('analysis-button'))
   assert.equal(button.props.disabled, false); button.props.onClick()
   await settle(); await settle(); tree = draw()

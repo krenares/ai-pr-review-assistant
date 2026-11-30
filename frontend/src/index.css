@@ -379,3 +379,40 @@ details p {
     transition:none!important;
   }
 }
+
+/* Personal allowances and pre-dispatch reservation context. */
+.allowance-panel { margin-block: 0 1.5rem; }
+.allowance-panel .section-heading { flex-wrap: wrap; gap: .75rem; }
+.allowance-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1rem; margin: 1.25rem 0; }
+.allowance-grid > div { min-width: 0; padding: 1rem; background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--radius-md,8px); }
+.allowance-grid dt { color: var(--muted); font-size: .8125rem; margin-bottom: .5rem; }
+.allowance-grid dd { margin: 0; font-size: 1.5rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.allowance-grid small { display: block; color: var(--muted); font-weight: 400; font-size: .8125rem; margin-top: .25rem; }
+.allowance-grid .allowance-providers { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; font-size: 1rem; }
+.quota-settings > .action-row { margin-block: 1rem; }
+.quota-editor { display: grid; gap: 1rem; padding-block: .5rem; }
+.quota-editor > button { justify-self: start; }
+.quota-editor fieldset { margin: 0; border: 1px solid var(--border); border-radius: 8px; padding: .75rem 1rem; min-width: 0; }
+.quota-editor legend { font-size: .8125rem; font-weight: 600; padding-inline: .25rem; }
+.quota-checks { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; }
+.quota-checks label { display: inline-flex; align-items: center; gap: .5rem; min-height: 2rem; }
+.quota-checks input { width: 1rem; height: 1rem; flex-shrink: 0; }
+.quota-limits { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+.quota-limits label { display: grid; gap: .375rem; min-width: 0; font-size: .8125rem; }
+.quota-limits input { width: 100%; min-width: 0; }
+.reservation-section { margin-block: 1rem; }
+.reservation-preview { border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-top: .75rem; }
+.reservation-preview h5 { font-size: .875rem; margin: 0; }
+.reservation-price { font-size: 1.25rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.reservation-preview .section-heading { flex-wrap: wrap; gap: .5rem; }
+.reservation-blockers { padding-left: 1.25rem; font-size: .875rem; }
+.reservation-blockers li + li { margin-top: .5rem; }
+.review-controls > .field { min-width: 0; }
+@media (max-width: 640px) {
+  .allowance-grid { grid-template-columns: 1fr; gap: .625rem; }
+  .allowance-grid > div { padding: .875rem; }
+  .quota-limits { grid-template-columns: 1fr; }
+  .quota-checks { display: grid; gap: .375rem; }
+  .reservation-section .action-row { align-items: stretch; }
+  .reservation-section .estimate-button { width: 100%; }
+}

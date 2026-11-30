@@ -28,6 +28,7 @@ class QuotaTests(unittest.TestCase):
     name,port=c.execute(text('SELECT current_database(),inet_server_port()')).one()
     assert name=='quota_isolated' and port==55441,'Refusing non-disposable target'
    Base.metadata.drop_all(self.engine)
+   with self.engine.begin() as c:c.execute(text('DROP TABLE IF EXISTS alembic_version'))  # Not ORM-managed; tests recreate it.
   else:self.engine=create_engine('sqlite:///'+self.tmp.name+'/test.db',connect_args={'timeout':10})
   Base.metadata.create_all(self.engine);self.addCleanup(self.engine.dispose)
   seed_user(self.engine,OWNER);seed_user(self.engine,OTHER,role='user')
@@ -159,7 +160,7 @@ class QuotaTests(unittest.TestCase):
   import importlib.util
   from alembic.migration import MigrationContext
   from alembic.operations import Operations
-  path='backend/alembic/versions/0007_developer_quotas.py';spec=importlib.util.spec_from_file_location('migration7',path);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+  from pathlib import Path;path=Path(__file__).resolve().parents[1]/'alembic/versions/0007_developer_quotas.py';spec=importlib.util.spec_from_file_location('migration7',path);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
   with self.engine.begin() as c:
    UsageReservation.__table__.drop(c);DeveloperPolicy.__table__.drop(c)
    before=c.execute(text('SELECT id,email,role,status FROM users ORDER BY id')).all()

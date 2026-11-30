@@ -7,7 +7,7 @@ export default function NewReviewPage() {
     <>
       <PageHeader id="new-review-title" title="New Review"
         description="Fetch a public pull request, inspect the changes, then run an AI review. Completed reviews are saved to Review History." />
-      <DeveloperWorkspace action="fetch"><PullRequestExplorer /></DeveloperWorkspace>
+      <DeveloperWorkspace action="fetch">{(data,refresh)=><PullRequestExplorer policy={data?.policy} onReviewAttempted={refresh}/>}</DeveloperWorkspace>
     </>
   )
 }
