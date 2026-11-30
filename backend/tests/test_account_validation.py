@@ -175,3 +175,48 @@ class OAuthSafetyTests(f.GitHubFixture,unittest.IsolatedAsyncioTestCase):
    self.github.token_response={'access_token':f.ACCESS,**changes}
    _,q=self.start();self.assertEqual(await self.oauth.complete(self.principal,'code',q['state'][0],None),'failed')
   self.assertEqual(self.count(GitHubConnection),0)
+
+class PrivatePullRequestRouteIsolationTests(f.GitHubRouteTests):
+ """The real fetch route, separate browsers: only the connection owner's token ever reads private PR data."""
+ test_connect_callback_repositories_and_disconnect_over_http=None
+ test_cross_site_callback_without_session_never_connects=None
+ PR='https://github.com/octo-dev/private-app/pull/7'
+ def setUp(self):
+  super().setUp()
+  from quota_models import DeveloperPolicy
+  for email in ('outsider@example.com','nopolicy@example.com'):f.verified_account(self,email)
+  f.verified_account(self,'admin@example.com',role='admin')
+  with self.factory() as s:
+   for email in ('member@example.com','outsider@example.com'):
+    s.add(DeveloperPolicy(user_id=s.scalar(select(User.id).where(User.email==email)),fetch_enabled=True))
+   s.commit()
+  original=main.github_service_for
+  async def offline(principal,oauth):  # Real token selection; only the network is replaced.
+   service=await original(principal,oauth);service.transport=httpx.MockTransport(self.github);return service
+  for p in (patch.object(main,'github_service_for',offline),patch.dict('os.environ',{'GITHUB_TOKEN':''})):p.start();self.addCleanup(p.stop)
+ def pr_requests(self):return [r for r in self.github.requests if r.url.path.startswith('/repos/')]
+ async def test_only_the_connection_owner_reads_private_pull_request_over_http(self):
+  async with self.client() as member,self.client() as outsider,self.client() as admin,self.client() as nopolicy:
+   csrf=await self.sign_in(member,'member@example.com')
+   started=await member.post('/api/github/oauth/start',headers={'X-CSRF-Token':csrf},json={'current_password':f.PASSWORD})
+   state=parse_qs(urlsplit(started.json()['authorization_url']).query)['state'][0]
+   self.assertEqual((await member.get('/api/github/oauth/callback',params={'code':'synthetic-code','state':state})).headers['location'],'/account?github=connected#github')
+   own=await member.post('/api/pull-requests/fetch',headers={'X-CSRF-Token':csrf},json={'url':self.PR})
+   self.assertEqual(own.status_code,200,own.text)
+   body=own.json();self.assertEqual((body['repository'],body['number'],body['title'],body['author']),('octo-dev/private-app',7,'Private change','octo-dev'))
+   self.assertEqual([(x['filename'],x['patch']) for x in body['files']],[('app.py','@@ -1 +1 @@\n+x')])
+   self.assertTrue(self.pr_requests()) ;self.assertTrue(all(r.headers.get('authorization')==f'Bearer {f.ACCESS}' for r in self.pr_requests()))
+   for client,email in ((outsider,'outsider@example.com'),(admin,'admin@example.com')):
+    self.github.requests.clear()
+    token=await self.sign_in(client,email)
+    denied=await client.post('/api/pull-requests/fetch',headers={'X-CSRF-Token':token},json={'url':self.PR})
+    self.assertEqual(denied.status_code,403,email);self.assertNotIn('Private change',denied.text);self.assertNotIn('app.py',denied.text)
+    self.assertTrue(all('authorization' not in r.headers for r in self.pr_requests()),email)  # Never the owner's token.
+    self.assertFalse((await client.get('/api/github/connection')).json()['connected'])
+   self.github.requests.clear()
+   token=await self.sign_in(nopolicy,'nopolicy@example.com')
+   self.assertEqual((await nopolicy.post('/api/pull-requests/fetch',headers={'X-CSRF-Token':token},json={'url':self.PR})).status_code,403)
+   self.assertEqual(self.pr_requests(),[])  # Permission is checked before any GitHub request.
+   async with self.client() as anonymous:
+    self.assertEqual((await anonymous.post('/api/pull-requests/fetch',json={'url':self.PR})).status_code,401)
+   for response in (own,):self.assertNotIn(f.ACCESS,response.text+str(response.headers))
