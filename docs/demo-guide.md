@@ -1,9 +1,9 @@
 # Capstone demonstration guide
 
 A 15–20 minute walkthrough of the AI-Powered Pull Request Review & Software Quality Assistant
-for the **December 2, 2026** presentation. Sections 3–4 use saved data only. Section 5 makes a
-few live requests (three small AI reviews, at most about $0.03 in total, and one local Semgrep
-scan). They are optional, and each one starts only when you click it.
+for the **December 2, 2026** presentation. Sections 3–4 use saved data only. Section 5 shows
+optional live requests (one or two small AI reviews of a few cents each, and a local Semgrep
+scan). Each one starts only when you click it.
 
 ## 1. Before the presentation
 
@@ -66,17 +66,17 @@ data and Krenki's data are shown from separate sign-ins.
 | `krenares/ai-pr-review-test-cases` **PR #1**: Anthropic + Gemini reviews, **6 Semgrep scans** | AI Comparison and Combined Assessment |
 | PRs #16, #19, #20, #21: two providers each | Further comparisons |
 | `psf/requests` #7636: two OpenAI reviews | Real-world public PR |
-| Krenki: OpenAI reviews of `ai-pr-review-test-cases` #1 and `psf/requests` #7636 | Developer history and isolation |
+| Krenki: **OpenAI, Claude and Gemini** reviews of `ai-pr-review-test-cases` **PR #1** plus **1 Semgrep scan**, and an OpenAI review of `psf/requests` #7636 (4 reviews) | **Three-provider AI Comparison** and Combined Assessment; developer history and isolation |
 | Private PR `https://github.com/krenares/ai-pr-review-assistant/pull/1` (open, never merge) | Private GitHub access through OAuth |
 
-No saved PR has all three providers yet. Section 5 adds the missing two for Krenki on PR #1.
+The full three-provider comparison is in **Krenki's** account (PR #1). The admin's PR #1 has Anthropic and Gemini only.
 
 ## 3. Walkthrough: administrator (saved data, no cost)
 
 | # | Action | Expected result |
 |---|---|---|
 | 1 | Show `scripts/dev.sh status`, open the app, toggle the theme (top right) | All green; sign-in page in light and dark |
-| 2 | Sign in as admin → **Dashboard** | Totals for saved reviews, findings, severity mix and providers represented |
+| 2 | Sign in as admin → lands on **Admin Dashboard**, then open **My Dashboard** | Admin Dashboard: total, active, pending and deactivated accounts. My Dashboard: the admin's saved-review totals, findings, severity mix and providers |
 | 3 | **Review History** → open a review | Summary, findings with severity/category/file/line, reviewed and skipped files, requested vs. returned model, token usage |
 | 4 | **AI Comparison** → `krenares/ai-pr-review-test-cases`, PR `1` | Anthropic and Gemini side by side; the OpenAI slot is honestly shown as having no saved review |
 | 5 | **Static Analysis → History** → open a scan | Semgrep CE findings, coverage (files scanned/skipped), rule-set version and disclaimer |
@@ -90,25 +90,26 @@ No saved PR has all three providers yet. Section 5 adds the missing two for Kren
 
 | # | Action | Expected result |
 |---|---|---|
-| 11 | Sign in as Krenki → **Dashboard** | Allowance card: 4 reviews and $2.00 per month, remaining amounts, enabled providers |
+| 11 | Sign in as Krenki → **Dashboard** | Allowance card: 4 reviews and $2.00 per month, with 2 reviews and about $1.98 remaining for December; OpenAI, Claude and Gemini enabled. Saved-review totals: 4 |
+| 11a | **AI Comparison** → `krenares/ai-pr-review-test-cases`, PR `1` | **OpenAI, Claude and Gemini side by side** (all three available) |
+| 11b | **Combined Assessment** → same PR → **Load Saved Assessment** | All three AI reviews plus Krenki's Semgrep scan |
 | 12 | **Review History** | Only Krenki's own reviews. The admin's 15 are invisible (per-user isolation) |
 | 13 | **New Review** → private PR #1 → **Fetch Pull Request** | Title "docs: describe the private pull request fetch check…", author `krenares`, `test/private-pr-fetch → main`, 1 file, +7/−0, expandable diff. **Do not analyze the private PR** |
 | 14 | **Account** | Profile, verified email, GitHub **@krenares** connected (token encrypted server-side), accessible repositories, active sessions with device labels and revoke buttons |
 | 15 | Narrow the window to 390 px (DevTools device mode) | Navigation collapses to a menu; no horizontal scrolling |
 
-## 5. Live features (optional, paid / creates data, needs fresh pricing)
+## 5. Live features (optional, paid / creates data)
 
-Run these as **Krenki** so quotas are visible, on
-`https://github.com/krenares/ai-pr-review-test-cases/pull/1` (a deliberately flawed test PR).
+Krenki's saved data already covers the three-provider comparison and the combined assessment
+(steps 11a–11b). Do a live run only if you want to show one. Krenki has **2 reviews left in
+December**, so run at most two. Use `https://github.com/krenares/ai-pr-review-test-cases/pull/1`
+(a deliberately flawed test PR).
 
 | # | Action | Expected result |
 |---|---|---|
-| 16 | **New Review** → Fetch → provider **Claude** (`claude-haiku-5-5`) → read the estimate | Maximum reservation about **$0.003** with no blocking reasons; **Analyze** enabled |
-| 17 | **Analyze** | Findings in about 10–30 s; saved to history; allowance drops by one review and the reserved hold |
-| 18 | Repeat with **Gemini** (`gemini-3.6-flash`, about **$0.019**) after the short cooldown | Second saved review |
-| 19 | **AI Comparison** → same repository, PR `1` | **OpenAI, Claude and Gemini side by side** (Krenki already has an OpenAI review of PR #1) |
-| 20 | **Static Analysis** → same PR → **Run scan** | Local Semgrep CE scan (no AI cost), saved to history |
-| 21 | **Combined Assessment** → same PR → **Load Saved Assessment** | All three AI reviews plus the new scan |
+| 16 | **New Review** → Fetch → choose a provider (e.g. **Claude** `claude-haiku-5-5`) → read the estimate | Maximum reservation about **$0.003** (OpenAI about $0.004, Gemini about $0.019) with no blocking reasons; **Analyze** enabled |
+| 17 | **Analyze** | Findings in about 10–30 s; saved to history; allowance drops by one review and the reserved hold. AI Comparison then shows the newest review for that provider |
+| 18 | **Static Analysis** → same PR → **Run Static Analysis** | Local Semgrep CE scan (no AI cost), saved to Scan History |
 
 Quota behavior to point out: the estimate states the maximum hold before anything runs.
 Reservations are taken atomically before the provider call and never refunded. When reviews or
