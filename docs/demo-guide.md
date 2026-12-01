@@ -7,24 +7,20 @@ scan). They are optional, and each one starts only when you click it.
 
 ## 1. Before the presentation
 
-### 1a. Pricing must be fresh (required for live AI reviews)
+### 1a. Pricing (no action needed on Dec 2)
 
-Live AI reviews refuse to run unless the price catalog in `backend/pricing/models.json` was
-verified against the official pricing pages **within the last 24 hours** (a deliberate spending
-safeguard). The current catalog was verified **2026-12-01 00:05 UTC** and expires
-**2026-12-02 00:05 UTC (Dec 1, 6:05 PM CST)**, so it must be re-verified on the morning of Dec 2:
+Live AI reviews refuse to run unless the price catalog in `backend/pricing/models.json` has been
+verified against the official pricing pages and is still within its validity window (a
+deliberate spending safeguard; the normal maximum is 24 hours). For the presentation there is a
+temporary, time-boxed exception (`PRESENTATION_EXPIRY` in `backend/review_pricing.py`). The
+catalog was verified **2026-12-01 01:01 UTC** and stays valid until
+**2026-12-02 11:59 PM CST (2026-12-03 05:59 UTC)**. At that instant it expires normally, and the
+24-hour limit applies again to every future catalog.
 
-1. Open the three official pages listed in `backend/pricing/README.md` → *Sources* and confirm
-   the rates for the configured models (`gpt-6-luna`, `claude-haiku-5-5`, `gemini-3.6-flash`)
-   and any other model you plan to select.
-2. If they are unchanged, set `checked_at` to the time you checked and `expires_at` to at most
-   24 hours later in `backend/pricing/models.json` (and the two timestamps in the README).
-   Verified at 8:00 AM CST (14:00 UTC), the catalog stays valid until Dec 3, 8:00 AM CST.
-3. Check: `PYTHONPATH=backend backend/.venv/bin/python -B -m review_pricing`.
-
-Never move the dates forward without re-checking the pages. If the catalog has expired,
-everything else still works. Only **Estimate/Analyze** reports "Fresh verified pricing is
-unavailable", and no request or reservation is made.
+Check it any time: `PYTHONPATH=backend backend/.venv/bin/python -B -m review_pricing`.
+If it has expired, everything else still works. Only **Estimate/Analyze** reports "Fresh
+verified pricing is unavailable", and no request or reservation is made. Re-verify the official
+pages (`backend/pricing/README.md` → *Sources*) before updating the dates.
 
 ### 1b. Start and check (5 minutes)
 
@@ -158,7 +154,7 @@ Focused proofs:
 
 | Problem | What you see | Fallback |
 |---|---|---|
-| Pricing expired | Estimate: "Fresh verified pricing is unavailable" | Re-verify (1a). Otherwise show saved reviews and the comparison from section 3 |
+| Pricing expired (only possible after Dec 2, 11:59 PM CST) | Estimate: "Fresh verified pricing is unavailable" | Show saved reviews and the comparison from section 3; see 1a |
 | A component is down | `scripts/dev.sh status` shows `FAIL` | `scripts/dev.sh restart`; read the printed log tail |
 | PostgreSQL stopped | Readiness: "FastAPI cannot reach PostgreSQL" | `scripts/dev.sh start` starts the Homebrew service |
 | Port 8000/5173 in use | "Port … is in use by another program (PID …)" | Stop that process (`kill <PID>`), then start again |
@@ -177,7 +173,7 @@ Focused proofs:
 | User management, developer permissions, monthly quotas, usage reservations, cost estimate, audit events | **Working** (audit events are stored in `auth_events`; there is no audit viewer page) |
 | Review history, saved-review detail, AI comparison, combined assessment, dashboard | **Working** (saved data) |
 | Public and private PR fetching (GitHub App OAuth, @krenares) | **Working** (needs internet) |
-| Live AI reviews (OpenAI `gpt-6-luna`, Claude `claude-haiku-5-5`, Gemini `gemini-3.6-flash`) | **Enabled locally.** Needs pricing verified in the last 24 hours; each run costs money |
+| Live AI reviews (OpenAI `gpt-6-luna`, Claude `claude-haiku-5-5`, Gemini `gemini-3.6-flash`) | **Enabled locally.** Pricing valid through Dec 2, 11:59 PM CST; each run costs money |
 | Static analysis (Semgrep CE 1.185.0, 10 project rules) | **Enabled** for admin and Krenki (local toolchain `backend/.tools/semgrep`) |
 | GitHub comment preparation (preview/copy) | **Working** |
 | GitHub comment publication | **Implemented, disabled.** Needs a write token, confirmation flag and repository allowlist |

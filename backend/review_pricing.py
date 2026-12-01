@@ -11,6 +11,15 @@ from urllib.parse import urlsplit
 CATALOG=Path(__file__).with_name('pricing')/'models.json'
 SOURCES={'openai':'developers.openai.com','claude':'platform.claude.com','gemini':'aistudio.google.com'}
 MILLION=Decimal(1000000)
+MAX_VALIDITY=timedelta(hours=24)
+# Temporary, owner-approved exception for the 2026-12-02 capstone presentation: a catalog that
+# expires no later than 2026-12-02 23:59 CST (2026-12-03 05:59 UTC) may be valid for up to 56 hours
+# (verified on Dec 1, covering all of Dec 2). It cannot outlive that instant, so after it the
+# normal 24-hour limit applies to every catalog. Prices must still be verified; nothing else changes.
+PRESENTATION_EXPIRY=datetime(2026,12,3,5,59,tzinfo=timezone.utc)
+PRESENTATION_MAX_VALIDITY=timedelta(hours=56)
+def max_validity(expires):
+    return PRESENTATION_MAX_VALIDITY if expires<=PRESENTATION_EXPIRY else MAX_VALIDITY
 class PricingError(Exception):pass
 
 def money(n):return n.quantize(Decimal('.00000001'),rounding=ROUND_UP)
@@ -74,7 +83,7 @@ def resolve_price(provider,model,now=None):
         if doc['schema_version']!=2 or doc['currency']!='USD' or doc['billing_mode']!='direct-standard-text-no-tools':raise PricingError('Unsupported pricing/accounting version.')
         if set(doc)!={'schema_version','currency','billing_mode','checked_at','expires_at','models'}:raise PricingError('Unknown pricing document fields.')
         checked,expires=date(doc['checked_at']),date(doc['expires_at'])
-        if not timedelta(0)<expires-checked<=timedelta(hours=24):raise PricingError('Pricing validity may not exceed 24 hours.')
+        if not timedelta(0)<expires-checked<=max_validity(expires):raise PricingError('Pricing validity may not exceed 24 hours.')
         d=doc['models'][provider+':'+model]
         if d['provider']!=provider or d['model']!=model:raise PricingError('Model price identity mismatch.')
         if set(d)-{'provider','model','source','max_input','tiers','announced','cache_storage_per_million_hour'}:raise PricingError('Unknown pricing fields.')

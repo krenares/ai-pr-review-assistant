@@ -1,6 +1,6 @@
 # Model pricing and developer allowances
 
-Verified **2026-12-01 at 00:05 UTC** against the official direct API pricing pages.
+Verified **2026-12-01 at 01:01 UTC** against the official direct API pricing pages.
 `models.json` is the source of truth for the 25 exact, currently approved adapter
 IDs (5 OpenAI, 11 Claude, 9 Gemini). Listing a price never enables a provider,
 confirms account/model access, or makes a discovered model executable.
@@ -159,7 +159,11 @@ Official sources checked on the date above:
 - [Gemini Developer API pricing](https://aistudio.google.com/docs/pricing)
 - [Gemini caching](https://aistudio.google.com/docs/caching)
 
-The catalog expires at **2026-12-02 00:05 UTC**. Validity may never exceed 24 hours.
+The catalog expires at **2026-12-03 05:59 UTC** (2026-12-02 11:59 PM CST). Validity may not
+exceed 24 hours, with one temporary, owner-approved exception for the December 2, 2026 capstone
+presentation: a catalog that expires no later than `PRESENTATION_EXPIRY` (2026-12-03 05:59 UTC)
+may be valid for up to 56 hours. The exception cannot outlive that instant, so afterwards the
+24-hour limit applies to every catalog again. It changes no price, check or reservation.
 An operator must review official pricing and billing semantics, update exact
 entries and truthful timezone-aware verification/expiry timestamps, and run:
 

@@ -78,6 +78,28 @@ class PricingTests(unittest.TestCase):
             with self.subTest(changes=changes),self.assertRaises(PricingError):price('openai','gpt-6-luna',dict(DOCUMENT,**changes))
         with patch.dict(os.environ,{'DEVELOPER_REVIEW_PRICING_JSON':json.dumps(DOCUMENT)}):
             with self.assertRaises(PricingError):resolve_price('openai','gpt-6-luna',datetime.fromisoformat(DOCUMENT['expires_at']))
+    def test_presentation_extension_is_bounded_and_self_expiring(self):
+        from review_pricing import PRESENTATION_EXPIRY
+        def at(checked,expires,now):
+            doc=dict(DOCUMENT,checked_at=checked,expires_at=expires)
+            with patch.dict(os.environ,{'DEVELOPER_REVIEW_PRICING_JSON':json.dumps(doc)}):
+                return resolve_price('claude','claude-haiku-5-5',datetime.fromisoformat(now))
+        self.assertEqual(PRESENTATION_EXPIRY,datetime(2026,12,3,5,59,tzinfo=timezone.utc))
+        # Verified Dec 1, valid through 23:59 CST on Dec 2 (05:59 UTC Dec 3), then blocked.
+        ok=('2026-12-01T01:01:00+00:00','2026-12-03T05:59:00+00:00')
+        self.assertEqual(at(*ok,'2026-12-02T18:00:00-06:00').reservation(1000,100),at(*ok,'2026-12-01T02:00:00+00:00').reservation(1000,100))
+        at(*ok,'2026-12-03T05:58:59+00:00')
+        for now in ('2026-12-03T05:59:00+00:00','2026-12-01T01:00:59+00:00'):
+            with self.subTest(now=now),self.assertRaises(PricingError):at(*ok,now)
+        rejected=[
+            ('2026-11-30T21:58:00+00:00','2026-12-03T05:59:00+00:00'),  # more than 56 hours
+            ('2026-12-01T01:01:00+00:00','2026-12-03T06:00:00+00:00'),  # one minute past the window
+            ('2026-12-03T06:00:00+00:00','2026-12-04T06:01:00+00:00'),  # after the window: 24h again
+            ('2027-01-01T00:00:00+00:00','2027-01-03T00:00:00+00:00'),
+        ]
+        for checked,expires in rejected:
+            with self.subTest(checked=checked,expires=expires),self.assertRaises(PricingError):at(checked,expires,checked)
+        at('2026-12-03T06:00:00+00:00','2026-12-04T06:00:00+00:00','2026-12-03T07:00:00+00:00')  # normal 24h still works
     def test_malformed_rates_sources_and_unsupported_accounting_fail_closed(self):
         cases=[]
         for k,v in [('input','NaN'),('output','-1'),('cached_read','9999'),('input',1.0)]:
