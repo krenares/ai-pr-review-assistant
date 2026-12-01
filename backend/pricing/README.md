@@ -1,6 +1,6 @@
 # Model pricing and developer allowances
 
-Verified **2026-11-30 at 06:49 UTC** against the official direct API pricing pages.
+Verified **2026-12-01 at 00:05 UTC** against the official direct API pricing pages.
 `models.json` is the source of truth for the 25 exact, currently approved adapter
 IDs (5 OpenAI, 11 Claude, 9 Gemini). Listing a price never enables a provider,
 confirms account/model access, or makes a discovered model executable.
@@ -25,8 +25,7 @@ priced request envelope.
 | `claude-haiku-4-5`, `claude-haiku-4-5-20251001` | 1 | 5 | 0.10 | 1.25 / 2 |
 | `gemini-3.6-flash`, `gemini-3.8-flash` | 0.75 | 3.75 | 0.075 | not requested |
 | `gemini-3.5-flash-lite` | 0.30 | 2.50 | 0.03 | not requested |
-| `gemini-4-carbon`, `gemini-4-argon`, through Nov 30 | 2 | 10 | 0.10 | implicit only |
-| `gemini-4-carbon`, `gemini-4-argon`, from Dec 1 | 4 | 20 | 0.20 | implicit only |
+| `gemini-4-carbon`, `gemini-4-argon` (increased 2026-12-01) | 4 | 20 | 0.20 | implicit only |
 | `gemini-4-neon` | 3 | 15 | 0.15 | implicit only |
 | `gemini-4-hydrogen` | 1.50 | 7.50 | 0.075 | implicit only |
 | `gemini-3.1-pro-preview`, prompt <=200,000 tokens | 2 | 12 | 0.20 | not requested |
@@ -47,8 +46,9 @@ applicable; this application does not create explicit caches and rejects cached
 content references. Storage is not folded into token rates or assumed free for
 other applications. For date-only price increases without an official cutover
 timezone, reservations use the higher announced rates if the earliest possible
-cutover (UTC+14) overlaps the catalog's validity. Carbon/Argon therefore reserve
-4/20 now. This is a conservative bound, not a claim about the provider's timezone.
+cutover (UTC+14) overlaps the catalog's validity. This is a conservative bound, not a claim
+about the provider's timezone. The Carbon/Argon increase took effect on 2026-12-01 and is
+now the base rate.
 
 ## Accounting and enforcement
 
@@ -159,7 +159,7 @@ Official sources checked on the date above:
 - [Gemini Developer API pricing](https://aistudio.google.com/docs/pricing)
 - [Gemini caching](https://aistudio.google.com/docs/caching)
 
-The catalog expires at **2026-12-01 06:49 UTC**. Validity may never exceed 24 hours.
+The catalog expires at **2026-12-02 00:05 UTC**. Validity may never exceed 24 hours.
 An operator must review official pricing and billing semantics, update exact
 entries and truthful timezone-aware verification/expiry timestamps, and run:
 

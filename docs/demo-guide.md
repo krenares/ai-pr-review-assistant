@@ -1,77 +1,142 @@
 # Capstone demonstration guide
 
-A 12–15 minute walkthrough of the AI-Powered Pull Request Review & Software Quality Assistant,
-using the existing local data. **No AI request, static scan or GitHub comment is made during the
-demo**; every step is read-only except signing in.
+A 15–20 minute walkthrough of the AI-Powered Pull Request Review & Software Quality Assistant
+for the **December 2, 2026** presentation. Sections 3–4 use saved data only. Section 5 makes a
+few live requests (three small AI reviews, at most about $0.03 in total, and one local Semgrep
+scan). They are optional, and each one starts only when you click it.
 
-## 1. Before the presentation (5 minutes)
+## 1. Before the presentation
+
+### 1a. Pricing must be fresh (required for live AI reviews)
+
+Live AI reviews refuse to run unless the price catalog in `backend/pricing/models.json` was
+verified against the official pricing pages **within the last 24 hours** (a deliberate spending
+safeguard). The current catalog was verified **2026-12-01 00:05 UTC** and expires
+**2026-12-02 00:05 UTC (Dec 1, 6:05 PM CST)**, so it must be re-verified on the morning of Dec 2:
+
+1. Open the three official pages listed in `backend/pricing/README.md` → *Sources* and confirm
+   the rates for the configured models (`gpt-6-luna`, `claude-haiku-5-5`, `gemini-3.6-flash`)
+   and any other model you plan to select.
+2. If they are unchanged, set `checked_at` to the time you checked and `expires_at` to at most
+   24 hours later in `backend/pricing/models.json` (and the two timestamps in the README).
+   Verified at 8:00 AM CST (14:00 UTC), the catalog stays valid until Dec 3, 8:00 AM CST.
+3. Check: `PYTHONPATH=backend backend/.venv/bin/python -B -m review_pricing`.
+
+Never move the dates forward without re-checking the pages. If the catalog has expired,
+everything else still works. Only **Estimate/Analyze** reports "Fresh verified pricing is
+unavailable", and no request or reservation is made.
+
+### 1b. Start and check (5 minutes)
 
 ```bash
 cd /Users/krenki/Desktop/Capstone
 scripts/dev.sh start      # PostgreSQL 18, FastAPI, Vite; prints a health line for each
+scripts/dev.sh status     # all lines OK
 scripts/dev.sh backup     # optional safety copy of the database (owner-only, backups/)
 ```
 
-Expected output: five `OK` lines ending with `Open http://127.0.0.1:5173`. Then:
-
-- Open **http://127.0.0.1:5173** (always `127.0.0.1`, never `localhost` — cookies are per host).
-- Sign in once with each account below to confirm passwords. Close other tabs.
-- Optionally check **Account → GitHub → Show accessible repositories** so the GitHub token is fresh.
-- Keep `scripts/dev.sh status` handy in a terminal.
+- Open **http://127.0.0.1:5173**. Always use `127.0.0.1`, never `localhost`, because cookies
+  are per host.
+- Sign in once with each account to confirm the passwords. Use a second browser profile (or a
+  private window) for the developer so you can switch without signing out.
+- On Krenki's **Account** page, click **Show accessible repositories** to refresh the GitHub token.
+- Keep a terminal open with `scripts/dev.sh status`.
 
 | Command | Purpose |
 |---|---|
 | `scripts/dev.sh start [--reload]` | Start anything not running; health and readiness checks |
 | `scripts/dev.sh status` | One line per component; exit 1 if anything is down |
 | `scripts/dev.sh stop [--db]` | Stop FastAPI and Vite (and PostgreSQL with `--db`) |
-| `scripts/dev.sh restart` | Stop, then start |
+| `scripts/dev.sh restart` | Stop, then start (needed after editing `backend/.env`) |
 | `scripts/dev.sh logs backend\|frontend` | Follow logs in `.run/` |
 | `scripts/dev.sh backup` | `pg_dump` to `backups/`, verified with `pg_restore --list` |
 
-## 2. Demo accounts and data
+## 2. Accounts, configuration and data
 
-| Account | Role | What it shows |
+| Account | Role | Configuration |
 |---|---|---|
-| Your **administrator** account | `admin` | 15 saved AI reviews (OpenAI, Anthropic Claude, Google Gemini) of `krenares/ai-pr-review-test-cases` and `psf/requests`, 6 saved Semgrep scans, account administration, developer permissions/quotas, GitHub comment preview |
-| **Krenki** (developer) | `user` | GitHub connected as **@krenares**, private PR fetching, monthly allowance card, own isolated history (1 review) |
+| Your **administrator** account | `admin` | Exempt from developer quotas (not from pricing, provider flags or size limits). Owns 15 saved AI reviews (OpenAI, Anthropic Claude, Google Gemini) and 6 saved Semgrep scans |
+| **Krenki** (developer) | `user` | GitHub connected as **@krenares**. Permissions: PR fetching, AI reviews with **OpenAI, Claude and Gemini**, static analysis. Quota: **4 reviews and $2.00 per UTC month**, 100,000 input / 4,000 output tokens per review |
 
-Use the real passwords you set; they are not stored in this repository. Best PR for **AI Comparison** and
-**Combined Assessment**: `krenares/ai-pr-review-test-cases` #1 (two providers, six saved scans).
-Also multi-provider: #16, #19, #20, #21. Private test PR: `https://github.com/krenares/ai-pr-review-assistant/pull/1`.
+Use the real passwords you set; they are not stored in this repository.
 
-## 3. Recommended walkthrough
+Global configuration (`backend/.env`): all three AI providers are enabled with their API keys.
+GitHub comment **publication is disabled** (preview/copy only). Email uses the local outbox
+(`backend/.mail-outbox/`). Saved reviews are visible only to their owner, so the administrator's
+data and Krenki's data are shown from separate sign-ins.
 
-| # | Signed in as | Action | Expected result |
-|---|---|---|---|
-| 1 | — | Show `scripts/dev.sh status`, then open the app | All green; sign-in page. Toggle the theme control (top right) light ↔ dark |
-| 2 | Admin | **Dashboard** | Saved-review totals, findings, providers represented |
-| 3 | Admin | **Review History** → open a review | Summary, findings with severity/category, reviewed/skipped files, requested vs returned model |
-| 4 | Admin | **AI Comparison** → `krenares/ai-pr-review-test-cases`, PR `1` | Side-by-side Anthropic and Gemini results; the missing OpenAI slot is shown honestly as unavailable |
-| 5 | Admin | **Static Analysis → History** → open a scan | Semgrep CE findings per revision, coverage and disclaimer |
-| 6 | Admin | **Combined Assessment** → `krenares/ai-pr-review-test-cases`, PR `1` → **Load Saved Assessment** | Saved AI reviews plus the latest completed Semgrep scan for the same PR, with revision-alignment limitations (read-only) |
-| 7 | Admin | From a review: **GitHub comments** | Prepared comment **preview/copy**; publication is disabled by configuration |
-| 8 | Admin | **Admin → Users** | Pending/active accounts; approval requires a verified email; per-developer permissions and monthly budgets |
-| 9 | Admin | **New Review** → paste the private PR URL → **Fetch** | Refused with "Public pull request not found…": the admin has no GitHub connection, never borrows another user's, and GitHub hides private repositories from anonymous requests |
-| 10 | Developer | Sign out, sign in as Krenki → **Dashboard** | Monthly allowance card: reviews and budget remaining, enabled providers |
-| 11 | Developer | **New Review** → private PR #1 → **Fetch Pull Request** | Title "docs: describe the private pull request fetch check…", author `krenares`, `test/private-pr-fetch → main`, 1 file, +7/−0, expandable diff. **Do not click Analyze** |
-| 12 | Developer | **Account** | Profile, verified email, GitHub **@krenares** connected (token encrypted server-side), accessible repositories, active sessions with device labels |
-| 13 | Developer | **Review History** | Only Krenki's own review — the admin's 15 are invisible (per-user isolation) |
-| 14 | — | Narrow the browser (or DevTools device mode, 390 px) | Navigation collapses to a menu; no horizontal scrolling |
-| 15 | — | Optional: show the test evidence (below) | All suites pass offline |
+| Saved data (administrator) | Use it for |
+|---|---|
+| `krenares/ai-pr-review-test-cases` **PR #1**: Anthropic + Gemini reviews, **6 Semgrep scans** | AI Comparison and Combined Assessment |
+| PRs #16, #19, #20, #21: two providers each | Further comparisons |
+| `psf/requests` #7636: two OpenAI reviews | Real-world public PR |
+| Krenki: OpenAI reviews of `ai-pr-review-test-cases` #1 and `psf/requests` #7636 | Developer history and isolation |
+| Private PR `https://github.com/krenares/ai-pr-review-assistant/pull/1` (open, never merge) | Private GitHub access through OAuth |
 
-**Talking points:** provider-neutral review schema; spend safety (disabled flags, expiring verified
-prices, per-user reservations, no retries); privacy (owner-scoped queries, hashed session and reset
-tokens, Fernet-encrypted GitHub tokens, PKCE + session-bound OAuth state); evaluation methodology
-with frozen ground truth (`evaluation/`).
+No saved PR has all three providers yet. Section 5 adds the missing two for Krenki on PR #1.
 
-### Optional: registration and approval flow
+## 3. Walkthrough: administrator (saved data, no cost)
 
-This creates a real account, so only do it if you want one: register at **Request access**, open the
-newest file in `backend/.mail-outbox/` (local `.eml`; outbox delivery means "file written", not
-"email sent"), click **Confirm email address**, approve it as admin, then sign in. Without creating
-data, the same flow is proven by `OutboxFlowTests` (below).
+| # | Action | Expected result |
+|---|---|---|
+| 1 | Show `scripts/dev.sh status`, open the app, toggle the theme (top right) | All green; sign-in page in light and dark |
+| 2 | Sign in as admin → **Dashboard** | Totals for saved reviews, findings, severity mix and providers represented |
+| 3 | **Review History** → open a review | Summary, findings with severity/category/file/line, reviewed and skipped files, requested vs. returned model, token usage |
+| 4 | **AI Comparison** → `krenares/ai-pr-review-test-cases`, PR `1` | Anthropic and Gemini side by side; the OpenAI slot is honestly shown as having no saved review |
+| 5 | **Static Analysis → History** → open a scan | Semgrep CE findings, coverage (files scanned/skipped), rule-set version and disclaimer |
+| 6 | **Combined Assessment** → same PR → **Load Saved Assessment** | Saved AI reviews plus the latest completed Semgrep scan, with revision-alignment limitations (read-only) |
+| 7 | Open a review → **GitHub comments** | Prepared comment preview and copy; publication is disabled by configuration |
+| 8 | **Admin → Users** | Accounts with status, role and email verification; approve/suspend/role/password-reset actions. Approval requires a verified email |
+| 9 | **Admin → Users** → Krenki → permissions | Fetch, static and AI switches; providers; monthly reviews/budget; token limits; current month's usage and remaining allowance. Every change is recorded as an audit event (`developer_policy_updated`) |
+| 10 | **New Review** → paste the private PR URL → **Fetch** | Refused with "Public pull request not found…": the admin has no GitHub connection and never borrows another user's |
 
-## 4. Test evidence (offline, no paid requests)
+## 4. Walkthrough: developer Krenki (saved data and GitHub, no cost)
+
+| # | Action | Expected result |
+|---|---|---|
+| 11 | Sign in as Krenki → **Dashboard** | Allowance card: 4 reviews and $2.00 per month, remaining amounts, enabled providers |
+| 12 | **Review History** | Only Krenki's own reviews. The admin's 15 are invisible (per-user isolation) |
+| 13 | **New Review** → private PR #1 → **Fetch Pull Request** | Title "docs: describe the private pull request fetch check…", author `krenares`, `test/private-pr-fetch → main`, 1 file, +7/−0, expandable diff. **Do not analyze the private PR** |
+| 14 | **Account** | Profile, verified email, GitHub **@krenares** connected (token encrypted server-side), accessible repositories, active sessions with device labels and revoke buttons |
+| 15 | Narrow the window to 390 px (DevTools device mode) | Navigation collapses to a menu; no horizontal scrolling |
+
+## 5. Live features (optional, paid / creates data, needs fresh pricing)
+
+Run these as **Krenki** so quotas are visible, on
+`https://github.com/krenares/ai-pr-review-test-cases/pull/1` (a deliberately flawed test PR).
+
+| # | Action | Expected result |
+|---|---|---|
+| 16 | **New Review** → Fetch → provider **Claude** (`claude-haiku-5-5`) → read the estimate | Maximum reservation about **$0.003** with no blocking reasons; **Analyze** enabled |
+| 17 | **Analyze** | Findings in about 10–30 s; saved to history; allowance drops by one review and the reserved hold |
+| 18 | Repeat with **Gemini** (`gemini-3.6-flash`, about **$0.019**) after the short cooldown | Second saved review |
+| 19 | **AI Comparison** → same repository, PR `1` | **OpenAI, Claude and Gemini side by side** (Krenki already has an OpenAI review of PR #1) |
+| 20 | **Static Analysis** → same PR → **Run scan** | Local Semgrep CE scan (no AI cost), saved to history |
+| 21 | **Combined Assessment** → same PR → **Load Saved Assessment** | All three AI reviews plus the new scan |
+
+Quota behavior to point out: the estimate states the maximum hold before anything runs.
+Reservations are taken atomically before the provider call and never refunded. When reviews or
+budget run out, the estimate shows `review_limit`/`spend_limit` and **Analyze** stays disabled.
+Only one analysis runs at a time, followed by a short cooldown.
+
+### Optional: registration, email verification and password reset
+
+This creates a real account, so only do it if you want one:
+
+1. Register at **Request access**.
+2. Open the newest file in `backend/.mail-outbox/` and click **Confirm email address**. These are
+   local `.eml` files; "delivered" means "file written", not "email sent".
+3. Approve the account as admin, then sign in.
+
+**Forgot password** writes a reset link to the outbox the same way. Without creating data, the
+same flows are proven by `OutboxFlowTests` (section 6).
+
+### Optional: GitHub OAuth live
+
+On Krenki's **Account** page: **Disconnect**, then **Connect GitHub** (confirm the password), then
+authorize on github.com. You are returned as **@krenares**. This needs internet and your GitHub login.
+
+## 6. Test evidence (offline, no paid requests)
 
 ```bash
 cd /Users/krenki/Desktop/Capstone
@@ -82,35 +147,39 @@ backend/.venv/bin/python -B -m unittest discover -s evaluation/scoring -p 'test_
 (cd frontend && npm test && npm run build)
 ```
 
-Focused proofs: registration → verification → approval → login → password/email change →
-logout (`test_account_validation.OutboxFlowTests`); private PR isolation over HTTP
-(`PrivatePullRequestRouteIsolationTests`); quotas (`test_quotas`); review history isolation (`test_auth`).
+Focused proofs:
+- `test_account_validation.OutboxFlowTests`: registration → verification → approval → login →
+  password/email change → logout.
+- `PrivatePullRequestRouteIsolationTests`: private PR isolation over HTTP.
+- `test_quotas` and `test_review_pricing`: quotas and pricing.
+- `test_auth`: review history isolation.
 
-## 5. Fallbacks
+## 7. Fallbacks
 
 | Problem | What you see | Fallback |
 |---|---|---|
+| Pricing expired | Estimate: "Fresh verified pricing is unavailable" | Re-verify (1a). Otherwise show saved reviews and the comparison from section 3 |
 | A component is down | `scripts/dev.sh status` shows `FAIL` | `scripts/dev.sh restart`; read the printed log tail |
 | PostgreSQL stopped | Readiness: "FastAPI cannot reach PostgreSQL" | `scripts/dev.sh start` starts the Homebrew service |
 | Port 8000/5173 in use | "Port … is in use by another program (PID …)" | Stop that process (`kill <PID>`), then start again |
-| No internet / GitHub down or rate-limited | Fetch shows a GitHub error | Everything except fetching and connecting still works from PostgreSQL. Show saved reviews, comparison and scans; for private access show the PR on github.com and the isolation tests |
-| GitHub connection expired | "Reconnect GitHub in Account settings" | Account → Disconnect → Connect GitHub (needs internet + your GitHub login) |
-| Login loops back to sign-in | Session cookie not kept | Use `127.0.0.1` (not `localhost`); in Safari, set `SESSION_COOKIE_SECURE=false` in `backend/.env` for local HTTP and restart |
-| Asked to run a live AI review | Analyze reports providers disabled | Intentional: live AI calls cost money and need explicit approval. Show saved reviews from all three providers instead |
-| Asked to run a static scan | — | Show saved scans; a live scan needs the local Semgrep toolchain and approval |
+| Provider error (key, billing, model access, outage) | The review fails with a provider message; the hold stays reserved | Try another provider, or show the saved results of that provider |
+| Cooldown/busy | "Another analysis is running" or a retry delay | Wait the stated seconds |
+| No internet / GitHub down or rate-limited | Fetch shows a GitHub error | Everything except fetching, connecting and analyzing still works from PostgreSQL |
+| GitHub connection expired | "Reconnect GitHub in Account settings" | Account → Disconnect → Connect GitHub |
+| Login loops back to sign-in | Session cookie not kept | Use `127.0.0.1`. In Safari, set `SESSION_COOKIE_SECURE=false` in `backend/.env` and run `scripts/dev.sh restart` |
+| Developer allowance exhausted | `review_limit` / `spend_limit` | Admin → Users → raise the monthly limits, or demonstrate as admin |
 
-## 6. Implemented vs. requires configuration
+## 8. Implemented vs. requires configuration
 
 | Capability | Status |
 |---|---|
-| Accounts, email verification, admin approval, sessions, CSRF/origin checks, password reset, account settings | **Implemented and working locally** (email via local outbox files) |
-| Developer permissions, monthly quotas, usage reservations, review cost estimate | **Implemented** |
-| Review history, saved-review detail, AI comparison, combined assessment, dashboards | **Implemented** (uses saved data) |
-| Public PR fetching | **Implemented** (needs internet) |
-| GitHub App connection and private PR fetching | **Implemented and configured locally** for @krenares / `krenares/ai-pr-review-assistant` |
-| Static analysis (Semgrep CE, 10 project rules) and scan history | **Implemented**; live scans need the local toolchain in `backend/.tools/semgrep` |
-| Live AI reviews (OpenAI, Claude, Gemini) | **Implemented, disabled by configuration** — requires API keys, enable flags, current verified prices and explicit approval |
-| GitHub comment preparation (preview/copy) | **Implemented** |
-| GitHub comment publication | **Implemented, disabled** — requires a write token, confirmation flag and repository allowlist |
+| Accounts, email verification, admin approval, sessions, CSRF/origin checks, password reset, account settings | **Working locally** (email via local outbox files) |
+| User management, developer permissions, monthly quotas, usage reservations, cost estimate, audit events | **Working** (audit events are stored in `auth_events`; there is no audit viewer page) |
+| Review history, saved-review detail, AI comparison, combined assessment, dashboard | **Working** (saved data) |
+| Public and private PR fetching (GitHub App OAuth, @krenares) | **Working** (needs internet) |
+| Live AI reviews (OpenAI `gpt-6-luna`, Claude `claude-haiku-5-5`, Gemini `gemini-3.6-flash`) | **Enabled locally.** Needs pricing verified in the last 24 hours; each run costs money |
+| Static analysis (Semgrep CE 1.185.0, 10 project rules) | **Enabled** for admin and Krenki (local toolchain `backend/.tools/semgrep`) |
+| GitHub comment preparation (preview/copy) | **Working** |
+| GitHub comment publication | **Implemented, disabled.** Needs a write token, confirmation flag and repository allowlist |
 | Real email delivery (SMTP) | **Requires configuration** |
-| Production deployment | **Not done** — see [deployment blockers](deployment.md#deployment-blockers) |
+| Production deployment | **Not done.** See [deployment blockers](deployment.md#deployment-blockers) |

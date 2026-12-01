@@ -54,10 +54,22 @@ class PricingTests(unittest.TestCase):
             self.assertGreaterEqual(v.reservation(1000,100),v.itemized(1000,100,cached_read=500))
             self.assertGreater(v.reservation(1000,1000),v.reservation(1000,100))
     def test_announced_date_only_uplifts_reserved_before_possible_cutover(self):
-        g=price('gemini','gemini-4-carbon')
-        self.assertEqual(g.data['tiers'][0]['input'],'2')
-        self.assertEqual(g.rates(1000)['input'],Decimal('4'))
+        # Synthetic dates around the real Gemini 3.6 Flash announcement (base .75 -> 1.50).
+        expiry=datetime.fromisoformat(DOCUMENT['expires_at'])
+        def flash_with_effective(day):
+            doc=deepcopy(DOCUMENT)
+            doc['models']['gemini:gemini-3.6-flash']['announced']['effective']=day.date().isoformat()
+            return price('gemini','gemini-3.6-flash',doc)
+        # A cutover date whose earliest possible start (UTC+14) falls inside validity is reserved.
+        g=flash_with_effective(expiry)
+        self.assertEqual(g.data['tiers'][0]['input'],'.75')
+        self.assertEqual(g.rates(1000)['input'],Decimal('1.50'))
+        self.assertEqual(g.rates(1000)['output'],Decimal('7.50'))
+        # A cutover after the validity window keeps the current base rate.
+        self.assertEqual(flash_with_effective(expiry+timedelta(days=2)).rates(1000)['input'],Decimal('.75'))
         self.assertEqual(price('gemini','gemini-3.6-flash').rates(1000)['input'],Decimal('.75'))
+        # Carbon's Dec 1, 2026 increase is now the verified base rate.
+        self.assertEqual(price('gemini','gemini-4-carbon').rates(1000)['input'],Decimal('4'))
     def test_unknown_alias_or_price_never_infers_a_rate(self):
         for p,m in [('openai','new-unverified'),('openai','GPT-6-LUNA'),('gemini','gemini-3.6-flash-latest'),('claude','claude-opus-4-5-unknown')]:
             with self.subTest(model=m),self.assertRaises(PricingError):price(p,m)
